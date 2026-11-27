@@ -1,236 +1,381 @@
 {% extends "base.html" %}
+{% from 'macros/ui.html' import status_badge %}
 {% block title %}Invoice #{{ invoice.invoice_number }}{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-  <!-- Top Navigation & Actions -->
-  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-    <div class="d-flex align-items-center gap-2">
-      <a href="{{ url_for('billing.index') }}" class="btn btn-sm btn-outline-secondary">
-        <i class="bi bi-arrow-left"></i>
-      </a>
-      <h3 class="fw-bold mb-0">Invoice #{{ invoice.invoice_number }}</h3>
-      {% if invoice.status == 'Paid' %}
-        <span class="badge bg-success fs-6"><i class="bi bi-check-circle me-1"></i> Paid in Full</span>
-      {% elif invoice.status == 'Partially-Paid' %}
-        <span class="badge bg-warning text-dark fs-6">Partially Paid</span>
-      {% else %}
-        <span class="badge bg-danger fs-6">Unpaid</span>
-      {% endif %}
+<div class="profile-header">
+  <div class="d-flex align-items-center gap-3 flex-wrap">
+    <a href="{{ url_for('billing.index') }}" class="btn btn-outline-secondary btn-sm" title="Back to billing" aria-label="Back to billing">
+      <i class="bi bi-arrow-left"></i>
+    </a>
+    <div class="avatar avatar-lg avatar-primary">
+      <i class="bi bi-receipt"></i>
     </div>
-
-    <div class="d-flex gap-2">
-      <button class="btn btn-outline-secondary" onclick="window.print()">
-        <i class="bi bi-printer me-1"></i> Print Receipt
-      </button>
-      <button class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteInvModal">
-        <i class="bi bi-trash3"></i> Delete
-      </button>
+    <div>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <h1 class="page-title mb-0">Invoice #{{ invoice.invoice_number }}</h1>
+        {% if invoice.is_void %}
+          <span class="badge-soft badge-soft-danger"><i class="bi bi-x-octagon me-1"></i> VOIDED</span>
+        {% elif invoice.invoice_type == 'CreditNote' %}
+          <span class="badge-soft badge-soft-info">Credit Note</span>
+        {% else %}
+          {{ status_badge(invoice.status) }}
+        {% endif %}
+      </div>
+      <div class="d-flex flex-wrap gap-2 mt-2">
+        <span class="chip"><i class="bi bi-person text-primary"></i> {{ invoice.owner.full_name }}</span>
+        {% if invoice.pet %}
+        <span class="chip"><i class="bi bi-heart-pulse text-primary"></i> {{ invoice.pet.name }}</span>
+        {% endif %}
+        <span class="chip fw-semibold"><i class="bi bi-cash text-primary"></i> Balance: {{ currency }} {{ "%.2f"|format(invoice.balance_due) }}</span>
+      </div>
     </div>
   </div>
 
-  <div class="row g-4">
-    <!-- Main Printable Invoice Receipt -->
-    <div class="col-lg-8">
-      <div class="card shadow-sm p-4 bg-white" id="printableInvoice">
-        <!-- Invoice Header -->
-        <div class="d-flex justify-content-between align-items-start border-bottom pb-4 mb-4">
-          <div>
-            <div class="d-flex align-items-center gap-2 text-primary mb-1">
-              <i class="bi bi-heart-pulse-fill fs-3"></i>
-              <h4 class="fw-bold mb-0">PetCare360 Animal Hospital</h4>
-            </div>
-            <p class="text-muted small mb-0">
-              Department of Veterinary Clinical Services<br>
-              Phone: +92 51 1234567 &bull; billing@petcare360.com
-            </p>
-          </div>
-          <div class="text-end">
-            <h4 class="fw-bold text-dark mb-0">{{ invoice.invoice_number }}</h4>
-            <div class="text-muted small">Date: {{ invoice.issue_date.strftime('%B %d, %Y') }}</div>
-            {% if invoice.due_date %}
-              <div class="text-danger small">Due: {{ invoice.due_date.strftime('%B %d, %Y') }}</div>
-            {% endif %}
-          </div>
-        </div>
-
-        <!-- Bill To Section -->
-        <div class="row mb-4">
-          <div class="col-6">
-            <h6 class="text-muted text-uppercase small fw-bold mb-1">Bill To Client:</h6>
-            <h5 class="fw-bold mb-1">{{ invoice.owner.full_name }}</h5>
-            <div class="text-muted small">
-              Phone: {{ invoice.owner.phone }}<br>
-              {{ invoice.owner.email or '' }}
-            </div>
-          </div>
-          <div class="col-6 text-end">
-            <h6 class="text-muted text-uppercase small fw-bold mb-1">Patient Details:</h6>
-            {% if invoice.pet %}
-              <h5 class="fw-bold mb-1">{{ invoice.pet.name }}</h5>
-              <div class="text-muted small">
-                {{ invoice.pet.species.name }} &bull; {{ invoice.pet.breed.name if invoice.pet.breed else 'Mixed' }}
-              </div>
-            {% else %}
-              <p class="text-muted small">General Client Account</p>
-            {% endif %}
-          </div>
-        </div>
-
-        <!-- Invoice Line Items Table -->
-        <div class="table-responsive mb-4">
-          <table class="table table-bordered mb-0">
-            <thead class="table-light">
-              <tr>
-                <th>Item / Clinical Service</th>
-                <th>Category</th>
-                <th class="text-center">Qty</th>
-                <th class="text-end">Unit Price</th>
-                <th class="text-end">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for item in invoice.items %}
-              <tr>
-                <td>{{ item.description }}</td>
-                <td><span class="badge bg-light text-dark border">{{ item.item_type or 'Service' }}</span></td>
-                <td class="text-center">{{ item.quantity }}</td>
-                <td class="text-end">{{ currency }} {{ "%.2f"|format(item.unit_price) }}</td>
-                <td class="text-end fw-semibold">{{ currency }} {{ "%.2f"|format(item.total_price) }}</td>
-              </tr>
-              {% else %}
-              <tr>
-                <td colspan="5" class="text-center py-3 text-muted">No line items added yet. Add items using the panel on the right.</td>
-              </tr>
-              {% endfor %}
-            </tbody>
-            <tfoot>
-              <tr>
-                <th colspan="4" class="text-end">Subtotal:</th>
-                <td class="text-end font-monospace">{{ currency }} {{ "%.2f"|format(invoice.subtotal) }}</td>
-              </tr>
-              {% if invoice.discount_amount and invoice.discount_amount > 0 %}
-              <tr>
-                <th colspan="4" class="text-end text-success">Discount:</th>
-                <td class="text-end font-monospace text-success">-{{ currency }} {{ "%.2f"|format(invoice.discount_amount) }}</td>
-              </tr>
-              {% endif %}
-              {% if invoice.tax_amount and invoice.tax_amount > 0 %}
-              <tr>
-                <th colspan="4" class="text-end">Tax:</th>
-                <td class="text-end font-monospace">{{ currency }} {{ "%.2f"|format(invoice.tax_amount) }}</td>
-              </tr>
-              {% endif %}
-              <tr class="table-light fs-5">
-                <th colspan="4" class="text-end fw-bold">Total Amount:</th>
-                <td class="text-end fw-bold text-primary font-monospace">{{ currency }} {{ "%.2f"|format(invoice.total_amount) }}</td>
-              </tr>
-              <tr>
-                <th colspan="4" class="text-end text-success">Payments Received:</th>
-                <td class="text-end fw-bold text-success font-monospace">{{ currency }} {{ "%.2f"|format(invoice.paid_amount) }}</td>
-              </tr>
-              <tr class="table-warning">
-                <th colspan="4" class="text-end fw-bold text-danger">Balance Due:</th>
-                <td class="text-end fw-bold text-danger font-monospace fs-5">{{ currency }} {{ "%.2f"|format(invoice.balance_due) }}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-
-        {% if invoice.notes %}
-        <div class="border-top pt-3">
-          <h6 class="small text-muted fw-bold text-uppercase mb-1">Payment Instructions & Notes</h6>
-          <p class="text-muted small mb-0">{{ invoice.notes }}</p>
-        </div>
-        {% endif %}
-      </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <div class="btn-group">
+      <a href="{{ url_for('billing.download_pdf', id=invoice.id, format='a4', download=1) }}" class="btn btn-outline-secondary" title="Download Standard A4 PDF Receipt">
+        <i class="bi bi-file-earmark-pdf"></i> A4 PDF
+      </a>
+      <a href="{{ url_for('billing.download_pdf', id=invoice.id, format='thermal', download=1) }}" class="btn btn-outline-secondary" title="Download 80mm Thermal Receipt PDF">
+        <i class="bi bi-receipt"></i> Thermal (80mm)
+      </a>
     </div>
 
-    <!-- Right Column: Add Item & Record Payment Forms -->
-    <div class="col-lg-4">
-      <!-- Add Item Form -->
-      <div class="card shadow-sm mb-4">
-        <div class="card-header bg-white py-3">
-          <h6 class="fw-bold mb-0 text-primary"><i class="bi bi-cart-plus me-1"></i> Add Service / Medication Charge</h6>
+    <button class="btn btn-outline-secondary" onclick="window.print()" title="Print receipt">
+      <i class="bi bi-printer"></i> Print
+    </button>
+
+    {% if invoice.owner and invoice.owner.phone %}
+      {% set clean_phone = invoice.owner.phone|replace(' ', '')|replace('-', '')|replace('+', '') %}
+      {% set wa_text = "Hello " ~ invoice.owner.full_name ~ ", here is your invoice #" ~ invoice.invoice_number ~ " from " ~ (invoice.clinic.name if invoice.clinic else "Veterinary Clinic") ~ ". Total: " ~ currency ~ " " ~ "%.2f"|format(invoice.total_amount) ~ ", Balance Due: " ~ currency ~ " " ~ "%.2f"|format(invoice.balance_due) ~ "." %}
+      <a href="https://wa.me/{{ clean_phone }}?text={{ wa_text|urlencode }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-success" title="Send summary on WhatsApp">
+        <i class="bi bi-whatsapp"></i> WhatsApp
+      </a>
+    {% endif %}
+
+    {% if invoice.status == 'Draft' and not invoice.is_void %}
+      <form method="POST" action="{{ url_for('billing.issue_invoice', id=invoice.id) }}" class="d-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-primary">
+          <i class="bi bi-send-check"></i> Issue Invoice
+        </button>
+      </form>
+    {% endif %}
+
+    {% if not invoice.is_void and current_user.has_role('Admin') %}
+      <button class="btn btn-outline-warning text-dark" data-bs-toggle="modal" data-bs-target="#voidInvModal" title="Mark Invoice as Void">
+        <i class="bi bi-slash-circle"></i> Void
+      </button>
+    {% endif %}
+
+    <button class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteInvModal" title="Delete Invoice" aria-label="Delete Invoice">
+      <i class="bi bi-trash3"></i>
+    </button>
+  </div>
+</div>
+
+{% if invoice.is_void %}
+<div class="alert alert-danger d-flex align-items-center gap-3 mb-4" role="alert">
+  <i class="bi bi-exclamation-octagon-fill fs-2"></i>
+  <div>
+    <h6 class="fw-bold mb-1">INVOICE HAS BEEN VOIDED</h6>
+    <p class="mb-0 small">This invoice is voided and immutable. Void Reason: <strong>{{ invoice.void_reason or 'No reason specified' }}</strong>. Line items and payment collections are disabled.</p>
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <!-- Main Printable Invoice Receipt -->
+  <div class="col-lg-8">
+    <div class="card p-4 bg-white position-relative" id="printableInvoice">
+      <div class="d-flex justify-content-between align-items-start border-bottom pb-4 mb-4">
+        <div class="d-flex align-items-center gap-3">
+          {% if invoice.clinic and invoice.clinic.logo_filename %}
+            <img src="{{ url_for('static', filename='uploads/logos/' ~ invoice.clinic.logo_filename) }}" alt="Clinic Logo" class="avatar-photo rounded border p-1">
+          {% else %}
+            <div class="avatar avatar-lg avatar-primary">
+              <i class="bi bi-heart-pulse-fill"></i>
+            </div>
+          {% endif %}
+          <div>
+            <h4 class="fw-bold mb-1 text-primary">{{ invoice.clinic.name if invoice.clinic else 'Veterinary Clinic' }}</h4>
+            <p class="text-muted small mb-0">
+              {{ invoice.clinic.address if invoice.clinic and invoice.clinic.address else 'Veterinary Clinical Services' }}<br>
+              Phone: {{ invoice.clinic.phone if invoice.clinic and invoice.clinic.phone else 'N/A' }}
+              {% if invoice.clinic and invoice.clinic.email %} &bull; {{ invoice.clinic.email }}{% endif %}
+              {% if invoice.clinic and invoice.clinic.license_number %} &bull; Lic: {{ invoice.clinic.license_number }}{% endif %}
+            </p>
+          </div>
         </div>
-        <div class="card-body p-3">
+        <div class="text-end">
+          <h4 class="fw-bold mb-0">{{ invoice.invoice_number }}</h4>
+          <div class="text-muted small">Date: {{ invoice.issue_date.strftime('%B %d, %Y') }}</div>
+          {% if invoice.due_date %}
+            <div class="text-danger small">Due: {{ invoice.due_date.strftime('%B %d, %Y') }}</div>
+          {% endif %}
+          {% if invoice.doctor %}
+            <div class="text-muted small mt-1">Vet: <strong>Dr. {{ invoice.doctor.name }}</strong></div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="row mb-4">
+        <div class="col-6">
+          <h6 class="text-muted text-uppercase small fw-bold mb-1">Bill To Pet Owner:</h6>
+          <h5 class="fw-bold mb-1">{{ invoice.owner.full_name }}</h5>
+          <div class="text-muted small">
+            Phone: {{ invoice.owner.phone }}<br>
+            {{ invoice.owner.email or '' }}
+            {% if invoice.owner.address %}<br>{{ invoice.owner.address }}{% endif %}
+          </div>
+        </div>
+        <div class="col-6 text-end">
+          <h6 class="text-muted text-uppercase small fw-bold mb-1">Patient Details:</h6>
+          {% if invoice.pet %}
+            <h5 class="fw-bold mb-1">{{ invoice.pet.name }}</h5>
+            <div class="text-muted small">
+              {{ invoice.pet.species.name if invoice.pet.species else 'Pet' }} &bull; {{ invoice.pet.breed.name if invoice.pet.breed else 'Mixed Breed' }}
+              {% if invoice.pet.microchip_number %}<br>Microchip: {{ invoice.pet.microchip_number }}{% endif %}
+            </div>
+          {% else %}
+            <p class="text-muted small">General Client Account</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="table-responsive mb-4">
+        <table class="table table-bordered mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Item / Clinical Service</th>
+              <th>Category</th>
+              <th class="text-center">Qty</th>
+              <th class="text-end">Unit Price</th>
+              <th class="text-end">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in invoice.items %}
+            <tr>
+              <td>{{ item.description }}</td>
+              <td><span class="badge-soft badge-soft-neutral">{{ item.item_type or 'Service' }}</span></td>
+              <td class="text-center">{{ item.quantity }}</td>
+              <td class="text-end">{{ currency }} {{ "%.2f"|format(item.unit_price) }}</td>
+              <td class="text-end fw-semibold">{{ currency }} {{ "%.2f"|format(item.total_price) }}</td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="5" class="text-center py-4 text-muted">No line items added yet. Add items using the panel on the right.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th colspan="4" class="text-end">Subtotal:</th>
+              <td class="text-end font-monospace">{{ currency }} {{ "%.2f"|format(invoice.subtotal) }}</td>
+            </tr>
+            {% if invoice.discount_amount and invoice.discount_amount > 0 %}
+            <tr>
+              <th colspan="4" class="text-end text-success">Discount:</th>
+              <td class="text-end font-monospace text-success">-{{ currency }} {{ "%.2f"|format(invoice.discount_amount) }}</td>
+            </tr>
+            {% endif %}
+            {% if invoice.tax_amount and invoice.tax_amount > 0 %}
+            <tr>
+              <th colspan="4" class="text-end">Tax:</th>
+              <td class="text-end font-monospace">{{ currency }} {{ "%.2f"|format(invoice.tax_amount) }}</td>
+            </tr>
+            {% endif %}
+            <tr class="table-light fs-5">
+              <th colspan="4" class="text-end fw-bold">Total Amount:</th>
+              <td class="text-end fw-bold text-primary font-monospace">{{ currency }} {{ "%.2f"|format(invoice.total_amount) }}</td>
+            </tr>
+            <tr>
+              <th colspan="4" class="text-end text-success">Payments Received:</th>
+              <td class="text-end fw-bold text-success font-monospace">{{ currency }} {{ "%.2f"|format(invoice.paid_amount) }}</td>
+            </tr>
+            <tr class="{{ 'table-success' if invoice.balance_due <= 0 else 'table-warning' }}">
+              <th colspan="4" class="text-end fw-bold {{ 'text-success' if invoice.balance_due <= 0 else 'text-danger' }}">Balance Due:</th>
+              <td class="text-end fw-bold {{ 'text-success' if invoice.balance_due <= 0 else 'text-danger' }} font-monospace fs-5">
+                {{ currency }} {{ "%.2f"|format(invoice.balance_due) }}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      {% if invoice.notes %}
+      <div class="border-top pt-3 mb-3">
+        <h6 class="small text-muted fw-bold text-uppercase mb-1">Notes / Instructions</h6>
+        <p class="text-muted small mb-0">{{ invoice.notes }}</p>
+      </div>
+      {% endif %}
+
+      <div class="border-top pt-3 text-center text-muted small">
+        <p class="mb-0">{{ invoice.clinic.receipt_footer if (invoice.clinic and invoice.clinic.receipt_footer) else 'Thank you for choosing us for your pet\'s veterinary care!' }}</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Add Item & Record Payment Forms -->
+  <div class="col-lg-4">
+    {% if not invoice.is_void %}
+      <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span><i class="bi bi-lightning-charge text-primary me-1"></i> Quick Add Service</span>
+          <a href="{{ url_for('admin.services_list') }}" class="btn btn-sm btn-outline-secondary py-0 px-2" target="_blank">Manage</a>
+        </div>
+        <div class="card-body">
+          {% if services %}
+          <form method="POST" action="{{ url_for('billing.add_service_item', id=invoice.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="mb-2">
+              <label class="form-label">Select Clinic Service</label>
+              <select name="service_id" class="form-select form-select-sm" required>
+                <option value="">-- Choose Service --</option>
+                {% for s in services %}
+                  <option value="{{ s.id }}">{{ s.name }} ({{ s.category }}) - {{ currency }} {{ "%.2f"|format(s.price) }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="row g-2">
+              <div class="col-6">
+                <label class="form-label">Quantity</label>
+                <input type="number" name="quantity" class="form-control form-control-sm" value="1" min="1" required>
+              </div>
+              <div class="col-6 d-flex align-items-end">
+                <button type="submit" class="btn btn-sm btn-primary w-100">
+                  <i class="bi bi-plus-lg"></i> Add
+                </button>
+              </div>
+            </div>
+          </form>
+          {% else %}
+          <p class="text-muted small mb-2">No services configured yet.</p>
+          <a href="{{ url_for('admin.create_service') }}" class="btn btn-sm btn-outline-primary w-100">+ Add Service to Price List</a>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="card mb-4">
+        <div class="card-header">
+          <i class="bi bi-cart-plus text-primary me-1"></i> Custom Line Item / Medication
+        </div>
+        <div class="card-body">
           <form method="POST" action="{{ url_for('billing.add_item', id=invoice.id) }}">
             {{ item_form.hidden_tag() }}
             <div class="mb-2">
-              {{ item_form.description.label(class="form-label small fw-semibold") }}
-              {{ item_form.description(class="form-control form-control-sm", placeholder="e.g. Doctor Consultation, Amoxicillin 250mg") }}
+              {{ item_form.description.label(class="form-label") }}
+              {{ item_form.description(class="form-control form-control-sm", placeholder="e.g. Consultation, Amoxicillin 250mg") }}
             </div>
             <div class="mb-2">
-              {{ item_form.item_type.label(class="form-label small fw-semibold") }}
+              {{ item_form.item_type.label(class="form-label") }}
               {{ item_form.item_type(class="form-select form-select-sm") }}
             </div>
             <div class="row g-2 mb-3">
               <div class="col-6">
-                {{ item_form.quantity.label(class="form-label small fw-semibold") }}
+                {{ item_form.quantity.label(class="form-label") }}
                 {{ item_form.quantity(class="form-control form-control-sm") }}
               </div>
               <div class="col-6">
-                {{ item_form.unit_price.label(class="form-label small fw-semibold") }}
+                {{ item_form.unit_price.label(class="form-label") }}
                 {{ item_form.unit_price(class="form-control form-control-sm", placeholder="0.00") }}
               </div>
             </div>
-            {{ item_form.submit(class="btn btn-sm btn-primary w-100") }}
+            {{ item_form.submit(class="btn btn-sm btn-outline-secondary w-100") }}
           </form>
         </div>
       </div>
 
-      <!-- Record Payment Form -->
-      <div class="card shadow-sm border-success">
-        <div class="card-header bg-success text-white py-2">
-          <h6 class="fw-bold mb-0"><i class="bi bi-cash-coin me-1"></i> Collect Payment</h6>
+      <div class="card">
+        <div class="card-header">
+          <i class="bi bi-cash-coin text-primary me-1"></i> Collect Payment
         </div>
-        <div class="card-body p-3">
+        <div class="card-body">
           {% if invoice.balance_due > 0 %}
           <form method="POST" action="{{ url_for('billing.add_payment', id=invoice.id) }}">
             {{ payment_form.hidden_tag() }}
             <div class="mb-2">
-              {{ payment_form.payment_method_id.label(class="form-label small fw-semibold") }}
+              {{ payment_form.payment_method_id.label(class="form-label") }}
               {{ payment_form.payment_method_id(class="form-select form-select-sm") }}
             </div>
             <div class="mb-2">
-              {{ payment_form.amount.label(class="form-label small fw-semibold") }}
+              {{ payment_form.amount.label(class="form-label") }}
               {{ payment_form.amount(class="form-control form-control-sm") }}
             </div>
             <div class="mb-2">
-              {{ payment_form.transaction_reference.label(class="form-label small fw-semibold") }}
-              {{ payment_form.transaction_reference(class="form-control form-control-sm", placeholder="Receipt / Approval code") }}
+              {{ payment_form.transaction_reference.label(class="form-label") }}
+              {{ payment_form.transaction_reference(class="form-control form-control-sm", placeholder="Slip / Trans ID (optional)") }}
             </div>
             <div class="mb-3">
-              {{ payment_form.notes.label(class="form-label small fw-semibold") }}
-              {{ payment_form.notes(class="form-control form-control-sm", placeholder="Notes...") }}
+              {{ payment_form.notes.label(class="form-label") }}
+              {{ payment_form.notes(class="form-control form-control-sm", placeholder="Payment remarks...") }}
             </div>
-            {{ payment_form.submit(class="btn btn-sm btn-success w-100") }}
+            {{ payment_form.submit(class="btn btn-sm btn-primary w-100") }}
           </form>
           {% else %}
           <div class="text-center py-3 text-success">
             <i class="bi bi-check-circle-fill fs-2 d-block mb-1"></i>
             <strong>Invoice is fully paid!</strong>
+            <div class="text-muted small mt-1">Receipt is available for download above.</div>
           </div>
           {% endif %}
         </div>
       </div>
+    {% else %}
+      <div class="card border-danger">
+        <div class="card-header">
+          <i class="bi bi-lock text-danger me-1"></i> Locked Invoice
+        </div>
+        <div class="card-body text-center text-muted">
+          <i class="bi bi-slash-circle fs-1 text-danger d-block mb-2"></i>
+          <p class="small mb-0">This invoice was voided. Further items and payments cannot be recorded. An immutable audit snapshot has been preserved.</p>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Void Modal -->
+<div class="modal fade" id="voidInvModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-slash-circle text-warning me-2"></i> Void Invoice #{{ invoice.invoice_number }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form method="POST" action="{{ url_for('billing.void_invoice', id=invoice.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-body">
+          <p>Voiding this invoice marks it as invalid, preserves the financial audit trail, and stamps an immutable VOID watermark on generated receipts.</p>
+          <div class="mb-3">
+            <label class="form-label required">Reason for Voiding</label>
+            <input type="text" name="void_reason" class="form-control" placeholder="e.g. Issued by mistake, client cancelled service" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-warning">Confirm Void</button>
+        </div>
+      </form>
     </div>
   </div>
 </div>
 
 <!-- Soft Delete Modal -->
 <div class="modal fade" id="deleteInvModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog">
+  <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
-      <div class="modal-header bg-danger text-white">
-        <h5 class="modal-title"><i class="bi bi-trash3 me-2"></i> Soft Delete Invoice</h5>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-trash3 text-danger me-2"></i> Soft Delete Invoice</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <p>Move invoice <strong>{{ invoice.invoice_number }}</strong> to the Admin Recycle Bin?</p>
+        <p class="mb-0">Move invoice <strong>{{ invoice.invoice_number }}</strong> to the Admin Recycle Bin?</p>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
         <form method="POST" action="{{ url_for('billing.delete_invoice', id=invoice.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="btn btn-danger">Move to Recycle Bin</button>
@@ -240,4 +385,3 @@
   </div>
 </div>
 {% endblock %}
-

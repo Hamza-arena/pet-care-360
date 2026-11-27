@@ -1,117 +1,269 @@
 {% extends "base.html" %}
+{% from 'macros/ui.html' import status_badge %}
 {% block title %}Lab Order #{{ order.id }}{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-    <div class="d-flex align-items-center gap-2">
-      <a href="{{ url_for('laboratory.index') }}" class="btn btn-sm btn-outline-secondary">
-        <i class="bi bi-arrow-left"></i>
-      </a>
-      <h3 class="fw-bold mb-0">Lab Order #{{ order.id }}</h3>
-      <span class="badge {% if order.status == 'Completed' %}bg-success{% else %}bg-info text-dark{% endif %}">
-        {{ order.status }}
-      </span>
-    </div>
-
-    <a href="{{ url_for('pets.view', id=order.pet.id) }}" class="btn btn-outline-primary">
-      <i class="bi bi-folder2 me-1"></i> Patient Dossier
+<div class="profile-header">
+  <div class="d-flex align-items-center gap-3 flex-wrap">
+    <a href="{{ url_for('laboratory.index') }}" class="btn btn-outline-secondary btn-sm" title="Back to lab orders" aria-label="Back to lab orders">
+      <i class="bi bi-arrow-left"></i>
     </a>
-  </div>
-
-  <div class="row g-4">
-    <!-- Order Overview -->
-    <div class="col-lg-5">
-      <div class="card shadow-sm mb-4">
-        <div class="card-header bg-white py-3">
-          <h5 class="fw-bold mb-0 text-primary"><i class="bi bi-info-circle me-2"></i> Requisition Information</h5>
-        </div>
-        <div class="card-body">
-          <table class="table table-sm table-bordered">
-            <tr><th class="w-40 text-muted">Patient:</th><td><a href="{{ url_for('pets.view', id=order.pet.id) }}" class="fw-bold text-decoration-none">{{ order.pet.name }}</a></td></tr>
-            <tr><th class="text-muted">Ordering Doctor:</th><td>Dr. {{ order.doctor.first_name }} {{ order.doctor.last_name }}</td></tr>
-            <tr><th class="text-muted">Order Date:</th><td>{{ order.order_date.strftime('%b %d, %Y at %H:%M') }}</td></tr>
-            <tr><th class="text-muted">Clinical Priority:</th><td><span class="badge bg-secondary">{{ order.priority }}</span></td></tr>
-            <tr><th class="text-muted">Clinical Indications:</th><td>{{ order.notes or 'None specified' }}</td></tr>
-          </table>
-        </div>
+    <div class="avatar avatar-lg avatar-primary">
+      <i class="bi bi-moisture"></i>
+    </div>
+    <div>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <h1 class="page-title mb-0">Lab Order #{{ order.id }}</h1>
+        {{ status_badge(order.status) }}
+        {{ status_badge(order.priority) }}
+      </div>
+      <div class="d-flex flex-wrap gap-2 mt-2">
+        <span class="chip"><i class="bi bi-heart-pulse text-primary"></i> {{ order.pet.name }}</span>
+        <span class="chip"><i class="bi bi-person-badge text-primary"></i> Dr. {{ order.doctor.first_name }} {{ order.doctor.last_name }}</span>
+        <span class="chip"><i class="bi bi-calendar text-primary"></i> {{ order.order_date.strftime('%b %d, %Y %H:%M') }}</span>
       </div>
     </div>
+  </div>
 
-    <!-- Items & Results Form -->
-    <div class="col-lg-7">
-      <div class="card shadow-sm">
-        <div class="card-header bg-white py-3">
-          <h5 class="fw-bold mb-0 text-success"><i class="bi bi-file-earmark-check me-2"></i> Diagnostic Findings & Results</h5>
-        </div>
-        <div class="card-body p-4">
-          {% for item in order.items %}
-          <div class="border rounded p-3 mb-4 bg-light">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <div>
-                <h5 class="fw-bold mb-0">{{ item.lab_test.name }}</h5>
-                <span class="badge bg-light text-dark border">{{ item.lab_test.category }} &bull; Sample: {{ item.lab_test.sample_type or 'General' }}</span>
-              </div>
-              <div>
-                <span class="badge bg-secondary">Normal Range: {{ item.lab_test.normal_range or 'N/A' }} {{ item.lab_test.unit or '' }}</span>
+  <div class="d-flex gap-2 flex-wrap">
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addTestModal">
+      <i class="bi bi-plus-circle"></i> Add Diagnostic Test
+    </button>
+    <a href="{{ url_for('pets.view', id=order.pet.id) }}" class="btn btn-outline-secondary">
+      <i class="bi bi-folder2"></i> Patient Dossier
+    </a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-file-earmark-check text-primary me-1"></i> Diagnostic Findings &amp; Results</span>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#addTestModal">
+          <i class="bi bi-plus-lg"></i> Add Test
+        </button>
+      </div>
+      <div class="card-body">
+        {% for item in order.items %}
+        <div class="border rounded-3 p-3 mb-3 bg-light-subtle">
+          <div class="d-flex justify-content-between align-items-start mb-2 flex-wrap gap-2">
+            <div>
+              <h6 class="fw-bold mb-1">{{ item.lab_test.name }}</h6>
+              <div class="d-flex flex-wrap gap-2">
+                <span class="badge-soft badge-soft-primary">{{ item.lab_test.category }}</span>
+                <span class="badge-soft badge-soft-neutral">Sample: {{ item.lab_test.sample_type or 'General Specimen' }}</span>
               </div>
             </div>
-
-            {% if item.result %}
-              <!-- Existing Result Display -->
-              <div class="border-top pt-3 mt-3">
-                <div class="d-flex align-items-center mb-2">
-                  <span class="badge {% if item.result.is_abnormal %}bg-danger{% else %}bg-success{% endif %} me-2">
-                    {{ 'ABNORMAL / CRITICAL' if item.result.is_abnormal else 'NORMAL' }}
-                  </span>
-                  {% if item.result.result_value %}
-                    <span class="fw-bold fs-6 font-monospace me-2">{{ item.result.result_value }}</span>
-                  {% endif %}
-                  <small class="text-muted">Reported on {{ item.result.result_date.strftime('%b %d, %Y') if item.result.result_date else 'Recently' }}</small>
-                </div>
-                <p class="mb-1 text-dark"><strong>Pathologist Interpretation:</strong> {{ item.result.result_text }}</p>
-                {% if item.result.notes %}
-                  <p class="small text-muted mb-0"><strong>Notes:</strong> {{ item.result.notes }}</p>
-                {% endif %}
-              </div>
-            {% else %}
-              <!-- Result Input Form -->
-              <div class="border-top pt-3 mt-3">
-                <h6 class="fw-bold text-primary mb-2"><i class="bi bi-pencil-square me-1"></i> Enter Laboratory Findings</h6>
-                <form method="POST" action="{{ url_for('laboratory.record_result', item_id=item.id) }}">
-                  {{ result_form.hidden_tag() }}
-                  <div class="row g-2 mb-2">
-                    <div class="col-md-6">
-                      {{ result_form.result_value.label(class="form-label small fw-semibold") }}
-                      {{ result_form.result_value(class="form-control form-control-sm", placeholder="e.g. 14.2 g/dL") }}
-                    </div>
-                    <div class="col-md-6 d-flex align-items-end">
-                      <div class="form-check pb-2">
-                        {{ result_form.is_abnormal(class="form-check-input", id="abnormalCheck" ~ item.id) }}
-                        {{ result_form.is_abnormal.label(class="form-check-label small fw-bold text-danger", for="abnormalCheck" ~ item.id) }}
-                      </div>
-                    </div>
-                  </div>
-                  <div class="mb-2">
-                    {{ result_form.result_text.label(class="form-label small fw-semibold") }}
-                    {{ result_form.result_text(class="form-control form-control-sm", rows=2, placeholder="Detailed microscopic or biochemical observations...") }}
-                  </div>
-                  <div class="mb-3">
-                    {{ result_form.notes.label(class="form-label small fw-semibold") }}
-                    {{ result_form.notes(class="form-control form-control-sm", placeholder="Technician comments / equipment ID") }}
-                  </div>
-                  <button type="submit" class="btn btn-sm btn-success">
-                    <i class="bi bi-check2-circle me-1"></i> Save & Certify Report
-                  </button>
-                </form>
-              </div>
-            {% endif %}
+            <div class="d-flex align-items-center gap-2">
+              <span class="badge-soft badge-soft-neutral font-monospace">
+                Normal: {{ item.lab_test.normal_range or 'N/A' }} {{ item.lab_test.unit or '' }}
+              </span>
+              {% if not item.result and order.items.count() > 1 %}
+              <form method="POST" action="{{ url_for('laboratory.delete_order_item', item_id=item.id) }}" onsubmit="return confirm('Remove this test from order?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline-danger btn-sm" title="Remove Test Item" aria-label="Remove Test Item">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </form>
+              {% endif %}
+            </div>
           </div>
-          {% endfor %}
+
+          {% if item.result %}
+            <div class="border-top pt-3 mt-3">
+              <div class="d-flex align-items-center mb-2 flex-wrap gap-2">
+                <span class="badge-soft {% if item.result.is_abnormal %}badge-soft-danger{% else %}badge-soft-success{% endif %}">
+                  {{ 'ABNORMAL / CRITICAL' if item.result.is_abnormal else 'NORMAL' }}
+                </span>
+                {% if item.result.result_value %}
+                  <span class="fw-bold font-monospace text-primary">{{ item.result.result_value }}</span>
+                {% endif %}
+                <small class="text-muted ms-auto">Reported on {{ item.result.result_date.strftime('%b %d, %Y at %H:%M') if item.result.result_date else 'Recently' }}</small>
+              </div>
+              <p class="mb-1"><strong>Pathologist Interpretation:</strong> {{ item.result.result_text }}</p>
+              {% if item.result.notes %}
+                <p class="small text-muted mb-0"><strong>Technician Notes:</strong> {{ item.result.notes }}</p>
+              {% endif %}
+            </div>
+          {% else %}
+            <div class="border-top pt-3 mt-3">
+              <h6 class="fw-bold text-primary mb-2"><i class="bi bi-pencil-square me-1"></i> Enter Laboratory Findings</h6>
+              <form method="POST" action="{{ url_for('laboratory.record_result', item_id=item.id) }}">
+                {{ result_form.hidden_tag() }}
+                <div class="row g-2 mb-2">
+                  <div class="col-md-6">
+                    {{ result_form.result_value.label(class="form-label") }}
+                    {{ result_form.result_value(class="form-control form-control-sm", placeholder="e.g. 14.2 " ~ (item.lab_test.unit or 'g/dL')) }}
+                  </div>
+                  <div class="col-md-6 d-flex align-items-end">
+                    <div class="form-check pb-2">
+                      {{ result_form.is_abnormal(class="form-check-input", id="abnormalCheck" ~ item.id) }}
+                      {{ result_form.is_abnormal.label(class="form-check-label small fw-bold text-danger", for="abnormalCheck" ~ item.id) }}
+                    </div>
+                  </div>
+                </div>
+                <div class="mb-2">
+                  {{ result_form.result_text.label(class="form-label") }}
+                  {{ result_form.result_text(class="form-control form-control-sm", rows=2, placeholder="Detailed microscopic or biochemical observations...") }}
+                </div>
+                <div class="mb-3">
+                  {{ result_form.notes.label(class="form-label") }}
+                  {{ result_form.notes(class="form-control form-control-sm", placeholder="Technician comments / equipment ID") }}
+                </div>
+                <button type="submit" class="btn btn-sm btn-primary">
+                  <i class="bi bi-check2-circle"></i> Save &amp; Certify Report
+                </button>
+              </form>
+            </div>
+          {% endif %}
         </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header">
+        <i class="bi bi-info-circle text-primary me-1"></i> Requisition Summary
+      </div>
+      <div class="card-body">
+        <dl class="kv">
+          <dt>Patient</dt>
+          <dd><a href="{{ url_for('pets.view', id=order.pet.id) }}" class="fw-semibold text-decoration-none">{{ order.pet.name }}</a></dd>
+
+          <dt>Ordering Doctor</dt>
+          <dd>Dr. {{ order.doctor.first_name }} {{ order.doctor.last_name }}</dd>
+
+          <dt>Order Date</dt>
+          <dd>{{ order.order_date.strftime('%b %d, %Y at %H:%M') }}</dd>
+
+          <dt>Clinical Priority</dt>
+          <dd>{{ status_badge(order.priority) }}</dd>
+
+          <dt>Indications</dt>
+          <dd>{{ order.notes or 'None specified' }}</dd>
+        </dl>
       </div>
     </div>
   </div>
 </div>
-{% endblock %}
 
+<!-- Modal: Add Diagnostic Test to Order (Predefined or Manual) -->
+<div class="modal fade" id="addTestModal" tabindex="-1" aria-labelledby="addTestModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="addTestModalLabel">
+          <i class="bi bi-plus-circle text-primary me-1"></i> Add Diagnostic Test to Requisition #{{ order.id }}
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form method="POST" action="{{ url_for('laboratory.add_order_item', id=order.id) }}">
+        <div class="modal-body">
+          {{ add_item_form.hidden_tag() }}
+
+          <label class="form-label text-uppercase text-muted small fw-semibold mb-2">Test Selection Mode</label>
+          <div class="btn-group w-100 mb-3" role="group">
+            <input type="radio" class="btn-check" name="test_mode" id="modalModePredefined" value="predefined" checked autocomplete="off">
+            <label class="btn btn-outline-primary" for="modalModePredefined">
+              <i class="bi bi-card-checklist me-1"></i> Predefined Catalog Test
+            </label>
+
+            <input type="radio" class="btn-check" name="test_mode" id="modalModeManual" value="manual" autocomplete="off">
+            <label class="btn btn-outline-primary" for="modalModeManual">
+              <i class="bi bi-pencil-square me-1"></i> Custom / Manual Test Entry
+            </label>
+          </div>
+
+          <div id="modalPredefinedSection">
+            <div class="mb-3">
+              <label class="form-label">Select Diagnostic Test</label>
+              {{ add_item_form.lab_test_id(class="form-select", id="modalLabTestSelect") }}
+            </div>
+          </div>
+
+          <div id="modalManualSection" class="d-none">
+            <div class="alert alert-info py-2 px-3 small mb-3">
+              <i class="bi bi-info-circle me-1"></i> Enter custom test parameters. This test will be saved and recorded into your clinic diagnostic catalog.
+            </div>
+            <div class="mb-3">
+              {{ add_item_form.manual_name.label(class="form-label required") }}
+              {{ add_item_form.manual_name(class="form-control", placeholder="e.g. Parvovirus Snap Antigen, Serum Lipase") }}
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-md-6">
+                {{ add_item_form.manual_category.label(class="form-label") }}
+                {{ add_item_form.manual_category(class="form-select") }}
+              </div>
+              <div class="col-md-6">
+                {{ add_item_form.manual_sample_type.label(class="form-label") }}
+                {{ add_item_form.manual_sample_type(class="form-control", placeholder="e.g. Whole Blood, Serum, Feces") }}
+              </div>
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-md-6">
+                {{ add_item_form.manual_normal_range.label(class="form-label") }}
+                {{ add_item_form.manual_normal_range(class="form-control", placeholder="e.g. 70-110 mg/dL or Negative") }}
+              </div>
+              <div class="col-md-6">
+                {{ add_item_form.manual_unit.label(class="form-label") }}
+                {{ add_item_form.manual_unit(class="form-control", placeholder="e.g. mg/dL, %") }}
+              </div>
+            </div>
+            <div class="mb-3">
+              {{ add_item_form.manual_price.label(class="form-label") }}
+              {{ add_item_form.manual_price(class="form-control", placeholder="0.00") }}
+            </div>
+          </div>
+
+          <div class="mb-2">
+            {{ add_item_form.notes.label(class="form-label") }}
+            {{ add_item_form.notes(class="form-control", rows=2, placeholder="Specific specimen or laboratory instructions...") }}
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary px-4">
+            <i class="bi bi-plus-circle"></i> Add Test to Order
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const modalModePredefined = document.getElementById('modalModePredefined');
+  const modalModeManual = document.getElementById('modalModeManual');
+  const modalPredefinedSection = document.getElementById('modalPredefinedSection');
+  const modalManualSection = document.getElementById('modalManualSection');
+  const modalLabTestSelect = document.getElementById('modalLabTestSelect');
+
+  function updateModalMode(mode) {
+    if (mode === 'manual') {
+      modalModeManual.checked = true;
+      modalPredefinedSection.classList.add('d-none');
+      modalManualSection.classList.remove('d-none');
+    } else {
+      modalModePredefined.checked = true;
+      modalPredefinedSection.classList.remove('d-none');
+      modalManualSection.classList.add('d-none');
+    }
+  }
+
+  modalModePredefined.addEventListener('change', () => updateModalMode('predefined'));
+  modalModeManual.addEventListener('change', () => updateModalMode('manual'));
+
+  if (modalLabTestSelect) {
+    modalLabTestSelect.addEventListener('change', function() {
+      if (parseInt(this.value) === 0) {
+        updateModalMode('manual');
+      }
+    });
+  }
+});
+</script>
+{% endblock %}

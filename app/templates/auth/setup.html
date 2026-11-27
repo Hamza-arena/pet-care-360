@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}Initial Clinic Setup{% endblock %}
+
+{% block content %}
+<div class="py-5 text-center">
+  <div class="error-card card p-5 mx-auto">
+    <div class="avatar avatar-lg avatar-success mx-auto mb-3">
+      <i class="bi bi-check-circle-fill"></i>
+    </div>
+    <h4 class="fw-bold">Clinic Setup Already Completed</h4>
+    <p class="text-muted mb-4">
+      Your veterinary clinic profile and primary administrator are already configured.
+    </p>
+    <div>
+      <a href="{{ url_for('dashboard.index') }}" class="btn btn-primary px-4">
+        <i class="bi bi-speedometer2"></i> Go to Hospital Dashboard
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block unauthenticated_content %}
+<div class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-xl-9 col-lg-10">
+      <div class="card">
+        <div class="card-body p-4 p-md-5">
+          <div class="text-center mb-4 pb-3 border-bottom">
+            <div class="avatar avatar-lg avatar-primary mx-auto mb-3">
+              <i class="bi bi-heart-pulse-fill"></i>
+            </div>
+            <h1 class="page-title mb-1">Veterinary Clinic First-Run Setup</h1>
+            <p class="text-muted mb-0">
+              Welcome! Configure your veterinary clinic details and create the primary Administrator account.
+            </p>
+          </div>
+
+          <form method="POST" action="{{ url_for('auth.setup') }}">
+            {{ form.hidden_tag() }}
+
+            <div class="card mb-4">
+              <div class="card-header">
+                <i class="bi bi-hospital text-primary me-1"></i> 1. Veterinary Clinic Profile
+              </div>
+              <div class="card-body">
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label class="form-label required">{{ form.clinic_name.label.text }}</label>
+                    {{ form.clinic_name(class="form-control" + (" is-invalid" if form.clinic_name.errors else ""), placeholder="e.g. Al-Shifa Animal Hospital") }}
+                    {% for error in form.clinic_name.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label required">{{ form.phone.label.text }}</label>
+                    {{ form.phone(class="form-control" + (" is-invalid" if form.phone.errors else ""), placeholder="+92 300 1234567") }}
+                    {% for error in form.phone.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label required">{{ form.email.label.text }}</label>
+                    {{ form.email(class="form-control" + (" is-invalid" if form.email.errors else ""), placeholder="info@clinic.com") }}
+                    {% for error in form.email.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label required">{{ form.city.label.text }}</label>
+                    {{ form.city(class="form-control" + (" is-invalid" if form.city.errors else ""), placeholder="Islamabad / Lahore / Karachi") }}
+                    {% for error in form.city.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label required">{{ form.address.label.text }}</label>
+                    {{ form.address(class="form-control" + (" is-invalid" if form.address.errors else ""), placeholder="Street address, Sector / Area") }}
+                    {% for error in form.address.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label">{{ form.currency.label.text }}</label>
+                    {{ form.currency(class="form-control", placeholder="PKR") }}
+                    <small class="text-muted">Currency (e.g. PKR)</small>
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label">{{ form.invoice_prefix.label.text }}</label>
+                    {{ form.invoice_prefix(class="form-control", placeholder="INV-") }}
+                    <small class="text-muted">Invoice prefix</small>
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label">{{ form.tax_rate.label.text }}</label>
+                    {{ form.tax_rate(class="form-control", placeholder="0.0") }}
+                    <small class="text-muted">Sales tax %</small>
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label">{{ form.appointment_slot_length.label.text }}</label>
+                    {{ form.appointment_slot_length(class="form-control", placeholder="30") }}
+                    <small class="text-muted">Slot length (mins)</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card mb-4">
+              <div class="card-header">
+                <i class="bi bi-shield-lock text-primary me-1"></i> 2. Primary Clinic Administrator
+              </div>
+              <div class="card-body">
+                <p class="text-muted small">
+                  This account will hold full Administrative authority to manage veterinarians, staff, services, invoices, and settings.
+                </p>
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label class="form-label required">{{ form.admin_first_name.label.text }}</label>
+                    {{ form.admin_first_name(class="form-control" + (" is-invalid" if form.admin_first_name.errors else "")) }}
+                    {% for error in form.admin_first_name.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label required">{{ form.admin_last_name.label.text }}</label>
+                    {{ form.admin_last_name(class="form-control" + (" is-invalid" if form.admin_last_name.errors else "")) }}
+                    {% for error in form.admin_last_name.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label required">{{ form.admin_username.label.text }}</label>
+                    {{ form.admin_username(class="form-control" + (" is-invalid" if form.admin_username.errors else "")) }}
+                    {% for error in form.admin_username.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label required">{{ form.admin_email.label.text }}</label>
+                    {{ form.admin_email(class="form-control" + (" is-invalid" if form.admin_email.errors else "")) }}
+                    {% for error in form.admin_email.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label required">{{ form.admin_password.label.text }}</label>
+                    {{ form.admin_password(class="form-control" + (" is-invalid" if form.admin_password.errors else "")) }}
+                    {% for error in form.admin_password.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label required">{{ form.admin_confirm_password.label.text }}</label>
+                    {{ form.admin_confirm_password(class="form-control" + (" is-invalid" if form.admin_confirm_password.errors else "")) }}
+                    {% for error in form.admin_confirm_password.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card mb-4">
+              <div class="card-header">
+                <i class="bi bi-magic text-primary me-1"></i> 3. Clinical Master Catalog
+              </div>
+              <div class="card-body">
+                <div class="form-check form-switch">
+                  {{ form.init_standard_catalog(class="form-check-input", id="initCatalogSwitch") }}
+                  <label class="form-check-label fw-semibold" for="initCatalogSwitch">
+                    {{ form.init_standard_catalog.label.text }}
+                  </label>
+                </div>
+                <div class="small text-muted mt-2 ps-4">
+                  Enables instant clinic readiness by creating system security roles (Admin, Doctor, Receptionist, Staff, Pharmacist), common pet species (Dog, Cat, Bird, Rabbit), payment methods (Cash, Card, Bank transfer, Easypaisa, JazzCash), and a default Consultation service. All can be edited or expanded from the UI at any time.
+                </div>
+              </div>
+            </div>
+
+            <div class="d-grid mt-4">
+              <button type="submit" class="btn btn-primary btn-lg">
+                <i class="bi bi-check2-circle"></i> Launch Veterinary Clinic System
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -61,12 +61,18 @@ def create_app(config_name=None):
     # Register custom CLI commands
     register_commands(app)
 
+    from app.utils.staff import weekday_name
+    app.jinja_env.filters['weekday_name'] = weekday_name
+
     # User loader required by Flask-Login
     @login_manager.user_loader
     def load_user(user_id):
         from app.models.auth import User
         try:
-            return db.session.get(User, int(user_id))
+            user = db.session.get(User, int(user_id))
+            if not user or not user.is_active or user.is_deleted:
+                return None
+            return user
         except (ValueError, TypeError):
             return None
 
@@ -77,22 +83,28 @@ def create_app(config_name=None):
     from app.routes.dashboard import dashboard_bp
     from app.routes.finance import finance_bp
     from app.routes.laboratory import laboratory_bp
+    from app.routes.lookup import lookup_bp
     from app.routes.medical import medical_bp
     from app.routes.owners import owners_bp
+    from app.routes.patients import patients_bp
     from app.routes.pets import pets_bp
     from app.routes.pharmacy import pharmacy_bp
+    from app.routes.reports import reports_bp
     from app.routes.saas import saas_bp
     from app.routes.vaccination import vaccination_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(owners_bp)
+    app.register_blueprint(patients_bp)
     app.register_blueprint(pets_bp)
     app.register_blueprint(appointments_bp)
     app.register_blueprint(medical_bp)
     app.register_blueprint(pharmacy_bp)
     app.register_blueprint(laboratory_bp)
+    app.register_blueprint(lookup_bp)
     app.register_blueprint(finance_bp)
+    app.register_blueprint(reports_bp)
     app.register_blueprint(vaccination_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(saas_bp)
@@ -123,6 +135,7 @@ def create_app(config_name=None):
             'now': datetime.now(UTC),
             'recycle_bin_count': deleted_total,
             'current_clinic': clinic,
+            'clinic_name': (clinic.name if clinic and getattr(clinic, 'name', None) else 'PetCare360'),
             'currency': (clinic.currency if clinic and getattr(clinic, 'currency', None) else 'PKR'),
         }
 
@@ -139,6 +152,23 @@ def create_app(config_name=None):
             )
         except ImportError:
             pass
+
+    # First-Run Setup Guard: If database has no active users, direct visitors to setup
+    @app.before_request
+    def check_first_run_setup():
+        if app.config.get('TESTING'):
+            return None
+        from flask import redirect, request, url_for
+        endpoint = request.endpoint or ''
+        if endpoint in ('auth.setup', 'health_check') or endpoint.startswith('static') or '/auth/demo-login' in request.path:
+            return None
+        try:
+            from app.models.auth import User
+            if not db.session.query(User.id).filter(User.deleted_at.is_(None)).first():
+                return redirect(url_for('auth.setup'))
+        except Exception:
+            return None
+        return None
 
     # Tenant Subscription Access Guard (Phase 7 SaaS)
     @app.before_request
@@ -169,6 +199,21 @@ def create_app(config_name=None):
                 }), 402
             flash('Your clinic subscription or trial has expired. Please upgrade or renew your plan to continue.', 'warning')
             return redirect(url_for('saas.subscription_status'))
+
+    @app.before_request
+    def enforce_must_change_password():
+        from flask import flash, redirect, request, url_for
+        from flask_login import current_user
+
+        if not current_user.is_authenticated:
+            return None
+        if not getattr(current_user, 'must_change_password', False):
+            return None
+        endpoint = request.endpoint or ''
+        if endpoint in ('auth.change_password', 'auth.logout', 'health_check') or endpoint.startswith('static'):
+            return None
+        flash('Please change your temporary password before continuing.', 'warning')
+        return redirect(url_for('auth.change_password'))
 
         return None
 

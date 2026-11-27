@@ -22,6 +22,7 @@ class User(UserMixin, TenantMixin, SoftDeleteMixin, TimestampMixin, db.Model):
     last_name = db.Column(db.String(50))
     phone = db.Column(db.String(20))
     is_active = db.Column(db.Boolean, default=True)
+    must_change_password = db.Column(db.Boolean, default=False, nullable=False)
     last_login = db.Column(db.DateTime)
 
     # Relationships
@@ -158,6 +159,11 @@ class StaffProfile(SoftDeleteMixin, TimestampMixin, db.Model):
     qualification = db.Column(db.String(200))
     experience_years = db.Column(db.Integer)
     bio = db.Column(db.Text)
+    license_number = db.Column(db.String(50))
+    consultation_fee = db.Column(db.Numeric(12, 2), default=0.00)
+    cnic = db.Column(db.String(30))
+    joining_date = db.Column(db.Date)
+    photo_filename = db.Column(db.String(255))
 
     def __repr__(self):
         return f'<StaffProfile employee_id={self.employee_id}>'

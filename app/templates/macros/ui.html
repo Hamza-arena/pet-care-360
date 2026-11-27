@@ -1,0 +1,47 @@
+{# Shared UI components. Import with: {% from "macros/ui.html" import page_header, stat_tile, status_badge, avatar, empty_state %} #}
+
+{% macro page_header(title, subtitle='') %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ title }}</h1>
+    {% if subtitle %}<p class="page-subtitle">{{ subtitle }}</p>{% endif %}
+  </div>
+  {% if caller %}<div class="d-flex gap-2 flex-wrap">{{ caller() }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro stat_tile(icon, label, value, tone='primary', hint='', href=None) %}
+<{{ 'a href="' ~ href ~ '"' if href else 'div' }} class="stat-tile tone-{{ tone }}">
+  <span class="stat-icon"><i class="bi bi-{{ icon }}"></i></span>
+  <div>
+    <p class="stat-label">{{ label }}</p>
+    <p class="stat-value">{{ value }}</p>
+    {% if hint %}<p class="stat-hint">{{ hint }}</p>{% endif %}
+  </div>
+</{{ 'a' if href else 'div' }}>
+{% endmacro %}
+
+{% macro status_badge(status) %}
+{% set tones = {
+  'Scheduled':'info','Confirmed':'info','Issued':'info','Checked-In':'info','Called':'info',
+  'Waiting':'warning','Pending':'warning','Partially-Paid':'warning','Low Stock':'warning','Sample-Collected':'warning','Urgent':'warning',
+  'In Progress':'purple','In-Progress':'purple','In-Consultation':'purple','Serving':'purple',
+  'Completed':'success','Paid':'success','Active':'success','Billed':'success','Received':'success','Available':'success','Routine':'success',
+  'Unpaid':'danger','Overdue':'danger','No-Show':'danger','Expired':'danger','STAT':'danger','Deceased':'danger',
+  'Draft':'neutral','Cancelled':'neutral','Void':'neutral','Inactive':'neutral'
+} %}
+<span class="badge-soft tone-{{ tones.get(status, 'neutral') }}">{{ status or '-' }}</span>
+{% endmacro %}
+
+{% macro avatar(name, tone='primary', size='') %}
+<span class="avatar {{ 'avatar-' ~ size if size }} tone-{{ tone }}" aria-hidden="true">{{ (name or '?')[0]|upper }}</span>
+{% endmacro %}
+
+{% macro empty_state(icon, title, text='') %}
+<div class="empty-state">
+  <div class="icon"><i class="bi bi-{{ icon }}"></i></div>
+  <h3>{{ title }}</h3>
+  {% if text %}<p class="mb-3">{{ text }}</p>{% endif %}
+  {% if caller %}{{ caller() }}{% endif %}
+</div>
+{% endmacro %}

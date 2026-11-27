@@ -1,0 +1,107 @@
+<!-- Quick Register Owner + Pet Offcanvas -->
+<div class="offcanvas offcanvas-end offcanvas-qr" tabindex="-1" id="quickRegisterOffcanvas" aria-labelledby="quickRegisterTitle">
+  <div class="offcanvas-header border-bottom bg-light-subtle">
+    <div>
+      <h5 class="offcanvas-title fw-bold mb-0" id="quickRegisterTitle">Quick Register Patient</h5>
+      <small id="quickRegisterSubtitle" class="text-muted">Add owner &amp; pet without leaving this form</small>
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+  </div>
+
+  <div class="offcanvas-body">
+    <div id="qrGlobalError" class="alert alert-danger small py-2 d-none" role="alert"></div>
+
+    <form id="quickRegisterForm" novalidate>
+      <!-- Owner Section -->
+      <div class="mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="qr-section-label">Owner Details</span>
+          <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none d-none" id="qrClearExistingOwner">Change owner</button>
+        </div>
+
+        <input type="hidden" id="qrExistingOwnerId" value="">
+        <div id="qrExistingOwnerBanner" class="alert alert-success py-2 px-3 small d-none mb-2">
+          <i class="bi bi-person-check-fill me-1"></i>
+          Using existing owner: <strong id="qrExistingOwnerLabel"></strong>
+        </div>
+
+        <div id="qrNewOwnerFields">
+          <div class="mb-2">
+            <label for="qrOwnerPhone" class="form-label required">Phone Number</label>
+            <input type="tel" class="form-control form-control-sm" id="qrOwnerPhone" placeholder="e.g. 03001234567" autocomplete="off">
+            <div class="invalid-feedback" id="qrErrOwnerPhone"></div>
+          </div>
+
+          <!-- Duplicate owner matches -->
+          <div id="qrDuplicateMatches" class="d-none mb-2"></div>
+
+          <div class="row g-2">
+            <div class="col-6">
+              <label for="qrOwnerFirstName" class="form-label required">First Name</label>
+              <input type="text" class="form-control form-control-sm" id="qrOwnerFirstName" placeholder="First name">
+              <div class="invalid-feedback" id="qrErrOwnerFirstName"></div>
+            </div>
+            <div class="col-6">
+              <label for="qrOwnerLastName" class="form-label required">Last Name</label>
+              <input type="text" class="form-control form-control-sm" id="qrOwnerLastName" placeholder="Last name">
+              <div class="invalid-feedback" id="qrErrOwnerLastName"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pet Section (hidden in owner-only mode) -->
+      <div id="qrPetSection" class="border-top pt-3 mt-3">
+        <span class="qr-section-label d-block mb-2">Pet Details</span>
+
+        <div class="mb-2">
+          <label for="qrPetName" class="form-label required">Pet Name</label>
+          <input type="text" class="form-control form-control-sm" id="qrPetName" placeholder="e.g. Bella">
+          <div class="invalid-feedback" id="qrErrPetName"></div>
+        </div>
+
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label for="qrPetSpecies" class="form-label required">Species</label>
+            <select id="qrPetSpecies" class="form-select form-select-sm"></select>
+            <div class="invalid-feedback" id="qrErrPetSpecies"></div>
+          </div>
+          <div class="col-6">
+            <label for="qrPetBreed" class="form-label">Breed</label>
+            <select id="qrPetBreed" class="form-select form-select-sm"></select>
+            <div class="invalid-feedback" id="qrErrPetBreed"></div>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label for="qrPetGender" class="form-label">Gender</label>
+          <select id="qrPetGender" class="form-select form-select-sm">
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Unknown">Unknown</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="d-grid gap-2 mt-3">
+        <button type="submit" class="btn btn-primary" id="qrSubmitBtn">
+          <span class="qr-btn-label"><i class="bi bi-check-lg me-1"></i> Save &amp; Select</span>
+          <span class="qr-btn-spinner d-none"><span class="spinner-border spinner-border-sm me-1"></span> Saving...</span>
+        </button>
+        <a href="{{ url_for('pets.create') }}" id="qrFullFormLink" class="btn btn-outline-secondary btn-sm">
+          Open full form &rarr;
+        </a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Quick Register Success Toast -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+  <div id="quickRegisterToast" class="toast qr-toast align-items-center border-0 shadow" role="status" aria-live="polite" aria-atomic="true">
+    <div class="d-flex">
+      <div class="toast-body small fw-medium" id="quickRegisterToastBody">Saved and selected!</div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+    </div>
+  </div>
+</div>

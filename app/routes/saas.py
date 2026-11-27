@@ -21,6 +21,7 @@ from app.extensions import db
 from app.models.auth import Role, User, UserRole
 from app.models.clinic import Clinic
 from app.models.finance import Invoice
+from app.models.lookups import DEFAULT_PHARMACY_CATEGORIES, LookupOption
 from app.models.owners import Owner
 from app.models.pets import Pet
 from app.models.pharmacy import Medicine
@@ -89,6 +90,16 @@ def register_clinic():
         )
         db.session.add(clinic)
         db.session.flush()
+
+        # Start each new clinic with editable pharmacy categories.
+        db.session.add_all([
+            LookupOption(
+                clinic_id=clinic.id,
+                kind='pharmacy_category',
+                name=name,
+            )
+            for name in DEFAULT_PHARMACY_CATEGORIES
+        ])
 
         # Ensure Admin role exists
         admin_role = Role.query.filter_by(name='Admin').first()

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Pending Charges{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+      <div class="dashboard-eyebrow mb-1">Charge Capture</div>
+      <h2 class="font-serif mb-0">Pending Clinical Charges</h2>
+    </div>
+    <a href="{{ url_for('billing.index') }}" class="btn btn-outline-primary btn-sm">&larr; Back to Billing</a>
+  </div>
+
+  <div class="card">
+    <div class="card-body p-0">
+      {% if charges %}
+      <div class="table-responsive">
+        <table class="table saas-table align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Description</th>
+              <th>Type</th>
+              <th>Owner</th>
+              <th>Pet</th>
+              <th>Qty</th>
+              <th>Unit Price</th>
+              <th>Total</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ch in charges %}
+            <tr>
+              <td class="fw-semibold">{{ ch.description }}</td>
+              <td><span class="badge bg-light text-dark border">{{ ch.item_type }}</span></td>
+              <td>{{ ch.owner.full_name if ch.owner else 'Walk-In' }}</td>
+              <td>{{ ch.pet.name if ch.pet else '—' }}</td>
+              <td class="tabular-nums">{{ ch.quantity }}</td>
+              <td class="tabular-nums">{{ currency }} {{ "%.2f"|format(ch.unit_price) }}</td>
+              <td class="fw-semibold tabular-nums">{{ currency }} {{ "%.2f"|format(ch.line_total) }}</td>
+              <td><span class="badge bg-warning text-dark">{{ ch.status }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="p-4 text-center text-muted small">No charges found for the selected filters.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

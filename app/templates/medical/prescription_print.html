@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Prescription - {{ record.pet.name }} | {{ clinic.name if clinic else 'Veterinary Clinic' }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f8f9fa;
+      color: #212529;
+    }
+    .rx-paper {
+      max-width: 800px;
+      margin: 20px auto;
+      background: #ffffff;
+      padding: 40px;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      position: relative;
+    }
+    .rx-symbol {
+      font-size: 2.5rem;
+      font-weight: 900;
+      font-family: serif;
+      color: #0d6efd;
+      line-height: 1;
+    }
+    @media print {
+      body {
+        background: #ffffff !important;
+        margin: 0;
+        padding: 0;
+      }
+      .rx-paper {
+        box-shadow: none !important;
+        border: none !important;
+        margin: 0 !important;
+        padding: 20px !important;
+        max-width: 100% !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container py-3 no-print">
+  <div class="d-flex justify-content-between align-items-center max-width-800 mx-auto" style="max-width: 800px;">
+    <a href="{{ url_for('medical.view', id=record.id) }}" class="btn btn-outline-secondary">
+      <i class="bi bi-arrow-left me-1"></i> Back to Consultation
+    </a>
+    <button onclick="window.print()" class="btn btn-primary px-4 shadow-sm">
+      <i class="bi bi-printer me-1"></i> Print Prescription (Ctrl+P)
+    </button>
+  </div>
+</div>
+
+<div class="rx-paper border">
+  <!-- Clinic Header -->
+  <div class="row align-items-center pb-3 border-bottom border-2 border-primary">
+    <div class="col-8">
+      <h3 class="fw-bold text-primary mb-1">{{ clinic.name if clinic else 'Veterinary Care Clinic' }}</h3>
+      <p class="text-muted small mb-0">
+        <i class="bi bi-geo-alt-fill me-1"></i> {{ clinic.address or 'Clinic Address' }}{% if clinic.city %}, {{ clinic.city }}{% endif %}<br>
+        <i class="bi bi-telephone-fill me-1"></i> Phone: {{ clinic.phone or 'N/A' }} &bull; <i class="bi bi-envelope-fill me-1"></i> {{ clinic.email or 'N/A' }}
+      </p>
+    </div>
+    <div class="col-4 text-end">
+      {% if clinic and clinic.logo_filename %}
+      <img src="{{ url_for('static', filename='uploads/clinic/' + clinic.logo_filename) }}" alt="Logo" style="max-height: 60px; max-width: 140px;">
+      {% else %}
+      <div class="text-primary fw-bold fs-4"><i class="bi bi-heart-pulse-fill"></i> VET RX</div>
+      {% endif %}
+      {% if clinic and clinic.license_number %}
+      <div class="text-muted small" style="font-size: 0.75rem;">Reg #: {{ clinic.license_number }}</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Veterinarian & Consultation Info -->
+  <div class="row py-3 bg-light rounded mt-2 px-2 text-dark small">
+    <div class="col-md-6">
+      <strong>Attending Veterinarian:</strong> Dr. {{ record.doctor.first_name }} {{ record.doctor.last_name }}<br>
+      {% if record.doctor.staff_profile %}
+        <span class="text-muted">{{ record.doctor.staff_profile.qualification or 'Licensed Veterinarian' }}</span>
+        {% if record.doctor.staff_profile.license_number %}
+        &bull; <span>Lic #: {{ record.doctor.staff_profile.license_number }}</span>
+        {% endif %}
+      {% endif %}
+    </div>
+    <div class="col-md-6 text-md-end">
+      <strong>Date:</strong> {{ record.visit_date.strftime('%d-%b-%Y %I:%M %p') }}<br>
+      <span class="text-muted">Consultation Reference: #{{ record.id }}</span>
+    </div>
+  </div>
+
+  <!-- Patient Dossier Bar -->
+  <div class="row py-2 my-2 border-bottom">
+    <div class="col-3">
+      <small class="text-muted d-block">Patient Name</small>
+      <span class="fw-bold">{{ record.pet.name }}</span>
+    </div>
+    <div class="col-3">
+      <small class="text-muted d-block">Species & Breed</small>
+      <span>{{ record.pet.species.name }} &bull; {{ record.pet.breed.name if record.pet.breed else 'Mixed' }}</span>
+    </div>
+    <div class="col-2">
+      <small class="text-muted d-block">Weight / Temp</small>
+      <span>{{ record.weight or '-' }} kg / {{ record.temperature or '-' }} °C</span>
+    </div>
+    <div class="col-4 text-end">
+      <small class="text-muted d-block">Pet Owner</small>
+      <span class="fw-bold">{{ record.pet.owner.full_name }}</span> ({{ record.pet.owner.phone }})
+    </div>
+  </div>
+
+  {% if record.chief_complaint %}
+  <div class="mb-3">
+    <small class="text-muted fw-bold text-uppercase" style="font-size: 0.75rem;">Chief Clinical Complaint:</small>
+    <div class="small text-dark">{{ record.chief_complaint }}</div>
+  </div>
+  {% endif %}
+
+  <!-- Prescription Rx Section -->
+  <div class="my-4">
+    <div class="rx-symbol mb-3">℞</div>
+
+    {% if prescription and prescription.items.count() > 0 %}
+    <div class="table-responsive">
+      <table class="table table-bordered align-middle">
+        <thead class="table-light">
+          <tr>
+            <th style="width: 5%;">#</th>
+            <th style="width: 35%;">Medication</th>
+            <th style="width: 20%;">Dosage</th>
+            <th style="width: 20%;">Frequency</th>
+            <th style="width: 20%;">Duration / Qty</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in prescription.items %}
+          <tr>
+            <td class="text-center font-monospace">{{ loop.index }}</td>
+            <td>
+              <div class="fw-bold">{{ item.medicine.name }}</div>
+              {% if item.medicine.generic_name %}
+              <small class="text-muted fst-italic">{{ item.medicine.generic_name }}</small>
+              {% endif %}
+              {% if item.instructions %}
+              <div class="small text-primary mt-1"><i class="bi bi-info-circle me-1"></i>{{ item.instructions }}</div>
+              {% endif %}
+            </td>
+            <td><span class="fw-semibold">{{ item.dosage }}</span></td>
+            <td>{{ item.frequency }}</td>
+            <td>
+              {{ item.duration or '-' }}
+              <div class="small text-muted">(Qty: {{ item.quantity }})</div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="alert alert-light border text-center py-4 text-muted">
+      No medications cataloged on this prescription record yet.
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Follow-up Advice -->
+  {% if record.follow_up_date or record.follow_up_notes %}
+  <div class="bg-light p-3 rounded mb-4">
+    <strong class="text-dark"><i class="bi bi-calendar2-check me-1"></i> Next Follow-up:</strong>
+    {% if record.follow_up_date %}
+      <span class="badge bg-primary ms-1">{{ record.follow_up_date.strftime('%A, %d-%b-%Y') }}</span>
+    {% endif %}
+    {% if record.follow_up_notes %}
+      <div class="small text-muted mt-1">{{ record.follow_up_notes }}</div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- Signoff Footer -->
+  <div class="row pt-5 mt-4">
+    <div class="col-7">
+      <small class="text-muted">
+        <strong>Notice:</strong> This prescription is issued for the specified animal only.<br>
+        Store all medications in a cool, dry place out of reach of children.
+      </small>
+    </div>
+    <div class="col-5 text-center">
+      <div class="border-top border-dark pt-2 mx-auto" style="max-width: 220px;">
+        <span class="fw-bold d-block">Dr. {{ record.doctor.first_name }} {{ record.doctor.last_name }}</span>
+        <small class="text-muted">Authorized Signature & Stamp</small>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

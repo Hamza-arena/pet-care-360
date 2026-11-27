@@ -7,7 +7,19 @@ from decimal import Decimal
 
 from app.extensions import db
 from app.models.clinic import Clinic
-from app.models.finance import Invoice
+from app.models.finance import Invoice, OwnerCredit
+
+
+def get_owner_credit_balance(owner_id: int) -> Decimal:
+    """Return available advance credit balance for an owner."""
+    if not owner_id:
+        return Decimal('0.00')
+    val = (
+        db.session.query(db.func.coalesce(db.func.sum(OwnerCredit.amount), Decimal('0.00')))
+        .filter(OwnerCredit.owner_id == owner_id)
+        .scalar()
+    )
+    return max(Decimal('0.00'), to_decimal(val))
 
 
 def to_decimal(val, default='0.00'):
@@ -60,11 +72,19 @@ def generate_next_invoice_number(clinic_id=None):
     return f"INV-{year}-{next_seq:04d}"
 
 
+def compute_line_total(quantity, unit_price, discount=Decimal('0.00')):
+    """Compute non-negative penny-accurate line total: qty * unit_price - discount."""
+    qty = int(quantity or 0)
+    price = to_decimal(unit_price)
+    disc = to_decimal(discount)
+    return max(Decimal('0.00'), (Decimal(qty) * price) - disc).quantize(Decimal('0.01'))
+
+
 def recalculate_invoice(invoice):
     """Recompute invoice totals with penny-accurate Decimal arithmetic.
 
     - Subtotal: sum of all line item totals
-    - Tax: computed using clinic tax_rate if not manually overridden
+    - Tax: computed using clinic tax_rate unless tax_manual is True
     - Discount: deducted from (subtotal + tax)
     - Total: max(0.00, subtotal + tax - discount)
     - Paid: sum of completed payments
@@ -77,27 +97,26 @@ def recalculate_invoice(invoice):
     )
     invoice.subtotal = subtotal.quantize(Decimal('0.01'))
 
-    # 2. Tax: if invoice has a clinic with tax_rate, calculate if tax_amount wasn't explicitly fixed
+    # 2. Tax: recompute from clinic tax_rate unless manually overridden
     tax_rate = Decimal('0.00')
     if invoice.clinic and getattr(invoice.clinic, 'tax_rate', None) is not None:
         tax_rate = to_decimal(invoice.clinic.tax_rate, '0.00')
 
-    # If tax_rate > 0 and no manual tax set, calculate tax
-    calc_tax = (invoice.subtotal * (tax_rate / Decimal('100.00'))).quantize(Decimal('0.01'))
-    # Use existing non-zero tax_amount if already set, otherwise calculated tax
-    existing_tax = to_decimal(invoice.tax_amount, '0.00')
-    if existing_tax > Decimal('0.00'):
-        invoice.tax_amount = existing_tax
+    if getattr(invoice, 'tax_manual', False):
+        invoice.tax_amount = to_decimal(invoice.tax_amount, '0.00')
     else:
-        invoice.tax_amount = calc_tax
+        invoice.tax_amount = (invoice.subtotal * (tax_rate / Decimal('100.00'))).quantize(Decimal('0.01'))
 
     # 3. Discount
     discount = to_decimal(invoice.discount_amount, '0.00')
     invoice.discount_amount = discount
 
-    # 4. Total = subtotal + tax - discount
+    # 4. Total = subtotal + tax - discount (CreditNote may be negative)
     computed_total = invoice.subtotal + invoice.tax_amount - invoice.discount_amount
-    invoice.total_amount = max(Decimal('0.00'), computed_total).quantize(Decimal('0.01'))
+    if getattr(invoice, 'invoice_type', 'Standard') == 'CreditNote':
+        invoice.total_amount = computed_total.quantize(Decimal('0.01'))
+    else:
+        invoice.total_amount = max(Decimal('0.00'), computed_total).quantize(Decimal('0.01'))
 
     # 5. Payments
     paid = sum(
@@ -110,11 +129,17 @@ def recalculate_invoice(invoice):
     )
     invoice.paid_amount = paid.quantize(Decimal('0.01'))
 
-    # 6. Status
-    if invoice.paid_amount >= invoice.total_amount and invoice.total_amount > Decimal('0.00'):
+    # 6. Status lifecycle: Draft -> Issued <-> Partially-Paid <-> Paid, plus Void
+    if invoice.is_void or invoice.status == 'Void':
+        invoice.status = 'Void'
+    elif getattr(invoice, 'invoice_type', 'Standard') == 'CreditNote':
+        invoice.status = 'Issued'
+    elif invoice.status == 'Draft' and invoice.paid_amount == Decimal('0.00'):
+        invoice.status = 'Draft'
+    elif invoice.paid_amount >= invoice.total_amount and invoice.total_amount > Decimal('0.00'):
         invoice.status = 'Paid'
     elif invoice.paid_amount > Decimal('0.00'):
         invoice.status = 'Partially-Paid'
     else:
-        invoice.status = 'Unpaid'
+        invoice.status = 'Issued'
 

@@ -1,187 +1,271 @@
 {% extends "base.html" %}
+{% from 'macros/lookup.html' import lookup_field %}
+{% from 'macros/ui.html' import status_badge, empty_state %}
 {% block title %}Medical Chart #{{ record.id }}{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-    <div class="d-flex align-items-center gap-2">
-      <a href="{{ url_for('medical.index') }}" class="btn btn-sm btn-outline-secondary">
-        <i class="bi bi-arrow-left"></i>
-      </a>
-      <h3 class="fw-bold mb-0">Clinical Chart #{{ record.id }}</h3>
-      <span class="badge bg-primary">{{ record.visit_date.strftime('%B %d, %Y') }}</span>
+<div class="profile-header">
+  <div class="d-flex align-items-center gap-3 flex-wrap">
+    <a href="{{ url_for('medical.index') }}" class="btn btn-outline-secondary btn-sm" title="Back to medical records" aria-label="Back to medical records">
+      <i class="bi bi-arrow-left"></i>
+    </a>
+    <div class="avatar avatar-lg avatar-primary">
+      <i class="bi bi-clipboard2-pulse"></i>
     </div>
-
-    <div class="d-flex gap-2">
-      <a href="{{ url_for('pets.view', id=record.pet.id) }}" class="btn btn-outline-primary">
-        <i class="bi bi-folder2-open me-1"></i> Patient Dossier
-      </a>
-      <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteRecModal">
-        <i class="bi bi-trash3"></i> Delete
-      </button>
+    <div>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <h1 class="page-title mb-0">Clinical Chart #{{ record.id }}</h1>
+        <span class="badge-soft badge-soft-primary">{{ record.visit_date.strftime('%B %d, %Y') }}</span>
+      </div>
+      <div class="d-flex flex-wrap gap-2 mt-2">
+        <span class="chip"><i class="bi bi-heart-pulse text-primary"></i> {{ record.pet.name }} ({{ record.pet.species.name }})</span>
+        <span class="chip"><i class="bi bi-person text-primary"></i> {{ record.pet.owner.full_name }}</span>
+        <span class="chip"><i class="bi bi-person-badge text-primary"></i> Dr. {{ record.doctor.first_name }} {{ record.doctor.last_name }}</span>
+      </div>
     </div>
   </div>
 
-  <div class="row g-4">
-    <!-- Left Column: Examination Details & Vitals -->
-    <div class="col-lg-7">
-      <div class="card shadow-sm mb-4">
-        <div class="card-header bg-white py-3">
-          <h5 class="fw-bold mb-0 text-primary"><i class="bi bi-activity me-2"></i> Patient Examination Findings</h5>
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="{{ url_for('medical.print_prescription', id=record.id) }}" target="_blank" class="btn btn-primary">
+      <i class="bi bi-printer"></i> Print Prescription
+    </a>
+    <a href="{{ url_for('pets.view', id=record.pet.id) }}" class="btn btn-outline-secondary">
+      <i class="bi bi-folder2-open"></i> Patient Dossier
+    </a>
+    <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteRecModal" title="Delete medical record" aria-label="Delete medical record">
+      <i class="bi bi-trash3"></i> Delete
+    </button>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="card mb-4">
+      <div class="card-header">
+        <i class="bi bi-activity text-primary me-1"></i> Patient Examination Findings
+      </div>
+      <div class="card-body">
+        <dl class="kv mb-4">
+          <dt>Patient Pet</dt>
+          <dd>
+            <a href="{{ url_for('pets.view', id=record.pet.id) }}" class="fw-semibold text-decoration-none">{{ record.pet.name }}</a>
+            <span class="text-muted">({{ record.pet.species.name }})</span>
+          </dd>
+
+          <dt>Owner</dt>
+          <dd>{{ record.pet.owner.full_name }} &bull; {{ record.pet.owner.phone }}</dd>
+
+          <dt>Attending Doctor</dt>
+          <dd>Dr. {{ record.doctor.first_name }} {{ record.doctor.last_name }}</dd>
+
+          <dt>Chief Complaint</dt>
+          <dd><strong>{{ record.chief_complaint or 'N/A' }}</strong></dd>
+
+          <dt>Physical Exam Notes</dt>
+          <dd>{{ record.examination_notes or 'No specific abnormalities noted on physical inspection.' }}</dd>
+        </dl>
+
+        <div class="small fw-semibold text-muted text-uppercase mb-2">Recorded Vital Signs</div>
+        <div class="row g-2 text-center mb-4">
+          <div class="col-6 col-sm-3">
+            <div class="border rounded-3 p-2 bg-light-subtle">
+              <div class="text-muted small">Body Temp</div>
+              <div class="fw-bold">{{ record.temperature ~ ' °C' if record.temperature else '—' }}</div>
+            </div>
+          </div>
+          <div class="col-6 col-sm-3">
+            <div class="border rounded-3 p-2 bg-light-subtle">
+              <div class="text-muted small">Weight</div>
+              <div class="fw-bold">{{ record.weight ~ ' kg' if record.weight else '—' }}</div>
+            </div>
+          </div>
+          <div class="col-6 col-sm-3">
+            <div class="border rounded-3 p-2 bg-light-subtle">
+              <div class="text-muted small">Heart Rate</div>
+              <div class="fw-bold">{{ record.heart_rate ~ ' bpm' if record.heart_rate else '—' }}</div>
+            </div>
+          </div>
+          <div class="col-6 col-sm-3">
+            <div class="border rounded-3 p-2 bg-light-subtle">
+              <div class="text-muted small">BP</div>
+              <div class="fw-bold">{{ record.blood_pressure or '—' }}</div>
+            </div>
+          </div>
         </div>
-        <div class="card-body">
-          <table class="table table-bordered mb-3">
-            <tr>
-              <th class="w-35 text-muted">Patient Pet:</th>
-              <td>
-                <a href="{{ url_for('pets.view', id=record.pet.id) }}" class="fw-bold text-decoration-none">
-                  {{ record.pet.name }}
-                </a> ({{ record.pet.species.name }})
-              </td>
-            </tr>
-            <tr>
-              <th class="text-muted">Owner:</th>
-              <td>{{ record.pet.owner.full_name }} &bull; {{ record.pet.owner.phone }}</td>
-            </tr>
-            <tr>
-              <th class="text-muted">Attending Doctor:</th>
-              <td>Dr. {{ record.doctor.first_name }} {{ record.doctor.last_name }}</td>
-            </tr>
-            <tr>
-              <th class="text-muted">Chief Complaint:</th>
-              <td><strong>{{ record.chief_complaint or 'N/A' }}</strong></td>
-            </tr>
-            <tr>
-              <th class="text-muted">Physical Exam Notes:</th>
-              <td>{{ record.examination_notes or 'No specific abnormalities noted on physical inspection.' }}</td>
-            </tr>
-          </table>
 
-          <h6 class="fw-bold small text-muted text-uppercase mb-2">Recorded Vital Signs</h6>
-          <div class="row g-2 text-center mb-4">
-            <div class="col-3">
-              <div class="border rounded p-2 bg-light">
-                <div class="text-muted small">Body Temp</div>
-                <div class="fw-bold">{{ record.temperature ~ ' °C' if record.temperature else '—' }}</div>
-              </div>
+        <div class="small fw-semibold text-muted text-uppercase mb-2">Diagnoses</div>
+        <div class="mb-4">
+          {% for d in record.diagnoses %}
+            <div class="p-2 border rounded-3 mb-2 bg-light-subtle text-primary fw-semibold">
+              <i class="bi bi-tag-fill me-1"></i> {{ d.diagnosis.name }} (Code: {{ d.diagnosis.code or 'N/A' }})
             </div>
-            <div class="col-3">
-              <div class="border rounded p-2 bg-light">
-                <div class="text-muted small">Weight</div>
-                <div class="fw-bold">{{ record.weight ~ ' kg' if record.weight else '—' }}</div>
-              </div>
-            </div>
-            <div class="col-3">
-              <div class="border rounded p-2 bg-light">
-                <div class="text-muted small">Heart Rate</div>
-                <div class="fw-bold">{{ record.heart_rate ~ ' bpm' if record.heart_rate else '—' }}</div>
-              </div>
-            </div>
-            <div class="col-3">
-              <div class="border rounded p-2 bg-light">
-                <div class="text-muted small">BP</div>
-                <div class="fw-bold">{{ record.blood_pressure or '—' }}</div>
-              </div>
-            </div>
-          </div>
+          {% else %}
+            <p class="text-muted small mb-0">No specific diagnosis coded.</p>
+          {% endfor %}
+        </div>
 
-          <h6 class="fw-bold small text-muted text-uppercase mb-2">Diagnoses</h6>
-          <div class="mb-3">
-            {% for d in record.diagnoses %}
-              <div class="p-2 border rounded mb-2 bg-primary-subtle text-primary fw-semibold">
-                <i class="bi bi-tag-fill me-1"></i> {{ d.diagnosis.name }} (Code: {{ d.diagnosis.code or 'N/A' }})
-              </div>
-            {% else %}
-              <p class="text-muted small">No specific diagnosis coded.</p>
-            {% endfor %}
-          </div>
-
-          <h6 class="fw-bold small text-muted text-uppercase mb-2">Treatments Administered</h6>
-          <div>
-            {% for t in record.treatments %}
-              <div class="p-2 border rounded mb-2">
-                <strong>{{ t.treatment_type }}:</strong> {{ t.description }}
-                {% if t.dosage %}<div class="small text-muted">Dosage: {{ t.dosage }} &bull; Frequency: {{ t.frequency }}</div>{% endif %}
-              </div>
-            {% else %}
-              <p class="text-muted small">No immediate clinic interventions recorded.</p>
-            {% endfor %}
-          </div>
+        <div class="small fw-semibold text-muted text-uppercase mb-2">Treatments Administered</div>
+        <div>
+          {% for t in record.treatments %}
+            <div class="p-2 border rounded-3 mb-2">
+              <strong>{{ t.treatment_type }}:</strong> {{ t.description }}
+              {% if t.dosage %}<div class="small text-muted">Dosage: {{ t.dosage }} &bull; Frequency: {{ t.frequency }}</div>{% endif %}
+            </div>
+          {% else %}
+            <p class="text-muted small mb-0">No immediate clinic interventions recorded.</p>
+          {% endfor %}
         </div>
       </div>
     </div>
 
-    <!-- Right Column: Prescriptions -->
-    <div class="col-lg-5">
-      <div class="card shadow-sm mb-4">
-        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-          <h5 class="fw-bold mb-0 text-success"><i class="bi bi-prescription2 me-2"></i> Prescription Chart</h5>
-          <button class="btn btn-sm btn-success" data-bs-toggle="collapse" data-bs-target="#addRxForm">
-            <i class="bi bi-plus"></i> Add Med
-          </button>
+    <!-- Diagnostic Attachments Card -->
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-paperclip text-primary me-1"></i> Diagnostic Attachments</span>
+        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#uploadAttachmentCollapse">
+          <i class="bi bi-upload"></i> Upload
+        </button>
+      </div>
+      <div class="card-body">
+        <div class="collapse mb-3 border rounded-3 p-3 bg-light-subtle" id="uploadAttachmentCollapse">
+          <h6 class="fw-bold mb-2">Upload Diagnostic File</h6>
+          <form method="POST" action="{{ url_for('medical.upload_attachment', id=record.id) }}" enctype="multipart/form-data">
+            {{ attachment_form.hidden_tag() }}
+            <div class="mb-2">
+              {{ attachment_form.file.label(class="form-label") }}
+              {{ attachment_form.file(class="form-control form-control-sm") }}
+            </div>
+            <div class="mb-2">
+              {{ attachment_form.file_type.label(class="form-label") }}
+              {{ attachment_form.file_type(class="form-select form-select-sm") }}
+            </div>
+            <div class="mb-3">
+              {{ attachment_form.notes.label(class="form-label") }}
+              {{ attachment_form.notes(class="form-control form-control-sm", placeholder="Findings, impression, or notes...") }}
+            </div>
+            {{ attachment_form.submit(class="btn btn-sm btn-primary w-100") }}
+          </form>
         </div>
-        <div class="card-body">
-          <!-- Add Medication Collapse Form -->
-          <div class="collapse mb-4 border rounded p-3 bg-light" id="addRxForm">
-            <h6 class="fw-bold mb-3">Prescribe Medication</h6>
-            <form method="POST" action="{{ url_for('medical.add_prescription_item', id=record.id) }}">
-              {{ rx_form.hidden_tag() }}
-              <div class="mb-2">
-                {{ rx_form.medicine_id.label(class="form-label small fw-semibold") }}
-                {{ rx_form.medicine_id(class="form-select form-select-sm") }}
-              </div>
-              <div class="row g-2 mb-2">
-                <div class="col-6">
-                  {{ rx_form.dosage.label(class="form-label small fw-semibold") }}
-                  {{ rx_form.dosage(class="form-control form-control-sm", placeholder="e.g. 250mg") }}
-                </div>
-                <div class="col-6">
-                  {{ rx_form.frequency.label(class="form-label small fw-semibold") }}
-                  {{ rx_form.frequency(class="form-control form-control-sm", placeholder="e.g. BID (2x/day)") }}
-                </div>
-              </div>
-              <div class="row g-2 mb-2">
-                <div class="col-6">
-                  {{ rx_form.duration.label(class="form-label small fw-semibold") }}
-                  {{ rx_form.duration(class="form-control form-control-sm", placeholder="e.g. 5 days") }}
-                </div>
-                <div class="col-6">
-                  {{ rx_form.quantity.label(class="form-label small fw-semibold") }}
-                  {{ rx_form.quantity(class="form-control form-control-sm", value=10) }}
-                </div>
-              </div>
-              <div class="mb-3">
-                {{ rx_form.instructions.label(class="form-label small fw-semibold") }}
-                {{ rx_form.instructions(class="form-control form-control-sm", placeholder="Give with food...") }}
-              </div>
-              {{ rx_form.submit(class="btn btn-sm btn-success w-100") }}
-            </form>
-          </div>
 
-          <!-- Active Prescriptions List -->
-          {% if active_rx and active_rx.items.count() > 0 %}
-          <div class="list-group list-group-flush">
-            {% for item in active_rx.items %}
-            <div class="list-group-item px-0 py-2">
-              <div class="d-flex justify-content-between align-items-center">
-                <h6 class="mb-0 fw-bold text-dark">{{ item.medicine.name }}</h6>
-                <span class="badge bg-secondary font-monospace">Qty: {{ item.quantity }}</span>
+        {% if attachments %}
+        <div class="d-flex flex-column gap-2">
+          {% for att in attachments %}
+          <div class="border rounded-3 p-2 d-flex justify-content-between align-items-center gap-2">
+            <div>
+              <div class="fw-semibold small">
+                <i class="bi {% if 'pdf' in att.file_path %}bi-file-earmark-pdf-fill text-danger{% else %}bi-image-fill text-primary{% endif %} me-1"></i>
+                {{ att.file_name }}
               </div>
-              <div class="small text-muted">
-                {{ item.dosage }} &bull; {{ item.frequency }} {% if item.duration %}&bull; for {{ item.duration }}{% endif %}
-              </div>
-              {% if item.instructions %}
-              <div class="small text-secondary fst-italic mt-1">{{ item.instructions }}</div>
+              <span class="badge-soft badge-soft-neutral">{{ att.file_type }}</span>
+              {% if att.notes %}
+              <div class="text-muted small mt-1">{{ att.notes }}</div>
               {% endif %}
             </div>
-            {% endfor %}
+            <div class="d-flex align-items-center gap-1">
+              <a href="{{ url_for('static', filename='uploads/attachments/' + att.file_path) }}" target="_blank" class="btn btn-sm btn-outline-secondary" title="View Attachment" aria-label="View Attachment">
+                <i class="bi bi-box-arrow-up-right"></i>
+              </a>
+              <form method="POST" action="{{ url_for('medical.delete_attachment', id=att.id) }}" class="d-inline" onsubmit="return confirm('Remove this attachment?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete Attachment" aria-label="Delete Attachment">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </form>
+            </div>
           </div>
-          {% else %}
-          <div class="text-center py-4 text-muted small">
-            No medications prescribed yet for this consultation. Click <strong>+ Add Med</strong> above.
+          {% endfor %}
+        </div>
+        {% else %}
+          {{ empty_state('bi-paperclip', 'No attachments uploaded', 'Upload X-rays, lab scans, or reports for this visit.') }}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <!-- Prescriptions Card -->
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-prescription2 text-primary me-1"></i> Prescription Chart</span>
+        <button class="btn btn-sm btn-primary" data-bs-toggle="collapse" data-bs-target="#addRxForm">
+          <i class="bi bi-plus"></i> Add Med
+        </button>
+      </div>
+      <div class="card-body">
+        <div class="collapse mb-3 border rounded-3 p-3 bg-light-subtle" id="addRxForm">
+          <h6 class="fw-bold mb-3">Prescribe Medication</h6>
+          {% if not has_medicines %}
+          <div class="alert alert-warning small py-2 mb-3">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+            No active medicines found in Pharmacy.
+            <a href="{{ url_for('pharmacy.create') }}" class="alert-link">Add a medicine</a>
+            {% if current_user.has_role('Admin') %}
+              or <a href="{{ url_for('admin.recycle_bin') }}" class="alert-link">restore from Recycle Bin</a>
+            {% endif %}
+            to prescribe.
           </div>
           {% endif %}
+          <form method="POST" action="{{ url_for('medical.add_prescription_item', id=record.id) }}">
+            {{ rx_form.hidden_tag() }}
+            <div class="mb-2">
+              {{ rx_form.medicine_id.label(class="form-label") }}
+              {{ lookup_field(rx_form.medicine_id, 'medicine', placeholder='Search medicine by name or strength...', css_class='form-select form-select-sm') }}
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                {{ rx_form.dosage.label(class="form-label") }}
+                {{ rx_form.dosage(class="form-control form-control-sm", placeholder="e.g. 250mg") }}
+              </div>
+              <div class="col-6">
+                {{ rx_form.frequency.label(class="form-label") }}
+                {{ rx_form.frequency(class="form-control form-control-sm", placeholder="e.g. BID (2x/day)") }}
+              </div>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                {{ rx_form.duration.label(class="form-label") }}
+                {{ rx_form.duration(class="form-control form-control-sm", placeholder="e.g. 5 days") }}
+              </div>
+              <div class="col-6">
+                {{ rx_form.quantity.label(class="form-label") }}
+                {{ rx_form.quantity(class="form-control form-control-sm", value=10) }}
+              </div>
+            </div>
+            <div class="mb-3">
+              {{ rx_form.instructions.label(class="form-label") }}
+              {{ rx_form.instructions(class="form-control form-control-sm", placeholder="Give with food...") }}
+            </div>
+            {{ rx_form.submit(class="btn btn-sm btn-primary w-100") }}
+          </form>
         </div>
+
+        {% if active_rx and active_rx.items.count() > 0 %}
+        <div class="d-flex flex-column gap-2 mb-3">
+          {% for item in active_rx.items %}
+          <div class="border-bottom pb-2">
+            <div class="d-flex justify-content-between align-items-center">
+              <strong class="small">{{ item.medicine.name }}</strong>
+              <span class="badge-soft badge-soft-neutral font-monospace">Qty: {{ item.quantity }}</span>
+            </div>
+            <div class="small text-muted">
+              {{ item.dosage }} &bull; {{ item.frequency }} {% if item.duration %}&bull; for {{ item.duration }}{% endif %}
+            </div>
+            {% if item.instructions %}
+            <div class="small text-muted fst-italic mt-1">{{ item.instructions }}</div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        <div class="d-grid">
+          <a href="{{ url_for('medical.print_prescription', id=record.id) }}" target="_blank" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-printer"></i> Print Official Prescription Sheet
+          </a>
+        </div>
+        {% else %}
+        <div class="text-center py-4 text-muted small">
+          No medications prescribed yet for this consultation. Click <strong>Add Med</strong> above.
+        </div>
+        {% endif %}
       </div>
     </div>
   </div>
@@ -189,17 +273,17 @@
 
 <!-- Soft Delete Modal -->
 <div class="modal fade" id="deleteRecModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog">
+  <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
-      <div class="modal-header bg-danger text-white">
-        <h5 class="modal-title"><i class="bi bi-trash3 me-2"></i> Soft Delete Medical Record</h5>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-trash3 text-danger me-2"></i> Soft Delete Medical Record</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <p>Move clinical chart <strong>#{{ record.id }}</strong> for <strong>{{ record.pet.name }}</strong> to the Recycle Bin?</p>
+        <p class="mb-0">Move clinical chart <strong>#{{ record.id }}</strong> for <strong>{{ record.pet.name }}</strong> to the Recycle Bin?</p>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
         <form method="POST" action="{{ url_for('medical.delete', id=record.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="btn btn-danger">Move to Recycle Bin</button>
@@ -209,4 +293,3 @@
   </div>
 </div>
 {% endblock %}
-

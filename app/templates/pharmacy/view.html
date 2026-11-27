@@ -1,187 +1,212 @@
 {% extends "base.html" %}
+{% from 'macros/ui.html' import status_badge, empty_state %}
 {% block title %}{{ medicine.name }} - Pharmacy Dossier{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-    <div class="d-flex align-items-center gap-2">
-      <a href="{{ url_for('pharmacy.index') }}" class="btn btn-sm btn-outline-secondary">
-        <i class="bi bi-arrow-left"></i>
-      </a>
-      <h3 class="fw-bold mb-0">{{ medicine.name }}</h3>
-      <span class="badge bg-light text-dark border">{{ medicine.category }}</span>
-      {% if total_qty <= medicine.minimum_stock %}
-        <span class="badge bg-warning text-dark"><i class="bi bi-exclamation-triangle"></i> Low Stock</span>
-      {% endif %}
+<div class="profile-header">
+  <div class="d-flex align-items-center gap-3 flex-wrap">
+    <a href="{{ url_for('pharmacy.index') }}" class="btn btn-outline-secondary btn-sm" title="Back to pharmacy" aria-label="Back to pharmacy">
+      <i class="bi bi-arrow-left"></i>
+    </a>
+    <div class="avatar avatar-lg avatar-primary">
+      <i class="bi bi-capsule"></i>
     </div>
-
-    <div class="d-flex gap-2">
-      <button class="btn btn-primary" data-bs-toggle="collapse" data-bs-target="#receiveBatchCollapse">
-        <i class="bi bi-box-arrow-in-down me-1"></i> Receive Batch
-      </button>
-      <button class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteMedModal">
-        <i class="bi bi-trash3"></i> Delete
-      </button>
+    <div>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <h1 class="page-title mb-0">{{ medicine.name }}</h1>
+        {% if total_qty <= medicine.minimum_stock %}
+          {{ status_badge('Low Stock') }}
+        {% else %}
+          {{ status_badge('Available') }}
+        {% endif %}
+      </div>
+      <div class="d-flex flex-wrap gap-2 mt-2">
+        <span class="chip">{{ medicine.category }}</span>
+        <span class="chip">{{ medicine.unit }}</span>
+        <span class="chip fw-semibold">Stock: {{ total_qty }} {{ medicine.unit }}s</span>
+      </div>
     </div>
   </div>
 
-  <!-- Receive Batch Collapse Card -->
-  <div class="collapse mb-4" id="receiveBatchCollapse">
-    <div class="card shadow-sm border-primary">
-      <div class="card-header bg-primary text-white py-2">
-        <h6 class="fw-bold mb-0"><i class="bi bi-box-seam me-2"></i> Receive New Inventory Batch (Stock IN)</h6>
+  <div class="d-flex gap-2 flex-wrap">
+    <button class="btn btn-primary" data-bs-toggle="collapse" data-bs-target="#receiveBatchCollapse">
+      <i class="bi bi-box-arrow-in-down"></i> Receive Batch
+    </button>
+    <button class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteMedModal" title="Delete medication" aria-label="Delete medication">
+      <i class="bi bi-trash3"></i> Delete
+    </button>
+  </div>
+</div>
+
+<!-- Receive Batch Collapse Card -->
+<div class="collapse mb-4" id="receiveBatchCollapse">
+  <div class="card border-primary">
+    <div class="card-header">
+      <i class="bi bi-box-seam text-primary me-1"></i> Receive New Inventory Batch (Stock IN)
+    </div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('pharmacy.add_batch', id=medicine.id) }}" class="row g-3">
+        {{ batch_form.hidden_tag() }}
+        <div class="col-md-4">
+          {{ batch_form.batch_number.label(class="form-label") }}
+          {{ batch_form.batch_number(class="form-control", placeholder="e.g. LOT-2026-X") }}
+        </div>
+        <div class="col-md-4">
+          {{ batch_form.quantity_received.label(class="form-label") }}
+          {{ batch_form.quantity_received(class="form-control", placeholder="Units received") }}
+        </div>
+        <div class="col-md-4">
+          {{ batch_form.expiry_date.label(class="form-label") }}
+          {{ batch_form.expiry_date(class="form-control") }}
+        </div>
+        <div class="col-md-4">
+          {{ batch_form.purchase_price.label(class="form-label") }}
+          {{ batch_form.purchase_price(class="form-control", placeholder="Unit cost (" ~ currency ~ ")") }}
+        </div>
+        <div class="col-md-4">
+          {{ batch_form.selling_price.label(class="form-label") }}
+          {{ batch_form.selling_price(class="form-control", value=medicine.base_price) }}
+        </div>
+        <div class="col-md-4">
+          {{ batch_form.supplier.label(class="form-label") }}
+          {{ batch_form.supplier(class="form-control", placeholder="Distributor name") }}
+        </div>
+        <div class="col-12 d-flex justify-content-end gap-2">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#receiveBatchCollapse">Cancel</button>
+          {{ batch_form.submit(class="btn btn-sm btn-primary") }}
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-layers text-primary me-1"></i> Inventory Batches ({{ active_batches|length }})</span>
       </div>
-      <div class="card-body p-4">
-        <form method="POST" action="{{ url_for('pharmacy.add_batch', id=medicine.id) }}" class="row g-3">
-          {{ batch_form.hidden_tag() }}
-          <div class="col-md-4">
-            {{ batch_form.batch_number.label(class="form-label small fw-semibold") }}
-            {{ batch_form.batch_number(class="form-control", placeholder="e.g. LOT-2026-X") }}
+      <div class="card-body p-0">
+        {% if active_batches %}
+        <div class="table-responsive">
+          <table class="table table-modern mb-0">
+            <thead>
+              <tr>
+                <th>Lot / Batch #</th>
+                <th>Received Date</th>
+                <th>Expiry Date</th>
+                <th>Received Qty</th>
+                <th>Stock Left</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for b in active_batches %}
+              <tr>
+                <td class="fw-semibold font-monospace">{{ b.batch_number }}</td>
+                <td>{{ b.received_date.strftime('%b %d, %Y') }}</td>
+                <td>
+                  {% if b.is_expired %}
+                    <span class="badge-soft badge-soft-danger">Expired: {{ b.expiry_date.strftime('%b %d, %Y') }}</span>
+                  {% else %}
+                    {{ b.expiry_date.strftime('%b %d, %Y') }}
+                  {% endif %}
+                </td>
+                <td>{{ b.quantity_received }}</td>
+                <td class="fw-bold font-monospace">{{ b.quantity_remaining }}</td>
+                <td>
+                  {% if b.quantity_remaining == 0 %}
+                    {{ status_badge('Inactive') }}
+                  {% elif b.is_expired %}
+                    {{ status_badge('Expired') }}
+                  {% else %}
+                    {{ status_badge('Active') }}
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="card-body">
+          {{ empty_state('bi-layers', 'No active inventory batches', 'Click "Receive Batch" above to record incoming stock.') }}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <i class="bi bi-capsule text-primary me-1"></i> Dispense Medication (Stock OUT)
+      </div>
+      <div class="card-body">
+        {% if dispense_form.batch_id.choices %}
+        <form method="POST" action="{{ url_for('pharmacy.dispense', id=medicine.id) }}" class="row g-3 align-items-end">
+          {{ dispense_form.hidden_tag() }}
+          <div class="col-md-5">
+            {{ dispense_form.batch_id.label(class="form-label") }}
+            {{ dispense_form.batch_id(class="form-select") }}
           </div>
-          <div class="col-md-4">
-            {{ batch_form.quantity_received.label(class="form-label small fw-semibold") }}
-            {{ batch_form.quantity_received(class="form-control", placeholder="Units received") }}
+          <div class="col-md-2">
+            {{ dispense_form.quantity.label(class="form-label") }}
+            {{ dispense_form.quantity(class="form-control", value=1) }}
           </div>
-          <div class="col-md-4">
-            {{ batch_form.expiry_date.label(class="form-label small fw-semibold") }}
-            {{ batch_form.expiry_date(class="form-control") }}
+          <div class="col-md-5">
+            {{ dispense_form.notes.label(class="form-label") }}
+            {{ dispense_form.notes(class="form-control", placeholder="Reason / Patient name...") }}
           </div>
-          <div class="col-md-4">
-            {{ batch_form.purchase_price.label(class="form-label small fw-semibold") }}
-            {{ batch_form.purchase_price(class="form-control", placeholder="Unit cost (" ~ currency ~ ")") }}
-          </div>
-          <div class="col-md-4">
-            {{ batch_form.selling_price.label(class="form-label small fw-semibold") }}
-            {{ batch_form.selling_price(class="form-control", value=medicine.base_price) }}
-          </div>
-          <div class="col-md-4">
-            {{ batch_form.supplier.label(class="form-label small fw-semibold") }}
-            {{ batch_form.supplier(class="form-control", placeholder="Distributor name") }}
-          </div>
-          <div class="col-12 text-end">
-            <button type="button" class="btn btn-sm btn-secondary me-2" data-bs-toggle="collapse" data-bs-target="#receiveBatchCollapse">Cancel</button>
-            {{ batch_form.submit(class="btn btn-sm btn-primary") }}
+          <div class="col-12 d-flex justify-content-end">
+            {{ dispense_form.submit(class="btn btn-primary") }}
           </div>
         </form>
+        {% else %}
+        <p class="text-muted small mb-0 text-center py-2">
+          <i class="bi bi-x-circle text-danger me-1"></i> No active batches with inventory available to dispense. Receive a new batch first.
+        </p>
+        {% endif %}
       </div>
     </div>
   </div>
 
-  <div class="row g-4">
-    <!-- Left Column: Specs & Dispense Card -->
-    <div class="col-lg-5">
-      <div class="card shadow-sm mb-4">
-        <div class="card-header bg-white py-3">
-          <h5 class="fw-bold mb-0"><i class="bi bi-info-circle text-primary me-2"></i> Medication Profile</h5>
-        </div>
-        <div class="card-body">
-          <table class="table table-sm table-bordered mb-3">
-            <tr><th class="w-40 text-muted">Generic Name:</th><td>{{ medicine.generic_name or '—' }}</td></tr>
-            <tr><th class="text-muted">Dosage Form:</th><td>{{ medicine.unit }}</td></tr>
-            <tr><th class="text-muted">Strength:</th><td>{{ medicine.strength or 'Standard' }}</td></tr>
-            <tr><th class="text-muted">Unit Base Price:</th><td class="fw-bold text-success">{{ currency }} {{ "%.2f"|format(medicine.base_price) }}</td></tr>
-            <tr><th class="text-muted">Manufacturer:</th><td>{{ medicine.manufacturer or '—' }}</td></tr>
-            <tr><th class="text-muted">Prescription Req:</th><td>{{ 'Yes (Rx Required)' if medicine.requires_prescription else 'Over the Counter (OTC)' }}</td></tr>
-            <tr><th class="text-muted">Min Threshold:</th><td>{{ medicine.minimum_stock }} units</td></tr>
-            <tr>
-              <th class="text-muted">Total Stock Remaining:</th>
-              <td class="fw-bold font-monospace fs-5 text-primary">{{ total_qty }} {{ medicine.unit }}s</td>
-            </tr>
-          </table>
-
-          {% if medicine.description %}
-          <div class="border-top pt-2">
-            <h6 class="fw-bold small text-muted text-uppercase mb-1">Indications & Notes</h6>
-            <p class="text-muted small mb-0">{{ medicine.description }}</p>
-          </div>
-          {% endif %}
-        </div>
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header">
+        <i class="bi bi-info-circle text-primary me-1"></i> Medication Profile
       </div>
+      <div class="card-body">
+        <dl class="kv">
+          <dt>Generic Name</dt>
+          <dd>{{ medicine.generic_name or '—' }}</dd>
 
-      <!-- Quick Dispense Form -->
-      <div class="card shadow-sm border-success">
-        <div class="card-header bg-success text-white py-2">
-          <h6 class="fw-bold mb-0"><i class="bi bi-capsule me-2"></i> Dispense Medication (Stock OUT)</h6>
-        </div>
-        <div class="card-body p-3">
-          {% if dispense_form.batch_id.choices %}
-          <form method="POST" action="{{ url_for('pharmacy.dispense', id=medicine.id) }}">
-            {{ dispense_form.hidden_tag() }}
-            <div class="mb-2">
-              {{ dispense_form.batch_id.label(class="form-label small fw-semibold") }}
-              {{ dispense_form.batch_id(class="form-select form-select-sm") }}
-            </div>
-            <div class="mb-2">
-              {{ dispense_form.quantity.label(class="form-label small fw-semibold") }}
-              {{ dispense_form.quantity(class="form-control form-control-sm", value=1) }}
-            </div>
-            <div class="mb-3">
-              {{ dispense_form.notes.label(class="form-label small fw-semibold") }}
-              {{ dispense_form.notes(class="form-control form-control-sm", placeholder="Reason / Patient name...") }}
-            </div>
-            {{ dispense_form.submit(class="btn btn-sm btn-success w-100") }}
-          </form>
-          {% else %}
-          <p class="text-muted small mb-0 text-center py-2">
-            <i class="bi bi-x-circle text-danger me-1"></i> No active batches with inventory available to dispense. Receive a new batch first.
-          </p>
-          {% endif %}
-        </div>
-      </div>
-    </div>
+          <dt>Dosage Form</dt>
+          <dd>{{ medicine.unit }}</dd>
 
-    <!-- Right Column: Batches Table -->
-    <div class="col-lg-7">
-      <div class="card shadow-sm">
-        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-          <h5 class="fw-bold mb-0"><i class="bi bi-layers text-primary me-2"></i> Inventory Batches ({{ active_batches|length }})</h5>
+          <dt>Strength</dt>
+          <dd>{{ medicine.strength or 'Standard' }}</dd>
+
+          <dt>Unit Base Price</dt>
+          <dd class="fw-bold text-success">{{ currency }} {{ "%.2f"|format(medicine.base_price) }}</dd>
+
+          <dt>Manufacturer</dt>
+          <dd>{{ medicine.manufacturer or '—' }}</dd>
+
+          <dt>Prescription Req</dt>
+          <dd>{{ 'Yes (Rx Required)' if medicine.requires_prescription else 'Over the Counter (OTC)' }}</dd>
+
+          <dt>Min Threshold</dt>
+          <dd>{{ medicine.minimum_stock }} units</dd>
+
+          <dt>Total Stock</dt>
+          <dd class="fw-bold font-monospace text-primary">{{ total_qty }} {{ medicine.unit }}s</dd>
+        </dl>
+
+        {% if medicine.description %}
+        <div class="border-top mt-3 pt-3">
+          <div class="small fw-semibold text-muted text-uppercase mb-1">Indications &amp; Notes</div>
+          <p class="text-muted small mb-0">{{ medicine.description }}</p>
         </div>
-        <div class="card-body p-0">
-          {% if active_batches %}
-          <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-              <thead class="table-light">
-                <tr>
-                  <th>Lot / Batch #</th>
-                  <th>Received Date</th>
-                  <th>Expiry Date</th>
-                  <th>Received Qty</th>
-                  <th>Stock Left</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for b in active_batches %}
-                <tr>
-                  <td class="fw-bold font-monospace">{{ b.batch_number }}</td>
-                  <td>{{ b.received_date.strftime('%b %d, %Y') }}</td>
-                  <td>
-                    {% if b.is_expired %}
-                      <span class="badge bg-danger">Expired: {{ b.expiry_date.strftime('%b %d, %Y') }}</span>
-                    {% else %}
-                      {{ b.expiry_date.strftime('%b %d, %Y') }}
-                    {% endif %}
-                  </td>
-                  <td>{{ b.quantity_received }}</td>
-                  <td class="fw-bold font-monospace fs-6">{{ b.quantity_remaining }}</td>
-                  <td>
-                    {% if b.quantity_remaining == 0 %}
-                      <span class="badge bg-secondary">Depleted</span>
-                    {% elif b.is_expired %}
-                      <span class="badge bg-danger">Expired</span>
-                    {% else %}
-                      <span class="badge bg-success">Active</span>
-                    {% endif %}
-                  </td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-          {% else %}
-          <div class="text-center py-4 text-muted small">No active inventory batches. Click "Receive Batch" to record stock.</div>
-          {% endif %}
-        </div>
+        {% endif %}
       </div>
     </div>
   </div>
@@ -189,17 +214,17 @@
 
 <!-- Soft Delete Modal -->
 <div class="modal fade" id="deleteMedModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog">
+  <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
-      <div class="modal-header bg-danger text-white">
-        <h5 class="modal-title"><i class="bi bi-trash3 me-2"></i> Soft Delete Medication</h5>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-trash3 text-danger me-2"></i> Soft Delete Medication</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <p>Move <strong>{{ medicine.name }}</strong> to the Admin Recycle Bin?</p>
+        <p class="mb-0">Move <strong>{{ medicine.name }}</strong> to the Admin Recycle Bin?</p>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
         <form method="POST" action="{{ url_for('pharmacy.delete', id=medicine.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="btn btn-danger">Move to Recycle Bin</button>
@@ -209,4 +234,3 @@
   </div>
 </div>
 {% endblock %}
-

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from 'macros/ui.html' import page_header %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    {% call page_header(title, 'Configure service name, billing code, category, and standard fee.') %}
+      <a href="{{ url_for('admin.services_list') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Back to Price List
+      </a>
+    {% endcall %}
+
+    <form method="POST">
+      {{ form.hidden_tag() }}
+
+      <div class="card mb-4">
+        <div class="card-header">
+          <i class="bi bi-tag text-primary me-1"></i> Service Configuration
+        </div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-8">
+              <label class="form-label required">{{ form.name.label.text }}</label>
+              {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else ""), placeholder="e.g. Rabies Vaccination, Canine Dental Scaling") }}
+              {% for err in form.name.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">{{ form.code.label.text }}</label>
+              {{ form.code(class="form-control", placeholder="e.g. VAC-RAB-01") }}
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label required">{{ form.category.label.text }}</label>
+              {{ form.category(class="form-select") }}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label required">{{ form.price.label.text }}</label>
+              <div class="input-group">
+                <span class="input-group-text">PKR</span>
+                {{ form.price(class="form-control" + (" is-invalid" if form.price.errors else ""), placeholder="1500.00") }}
+              </div>
+              {% for err in form.price.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label">{{ form.duration_minutes.label.text }}</label>
+              <div class="input-group">
+                {{ form.duration_minutes(class="form-control", placeholder="30") }}
+                <span class="input-group-text">mins</span>
+              </div>
+            </div>
+            <div class="col-md-6 d-flex align-items-center pt-md-4">
+              <div class="form-check form-switch mt-1">
+                {{ form.is_active(class="form-check-input", id="srvActive") }}
+                <label class="form-check-label fw-semibold" for="srvActive">{{ form.is_active.label.text }}</label>
+              </div>
+            </div>
+
+            <div class="col-12">
+              <label class="form-label">{{ form.description.label.text }}</label>
+              {{ form.description(class="form-control", rows=3, placeholder="Description of service inclusions, post-care instructions, or conditions...") }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <a href="{{ url_for('admin.services_list') }}" class="btn btn-outline-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary px-4">
+          <i class="bi bi-check2-circle"></i> Save Service
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

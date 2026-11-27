@@ -190,6 +190,15 @@ def test_billing_create_item_and_payment_flow(client, app):
         assert inv.total_amount == Decimal('1740.00')
         assert inv.balance_due == Decimal('1740.00')
 
+    # View invoice page with unpaid balance (verifies form amount default calculation)
+    res_view = client.get(f'/billing/invoices/{inv_id}')
+    assert res_view.status_code == 200
+
+    # View billing index with active invoice (verifies KPI card Decimal arithmetic without TypeError)
+    res_index = client.get('/billing/')
+    assert res_index.status_code == 200
+    assert b'1740.00' in res_index.data
+
     # Record payment
     res = client.post(f'/billing/invoices/{inv_id}/payments/new', data={
         'payment_method_id': pm_id,
@@ -204,6 +213,10 @@ def test_billing_create_item_and_payment_flow(client, app):
         assert inv.paid_amount == Decimal('1740.00')
         assert inv.balance_due == Decimal('0.00')
         assert inv.status == 'Paid'
+
+    res_index_paid = client.get('/billing/')
+    assert res_index_paid.status_code == 200
+    assert b'1740.00' in res_index_paid.data
 
 
 def test_routes_coverage_expansion(client, app):
@@ -349,3 +362,131 @@ def test_additional_coverage_for_clinical_workflows(client, app):
         'city': 'Lahore',
     }, follow_redirects=True)
     assert res.status_code == 200
+
+
+def test_lab_predefined_and_manual_test_workflows(client, app):
+    """Verify both predefined catalog and manual custom lab tests in ordering, catalog, and reporting."""
+    with app.app_context():
+        clinic = Clinic(name='Lab Test Clinic', currency='PKR')
+        admin_role = Role(name='Admin')
+        doc_role = Role(name='Doctor')
+        db.session.add_all([clinic, admin_role, doc_role])
+        db.session.flush()
+
+        doc_user = User(username='doc_lab', email='doc_lab@test.com', clinic_id=clinic.id, is_active=True)
+        doc_user.set_password('DoctorPass123!')
+        db.session.add(doc_user)
+        db.session.flush()
+        db.session.add_all([
+            UserRole(user_id=doc_user.id, role_id=admin_role.id),
+            UserRole(user_id=doc_user.id, role_id=doc_role.id),
+        ])
+
+        owner = Owner(first_name='Zahid', last_name='Khan', phone='03001112233', clinic_id=clinic.id)
+        species = Species(name='Canine')
+        db.session.add_all([owner, species])
+        db.session.flush()
+
+        pet = Pet(name='Milo', owner_id=owner.id, species_id=species.id)
+        # Predefined test
+        cbc = LabTest(name='Complete Blood Count', code='CBC-TEST', category='Hematology', sample_type='Whole Blood', normal_range='WBC 6-17', unit='10^3/uL', base_price=Decimal('1500.00'))
+        db.session.add_all([pet, cbc])
+        db.session.commit()
+
+        pet_id = pet.id
+        doc_id = doc_user.id
+        cbc_id = cbc.id
+
+    client.post('/auth/login', data={'email': 'doc_lab@test.com', 'password': 'DoctorPass123!'})
+
+    # 1. Access Diagnostic Catalog
+    res_cat = client.get('/lab/tests')
+    assert res_cat.status_code == 200
+    assert b'Complete Blood Count' in res_cat.data
+
+    # 2. Add a manual test to catalog via /lab/tests/new
+    res_new_test = client.post('/lab/tests/new', data={
+        'name': 'Serum Glucose Glucometer',
+        'code': 'GLU-01',
+        'category': 'Biochemistry',
+        'sample_type': 'Whole Blood',
+        'normal_range': '74-143 mg/dL',
+        'unit': 'mg/dL',
+        'base_price': '450.00',
+        'turnaround_hours': 1,
+        'description': 'Point-of-care capillary or venous blood glucose',
+    }, follow_redirects=True)
+    assert res_new_test.status_code == 200
+    assert b'Serum Glucose Glucometer' in res_new_test.data
+
+    # 3. Create lab order with Predefined test (CBC)
+    res_order_form = client.get('/lab/orders/new')
+    assert res_order_form.status_code == 200
+
+    res_create_predefined = client.post('/lab/orders/new', data={
+        'pet_id': pet_id,
+        'doctor_id': doc_id,
+        'test_mode': 'predefined',
+        'lab_test_id': cbc_id,
+        'priority': 'Routine',
+        'notes': 'Pre-op general evaluation',
+    }, follow_redirects=True)
+    assert res_create_predefined.status_code == 200
+    assert b'Complete Blood Count' in res_create_predefined.data
+
+    # 4. Create lab order with Manual / Custom Test values
+    res_create_manual = client.post('/lab/orders/new', data={
+        'pet_id': pet_id,
+        'doctor_id': doc_id,
+        'test_mode': 'manual',
+        'lab_test_id': 0,
+        'manual_name': 'Urinalysis Microscopic Exam',
+        'manual_category': 'Urinalysis',
+        'manual_sample_type': 'Cystocentesis Urine',
+        'manual_normal_range': 'WBC < 5/hpf, RBC < 5/hpf, Protein Neg',
+        'manual_unit': 'cells/hpf',
+        'manual_price': '850.00',
+        'priority': 'Urgent',
+        'notes': 'Suspected feline or canine lower urinary tract infection',
+    }, follow_redirects=True)
+    assert res_create_manual.status_code == 200
+    assert b'Urinalysis Microscopic Exam' in res_create_manual.data
+    assert b'Cystocentesis Urine' in res_create_manual.data
+    assert b'cells/hpf' in res_create_manual.data
+
+    # Retrieve created manual order
+    with app.app_context():
+        manual_order = LabOrder.query.filter_by(notes='Suspected feline or canine lower urinary tract infection').first()
+        assert manual_order is not None
+        manual_order_id = manual_order.id
+        item = manual_order.items.first()
+        assert item.lab_test.name == 'Urinalysis Microscopic Exam'
+        assert item.lab_test.normal_range == 'WBC < 5/hpf, RBC < 5/hpf, Protein Neg'
+        assert item.lab_test.unit == 'cells/hpf'
+        item_id = item.id
+
+    # 5. Add another manual test item to the existing order
+    res_add_item = client.post(f'/lab/orders/{manual_order_id}/items/add', data={
+        'test_mode': 'manual',
+        'lab_test_id': 0,
+        'manual_name': 'Parvovirus Rapid Antigen',
+        'manual_category': 'Serology / Immunology',
+        'manual_sample_type': 'Fecal Swab',
+        'manual_normal_range': 'Negative',
+        'manual_unit': 'Qualitative',
+        'manual_price': '1200.00',
+        'notes': 'Rule out acute parvoviral enteritis',
+    }, follow_redirects=True)
+    assert res_add_item.status_code == 200
+    assert b'Parvovirus Rapid Antigen' in res_add_item.data
+
+    # 6. Record lab result for the first item
+    res_result = client.post(f'/lab/items/{item_id}/result', data={
+        'result_value': '8-10 WBC/hpf, 12 RBC/hpf',
+        'result_text': 'Active sediment detected with microhematuria and pyuria.',
+        'is_abnormal': True,
+        'notes': 'Centrifuged specimen at 2000 RPM for 5 min',
+    }, follow_redirects=True)
+    assert res_result.status_code == 200
+    assert b'Active sediment detected' in res_result.data
+    assert b'ABNORMAL' in res_result.data

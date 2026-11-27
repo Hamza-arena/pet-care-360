@@ -37,6 +37,8 @@ class MedicalRecord(TenantMixin, SoftDeleteMixin, TimestampMixin, db.Model):
                                  cascade='all, delete-orphan')
     prescriptions = db.relationship('Prescription', backref='medical_record', lazy='dynamic',
                                     cascade='all, delete-orphan')
+    attachments = db.relationship('MedicalRecordAttachment', backref='medical_record', lazy='dynamic',
+                                  cascade='all, delete-orphan')
 
     def __repr__(self):
         return f'<MedicalRecord {self.id} - Pet {self.pet_id}>'
@@ -129,3 +131,22 @@ class PrescriptionItem(TimestampMixin, db.Model):
 
     def __repr__(self):
         return f'<PrescriptionItem {self.id} - Prescription {self.prescription_id}>'
+
+
+class MedicalRecordAttachment(TimestampMixin, db.Model):
+    __tablename__ = 'medical_record_attachments'
+
+    id = db.Column(db.Integer, primary_key=True)
+    medical_record_id = db.Column(db.Integer, db.ForeignKey('medical_records.id'), nullable=False, index=True)
+    file_name = db.Column(db.String(255), nullable=False)
+    file_path = db.Column(db.String(255), nullable=False)
+    file_type = db.Column(db.String(50))  # X-Ray, Lab Report, Ultrasound, Prescription Scan, Photo, Other
+    file_size = db.Column(db.Integer)
+    notes = db.Column(db.Text)
+    uploaded_by = db.Column(db.Integer, db.ForeignKey('users.id'))
+
+    uploader = db.relationship('User', foreign_keys=[uploaded_by])
+
+    def __repr__(self):
+        return f'<MedicalRecordAttachment {self.file_name} ({self.file_type})>'
+

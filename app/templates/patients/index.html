@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import page_header, avatar, empty_state %}
+{% import "macros/pagination.html" as pg %}
+{% block title %}Patients &amp; Clients{% endblock %}
+
+{% block content %}
+{% call page_header('Patients &amp; Pet Owners', 'Search by pet name, microchip, owner name, phone, or email in one place.') %}
+  <button type="button" class="btn btn-primary" data-quick-register-trigger="pet">
+    <i class="bi bi-plus-lg"></i> Register Client + Pet
+  </button>
+  <a href="{{ url_for('owners.create', next=request.full_path) }}" class="btn btn-outline-secondary">
+    <i class="bi bi-person-plus"></i> New Owner
+  </a>
+{% endcall %}
+
+<div class="card mb-4">
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+      <div class="pill-tabs">
+        {% for key, label in [('all', 'All'), ('pets', 'Pets'), ('owners', 'Owners')] %}
+          <a href="{{ url_for('patients.index', q=search_q, filter=key, species_id=selected_species) }}"
+             class="pill-tab {% if filter_mode == key %}active{% endif %}">{{ label }}</a>
+        {% endfor %}
+      </div>
+      <span class="small text-muted">
+        {{ pagination.total }} client{{ '' if pagination.total == 1 else 's' }} found
+      </span>
+    </div>
+
+    <form method="GET" action="{{ url_for('patients.index') }}" class="row g-2 align-items-center">
+      <input type="hidden" name="filter" value="{{ filter_mode }}">
+      <div class="col-12 col-lg-6">
+        <div class="search-field">
+          <i class="bi bi-search"></i>
+          <input type="search" name="q" value="{{ search_q }}" class="form-control"
+                 placeholder="Search pet, microchip, owner name (e.g. Ali Khan), phone, or email..." autofocus>
+        </div>
+      </div>
+
+      <div class="col-6 col-md-4 col-lg-3">
+        <select name="species_id" class="form-select" onchange="this.form.submit()">
+          <option value="">All Species</option>
+          {% for sp in species_list %}
+            <option value="{{ sp.id }}" {% if selected_species == sp.id %}selected{% endif %}>{{ sp.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-6 col-md-4 col-lg-3 d-flex gap-2">
+        <button type="submit" class="btn btn-primary flex-grow-1">Search</button>
+        {% if search_q or selected_species or filter_mode != 'all' %}
+          <a href="{{ url_for('patients.index') }}" class="btn btn-outline-secondary">Reset</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if cards %}
+  <div class="row g-3">
+    {% for card in cards %}
+      {% set owner = card.owner %}
+      {% set pets = card.pets %}
+      {% set matched_ids = card.matched_pet_ids %}
+      {% set primary_pet = (pets | selectattr('id', 'in', matched_ids) | list | first) or (pets | first) %}
+      <div class="col-12 col-xl-6">
+        <div class="card h-100">
+          <div class="card-body d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+              <div class="d-flex align-items-center gap-3">
+                {{ avatar(owner.full_name, 'primary') }}
+                <div>
+                  <div class="fw-semibold">
+                    <a href="{{ url_for('owners.view', id=owner.id) }}" class="text-decoration-none text-dark">
+                      {{ owner.full_name }}
+                    </a>
+                  </div>
+                  <div class="small text-muted d-flex flex-wrap gap-3">
+                    <span><i class="bi bi-telephone me-1"></i>{{ owner.phone }}</span>
+                    {% if owner.email %}
+                      <span><i class="bi bi-envelope me-1"></i>{{ owner.email }}</span>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+              <span class="badge-soft badge-soft-primary">
+                {{ pets|length }} Pet{{ '' if pets|length == 1 else 's' }}
+              </span>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              {% for pet in pets %}
+                {% set is_match = pet.id in matched_ids %}
+                <a href="{{ url_for('pets.view', id=pet.id) }}"
+                   class="chip text-decoration-none {% if is_match %}border-primary fw-semibold{% endif %}">
+                  <i class="bi bi-heart-pulse text-primary"></i>
+                  <span>{{ pet.name }}</span>
+                  <span class="text-muted">({{ pet.species.name if pet.species else 'Pet' }})</span>
+                </a>
+              {% else %}
+                <span class="small text-muted fst-italic">No pets registered yet.</span>
+              {% endfor %}
+            </div>
+
+            <div class="mt-auto pt-3 border-top d-flex flex-wrap gap-2">
+              {% if primary_pet %}
+                <a href="{{ url_for('appointments.create', pet_id=primary_pet.id) }}" class="btn btn-sm btn-primary">
+                  <i class="bi bi-calendar-plus"></i> Book visit
+                </a>
+                <a href="{{ url_for('pets.view', id=primary_pet.id) }}" class="btn btn-sm btn-outline-secondary">
+                  <i class="bi bi-folder2-open"></i> Open dossier
+                </a>
+              {% else %}
+                <a href="{{ url_for('appointments.create') }}" class="btn btn-sm btn-outline-secondary">
+                  <i class="bi bi-calendar-plus"></i> New appointment
+                </a>
+              {% endif %}
+              <button type="button"
+                      class="btn btn-sm btn-outline-secondary"
+                      data-quick-register-trigger="pet"
+                      data-quick-register-owner-id="{{ owner.id }}"
+                      data-quick-register-owner-label="{{ owner.full_name }} ({{ owner.phone }})">
+                <i class="bi bi-plus-circle"></i> Add pet
+              </button>
+              <a href="{{ url_for('billing.create_invoice', owner_id=owner.id) }}" class="btn btn-sm btn-outline-secondary ms-auto">
+                <i class="bi bi-receipt"></i> Invoice
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  {% if pagination.pages > 1 %}
+    <div class="mt-4">
+      {{ pg.render_pagination(pagination, 'patients.index', q=search_q, filter=filter_mode, species_id=selected_species) }}
+    </div>
+  {% endif %}
+{% else %}
+  <div class="card">
+    <div class="card-body">
+      {% call empty_state('bi-search', 'No matching clients or pets found', 'Try another search term or register a new client and pet right away.') %}
+        <button type="button" class="btn btn-primary" data-quick-register-trigger="pet" data-quick-register-prefill="{{ search_q }}">
+          <i class="bi bi-plus-lg"></i> No match - Register new client + pet
+        </button>
+      {% endcall %}
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

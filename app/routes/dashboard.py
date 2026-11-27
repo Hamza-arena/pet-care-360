@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from flask import Blueprint, render_template, request
@@ -17,6 +17,7 @@ from app.models import (
     Payment,
     Pet,
     QueueToken,
+    VaccinationRecord,
 )
 from app.utils.tenant import tenant_filter
 
@@ -164,6 +165,20 @@ def index():
         .all()
     )
 
+    # Upcoming vaccinations due within 14 days
+    upcoming_vaccinations = (
+        tenant_filter(VaccinationRecord.query_active(), VaccinationRecord)
+        .options(
+            db.joinedload(VaccinationRecord.pet).joinedload(Pet.owner),
+            db.joinedload(VaccinationRecord.doctor),
+        )
+        .filter(VaccinationRecord.next_due_date >= today)
+        .filter(VaccinationRecord.next_due_date <= today + timedelta(days=14))
+        .order_by(VaccinationRecord.next_due_date.asc())
+        .limit(6)
+        .all()
+    )
+
     # Persona 2: Doctor Cockpit
     if current_user.has_role('Doctor'):
         doc_today_appointments = [a for a in today_appointments if a.doctor_id == current_user.id]
@@ -191,6 +206,7 @@ def index():
             queue_tokens=queue_tokens,
             pending_labs=pending_labs,
             recent_records=doc_recent_records,
+            upcoming_vaccinations=upcoming_vaccinations,
         )
 
     # Persona 3: Staff / Receptionist Cockpit
@@ -203,6 +219,7 @@ def index():
             queue_tokens=queue_tokens,
             unpaid_invoices_count=unpaid_invoices_count,
             alert_medicines=alert_medicines,
+            upcoming_vaccinations=upcoming_vaccinations,
         )
 
     # Persona 4: Admin Executive Overview (Default)
@@ -218,6 +235,7 @@ def index():
         revenue_today=revenue_today,
         unpaid_invoices_count=unpaid_invoices_count,
         today_date=today,
+        upcoming_vaccinations=upcoming_vaccinations,
     )
 
 

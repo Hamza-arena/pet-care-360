@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Billing Reports{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 d-print-none">
+    <div>
+      <div class="dashboard-eyebrow mb-1">Financial Analytics</div>
+      <h2 class="font-serif mb-0">
+        {% if report_type == 'daily_closing' %}Daily Closing Report
+        {% elif report_type == 'aging' %}Accounts Receivable Aging
+        {% else %}Revenue Breakdown{% endif %}
+      </h2>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{{ url_for('billing.daily_closing_report') }}" class="btn btn-sm {% if report_type == 'daily_closing' %}btn-primary{% else %}btn-outline-primary{% endif %}">Daily Closing</a>
+      <a href="{{ url_for('billing.aging_report') }}" class="btn btn-sm {% if report_type == 'aging' %}btn-primary{% else %}btn-outline-primary{% endif %}">Aging</a>
+      <a href="{{ url_for('billing.revenue_report') }}" class="btn btn-sm {% if report_type == 'revenue' %}btn-primary{% else %}btn-outline-primary{% endif %}">Revenue</a>
+      <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer me-1"></i> Print</button>
+    </div>
+  </div>
+
+  {% if report_type == 'daily_closing' %}
+    <div class="row g-4">
+      <div class="col-md-6">
+        <div class="card">
+          <div class="card-header fw-bold">By Payment Method ({{ target_date }})</div>
+          <div class="card-body p-0">
+            <table class="table saas-table mb-0">
+              <thead><tr><th>Method</th><th class="text-end">Total</th></tr></thead>
+              <tbody>
+                {% for name, amt in by_method.items() %}
+                  <tr><td>{{ name }}</td><td class="text-end tabular-nums">{{ currency }} {{ "%.2f"|format(amt) }}</td></tr>
+                {% else %}
+                  <tr><td colspan="2" class="text-center text-muted py-3">No payments recorded for {{ target_date }}.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card">
+          <div class="card-header fw-bold">By Received User ({{ target_date }})</div>
+          <div class="card-body p-0">
+            <table class="table saas-table mb-0">
+              <thead><tr><th>Staff</th><th class="text-end">Total</th></tr></thead>
+              <tbody>
+                {% for name, amt in by_user.items() %}
+                  <tr><td>{{ name }}</td><td class="text-end tabular-nums">{{ currency }} {{ "%.2f"|format(amt) }}</td></tr>
+                {% else %}
+                  <tr><td colspan="2" class="text-center text-muted py-3">No payments recorded.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  {% elif report_type == 'aging' %}
+    <div class="card">
+      <div class="card-body p-0">
+        <table class="table saas-table mb-0">
+          <thead>
+            <tr><th>Owner</th><th class="text-end">0-30 Days</th><th class="text-end">31-60 Days</th><th class="text-end">61+ Days</th><th class="text-end">Total</th></tr>
+          </thead>
+          <tbody>
+            {% for r in aging_rows %}
+              <tr>
+                <td class="fw-semibold">{{ r.owner.full_name if r.owner else 'N/A' }}</td>
+                <td class="text-end tabular-nums">{{ currency }} {{ "%.2f"|format(r.b0_30) }}</td>
+                <td class="text-end tabular-nums">{{ currency }} {{ "%.2f"|format(r.b31_60) }}</td>
+                <td class="text-end tabular-nums">{{ currency }} {{ "%.2f"|format(r.b61_plus) }}</td>
+                <td class="text-end fw-bold tabular-nums">{{ currency }} {{ "%.2f"|format(r.total) }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5" class="text-center text-muted py-4">No outstanding balances.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% else %}
+    <div class="row g-4">
+      <div class="col-md-6">
+        <div class="card">
+          <div class="card-header fw-bold">Revenue by Category ({{ start_date }} to {{ end_date }})</div>
+          <div class="card-body p-0">
+            <table class="table saas-table mb-0">
+              <thead><tr><th>Category</th><th class="text-end">Revenue</th></tr></thead>
+              <tbody>
+                {% for k, v in by_category.items() %}
+                  <tr><td>{{ k }}</td><td class="text-end tabular-nums">{{ currency }} {{ "%.2f"|format(v) }}</td></tr>
+                {% else %}
+                  <tr><td colspan="2" class="text-center text-muted py-3">No revenue in range.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card">
+          <div class="card-header fw-bold">Revenue by Doctor</div>
+          <div class="card-body p-0">
+            <table class="table saas-table mb-0">
+              <thead><tr><th>Doctor</th><th class="text-end">Revenue</th></tr></thead>
+              <tbody>
+                {% for k, v in by_doctor.items() %}
+                  <tr><td>{{ k }}</td><td class="text-end tabular-nums">{{ currency }} {{ "%.2f"|format(v) }}</td></tr>
+                {% else %}
+                  <tr><td colspan="2" class="text-center text-muted py-3">No revenue in range.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

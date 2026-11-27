@@ -2,9 +2,11 @@ from flask_wtf import FlaskForm
 from wtforms import DateField, SelectField, SubmitField, TextAreaField, TimeField
 from wtforms.validators import DataRequired, Optional
 
+from app.forms.fields import LookupSelectField
+
 
 class AppointmentForm(FlaskForm):
-    pet_id = SelectField('Pet', coerce=int, validators=[DataRequired(message='Please select a pet.')])
+    pet_id = LookupSelectField('Pet', validators=[DataRequired(message='Please select a pet.')])
     doctor_id = SelectField('Attending Doctor', coerce=int, validators=[DataRequired(message='Please assign a doctor.')])
     clinic_id = SelectField('Clinic Branch', coerce=int, validators=[DataRequired(message='Please choose clinic.')])
     appointment_type_id = SelectField('Service / Visit Type', coerce=int, validators=[DataRequired()])

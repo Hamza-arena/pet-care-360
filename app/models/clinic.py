@@ -24,6 +24,13 @@ class Clinic(SoftDeleteMixin, TimestampMixin, db.Model):
     currency = db.Column(db.String(10), default='PKR', nullable=False)
     tax_rate = db.Column(db.Numeric(5, 2), default=16.00, nullable=False)
     invoice_sequence = db.Column(db.Integer, default=0, nullable=False)
+    logo_filename = db.Column(db.String(255), nullable=True)
+    invoice_prefix = db.Column(db.String(20), default='INV-', nullable=False)
+    receipt_footer = db.Column(db.Text, nullable=True)
+    appointment_slot_length = db.Column(db.Integer, default=30, nullable=False)
+    working_hours_start = db.Column(db.Time, nullable=True)
+    working_hours_end = db.Column(db.Time, nullable=True)
+    allow_admin_as_doctor = db.Column(db.Boolean, default=False, nullable=False)
 
     # SaaS Subscription & Quotas
     subscription_plan = db.Column(db.String(30), default='Trial', nullable=False)
@@ -116,3 +123,23 @@ class DoctorSchedule(SoftDeleteMixin, TimestampMixin, db.Model):
 
     def __repr__(self):
         return f'<DoctorSchedule doctor={self.doctor_id} day={self.day_of_week}>'
+
+
+class ClinicService(SoftDeleteMixin, TimestampMixin, db.Model):
+    __tablename__ = 'clinic_services'
+
+    id = db.Column(db.Integer, primary_key=True)
+    clinic_id = db.Column(db.Integer, db.ForeignKey('clinics.id'), nullable=False, index=True)
+    name = db.Column(db.String(100), nullable=False)
+    code = db.Column(db.String(30))
+    category = db.Column(db.String(50), nullable=False, index=True)  # Consultation, Vaccination, Surgery, Grooming, Boarding, Laboratory, Other
+    price = db.Column(db.Numeric(12, 2), default=0.00, nullable=False)
+    description = db.Column(db.Text)
+    duration_minutes = db.Column(db.Integer, default=30)
+    is_active = db.Column(db.Boolean, default=True, nullable=False)
+
+    clinic = db.relationship('Clinic', backref=db.backref('services', lazy='dynamic'))
+
+    def __repr__(self):
+        return f'<ClinicService {self.name} ({self.category}) - PKR {self.price}>'
+

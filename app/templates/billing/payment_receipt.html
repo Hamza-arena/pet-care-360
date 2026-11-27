@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Payment Receipt #{{ payment.id }}{% endblock %}
+
+{% block content %}
+<div class="container py-4 receipt-wrap">
+  <div class="d-flex justify-content-between align-items-center mb-3 d-print-none">
+    <a href="{{ url_for('billing.view_invoice', id=invoice.id) }}" class="btn btn-sm btn-outline-secondary">&larr; Back to Invoice</a>
+    <button type="button" class="btn btn-sm btn-primary" onclick="window.print()">
+      <i class="bi bi-printer me-1"></i> Print Receipt
+    </button>
+  </div>
+
+  <div class="card shadow-sm p-4">
+    <div class="text-center border-bottom pb-3 mb-3">
+      <h4 class="font-serif mb-1">{{ invoice.clinic.name if invoice.clinic else 'Veterinary Clinic' }}</h4>
+      <div class="small text-muted">Official Payment Receipt &bull; #RCP-{{ payment.id }}</div>
+    </div>
+
+    <table class="table table-sm table-borderless mb-3">
+      <tr>
+        <th class="text-muted">Receipt Date:</th>
+        <td class="text-end">{{ payment.payment_date.strftime('%Y-%m-%d %H:%M') if payment.payment_date else '' }}</td>
+      </tr>
+      <tr>
+        <th class="text-muted">Invoice #:</th>
+        <td class="text-end fw-semibold">{{ invoice.invoice_number }}</td>
+      </tr>
+      <tr>
+        <th class="text-muted">Client:</th>
+        <td class="text-end">{{ invoice.owner.full_name if invoice.owner else 'N/A' }}</td>
+      </tr>
+      <tr>
+        <th class="text-muted">Method:</th>
+        <td class="text-end">{{ payment.method.name if payment.method else (payment.transaction_reference or 'Credit') }}</td>
+      </tr>
+      <tr class="border-top">
+        <th class="fs-5">Amount Paid:</th>
+        <td class="text-end fs-5 fw-bold tabular-nums">{{ currency }} {{ "%.2f"|format(payment.amount) }}</td>
+      </tr>
+      <tr>
+        <th class="text-muted">Remaining Balance:</th>
+        <td class="text-end tabular-nums">{{ currency }} {{ "%.2f"|format(invoice.balance_due) }}</td>
+      </tr>
+    </table>
+
+    {% if payment.notes %}
+      <div class="small text-muted border-top pt-2">Notes: {{ payment.notes }}</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
