@@ -9,10 +9,12 @@ from wtforms import (
 )
 from wtforms.validators import DataRequired, NumberRange, Optional
 
+from app.forms.fields import LookupSelectField
+
 
 class VaccinationRecordForm(FlaskForm):
-    pet_id = SelectField('Pet', coerce=int, validators=[DataRequired()])
-    vaccine_id = SelectField('Vaccine', coerce=int, validators=[DataRequired()])
+    pet_id = LookupSelectField('Pet', validators=[DataRequired()])
+    vaccine_id = LookupSelectField('Vaccine', validators=[DataRequired()])
     doctor_id = SelectField('Administering Doctor', coerce=int, validators=[DataRequired()])
     administration_date = DateField('Administration Date', validators=[DataRequired()])
     dose_number = IntegerField('Dose #', validators=[DataRequired(), NumberRange(min=1)], default=1)
@@ -32,7 +34,7 @@ class VaccinationRecordForm(FlaskForm):
 
 
 class DewormingRecordForm(FlaskForm):
-    pet_id = SelectField('Pet', coerce=int, validators=[DataRequired()])
+    pet_id = LookupSelectField('Pet', validators=[DataRequired()])
     doctor_id = SelectField('Doctor / Tech', coerce=int, validators=[Optional()])
     medication_name = StringField('Dewormer Medication Name', validators=[DataRequired()])
     administration_date = DateField('Administration Date', validators=[DataRequired()])

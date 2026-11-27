@@ -4,6 +4,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import login_required
 
 from app.extensions import db
+from app.forms.fields import hydrate_lookup_choice, resolve_tenant_record
 from app.forms.vaccination import DewormingRecordForm, VaccinationRecordForm
 from app.models import (
     DewormingRecord,
@@ -15,6 +16,8 @@ from app.models import (
     log_activity,
 )
 from app.utils.decorators import doctor_required
+from app.utils.staff import get_doctor_choices
+from app.utils.tenant import tenant_filter
 
 vaccination_bp = Blueprint('vaccination', __name__, url_prefix='/vaccination')
 
@@ -40,20 +43,35 @@ def index():
 @doctor_required
 def create():
     form = VaccinationRecordForm()
-    form.pet_id.choices = [(p.id, f"{p.name} ({p.species.name} - Owner: {p.owner.full_name})") for p in Pet.query_active().all()]
-    form.vaccine_id.choices = [(v.id, f"{v.name} ({v.manufacturer or 'General'})") for v in VaccineCatalog.query_active().all()]
-    doctors = [u for u in User.query_active().all() if u.has_role('Doctor') or u.has_role('Admin')]
-    form.doctor_id.choices = [(d.id, f"Dr. {d.first_name} {d.last_name}") for d in doctors]
+    if not VaccineCatalog.query_active().first():
+        default_vaxes = [
+            VaccineCatalog(name='Rabies Vaccine (Annual)', manufacturer='Zoetis', validity_months=12, description='Target: Canine, Feline'),
+            VaccineCatalog(name='DHPP 5-in-1 (Canine Core)', manufacturer='Merck', validity_months=12, description='Target: Canine'),
+            VaccineCatalog(name='FVRCP 3-in-1 (Feline Core)', manufacturer='Boehringer Ingelheim', validity_months=12, description='Target: Feline'),
+            VaccineCatalog(name='Bordetella (Kennel Cough)', manufacturer='Zoetis', validity_months=6, description='Target: Canine'),
+        ]
+        db.session.add_all(default_vaxes)
+        db.session.commit()
+
+    form.doctor_id.choices = get_doctor_choices()
 
     pre_pet = request.args.get('pet_id', type=int)
     if pre_pet and request.method == 'GET':
         form.pet_id.data = pre_pet
         form.administration_date.data = date.today()
 
+    hydrate_lookup_choice(form.pet_id, Pet, lambda p: f"{p.name} ({p.species.name})")
+    hydrate_lookup_choice(form.vaccine_id, VaccineCatalog, lambda v: f"{v.name} ({v.manufacturer or 'General'})")
+
     if form.validate_on_submit():
+        pet = resolve_tenant_record(Pet, form.pet_id.data)
+        vaccine = resolve_tenant_record(VaccineCatalog, form.vaccine_id.data)
+        if not pet or not vaccine:
+            flash('Selected pet or vaccine was not found or access denied.', 'danger')
+            return render_template('vaccination/form.html', form=form, title='Administer Vaccination'), 403
         record = VaccinationRecord(
-            pet_id=form.pet_id.data,
-            vaccine_id=form.vaccine_id.data,
+            pet_id=pet.id,
+            vaccine_id=vaccine.id,
             doctor_id=form.doctor_id.data,
             administration_date=form.administration_date.data,
             dose_number=form.dose_number.data,
@@ -91,19 +109,23 @@ def create():
 @doctor_required
 def create_deworming():
     form = DewormingRecordForm()
-    form.pet_id.choices = [(p.id, f"{p.name} ({p.species.name} - Owner: {p.owner.full_name})") for p in Pet.query_active().all()]
-    doctors = [u for u in User.query_active().all() if u.has_role('Doctor') or u.has_role('Admin')]
-    form.doctor_id.choices = [(0, '-- None / Assistant --')] + [(d.id, f"Dr. {d.first_name} {d.last_name}") for d in doctors]
+    form.doctor_id.choices = [(0, '-- None / Assistant --')] + get_doctor_choices()
 
     pre_pet = request.args.get('pet_id', type=int)
     if pre_pet and request.method == 'GET':
         form.pet_id.data = pre_pet
         form.administration_date.data = date.today()
 
+    hydrate_lookup_choice(form.pet_id, Pet, lambda p: f"{p.name} ({p.species.name})")
+
     if form.validate_on_submit():
+        pet = resolve_tenant_record(Pet, form.pet_id.data)
+        if not pet:
+            flash('Selected pet was not found or access denied.', 'danger')
+            return render_template('vaccination/deworming_form.html', form=form), 403
         doc_id = form.doctor_id.data if form.doctor_id.data and form.doctor_id.data > 0 else None
         record = DewormingRecord(
-            pet_id=form.pet_id.data,
+            pet_id=pet.id,
             doctor_id=doc_id,
             medication_name=form.medication_name.data.strip(),
             administration_date=form.administration_date.data,

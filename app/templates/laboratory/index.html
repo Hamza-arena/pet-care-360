@@ -1,100 +1,67 @@
 {% extends "base.html" %}
+{% from "macros/ui.html" import page_header, status_badge, avatar, empty_state %}
 {% import "macros/pagination.html" as pg %}
 {% block title %}Laboratory Diagnostics{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-    <div>
-      <h3 class="fw-bold mb-1">Laboratory Diagnostics & Pathology</h3>
-      <p class="text-muted small mb-0">Track specimen orders, hematology, biochemistry, and urinalysis findings.</p>
-    </div>
-    <div class="d-flex gap-2">
-      <a href="{{ url_for('laboratory.surgeries') }}" class="btn btn-outline-secondary">
-        <i class="bi bi-heart-pulse me-1"></i> Surgical Suites
-      </a>
-      <a href="{{ url_for('laboratory.create_order') }}" class="btn btn-primary shadow-sm">
-        <i class="bi bi-moisture me-1"></i> Order Lab Test
-      </a>
-    </div>
-  </div>
+{% call page_header('Laboratory Diagnostics', 'Track specimen orders, hematology, biochemistry, and urinalysis findings.') %}
+  <a href="{{ url_for('laboratory.test_catalog') }}" class="btn btn-outline-secondary"><i class="bi bi-card-checklist me-1"></i> Test catalog</a>
+  <a href="{{ url_for('laboratory.surgeries') }}" class="btn btn-outline-secondary"><i class="bi bi-heart-pulse me-1"></i> Surgeries</a>
+  <a href="{{ url_for('laboratory.create_order') }}" class="btn btn-primary"><i class="bi bi-moisture me-1"></i> Order lab test</a>
+{% endcall %}
 
-  <div class="card shadow-sm">
-    <div class="card-body p-0">
-      {% if pagination.items %}
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th>Order #</th>
-              <th>Order Date</th>
-              <th>Patient</th>
-              <th>Ordering Doctor</th>
-              <th>Priority</th>
-              <th>Test(s) Ordered</th>
-              <th>Status</th>
-              <th>Report Summary</th>
-              <th class="text-end">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for order in pagination.items %}
-            <tr>
-              <td class="fw-bold">#{{ order.id }}</td>
-              <td>{{ order.order_date.strftime('%b %d, %Y') }}</td>
-              <td>
-                <a href="{{ url_for('pets.view', id=order.pet.id) }}" class="fw-bold text-dark text-decoration-none">
-                  {{ order.pet.name }}
-                </a> ({{ order.pet.species.name }})
-              </td>
-              <td>Dr. {{ order.doctor.last_name }}</td>
-              <td>
-                <span class="badge {% if order.priority == 'STAT' %}bg-danger{% elif order.priority == 'Urgent' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
-                  {{ order.priority }}
-                </span>
-              </td>
-              <td>
-                {% for item in order.items %}
-                  <div>{{ item.lab_test.name }} <small class="text-muted">({{ item.lab_test.category }})</small></div>
-                {% endfor %}
-              </td>
-              <td>
-                <span class="badge {% if order.status == 'Completed' %}bg-success{% else %}bg-info text-dark{% endif %}">
-                  {{ order.status }}
-                </span>
-              </td>
-              <td>
-                {% for item in order.items if item.result %}
-                  <div class="small">
-                    {% if item.result.is_abnormal %}
-                      <span class="badge bg-danger me-1">Abnormal</span>
-                    {% endif %}
-                    {{ item.result.result_text }}
-                  </div>
-                {% else %}
-                  <span class="text-muted small">Awaiting report</span>
-                {% endfor %}
-              </td>
-              <td class="text-end">
-                <a href="{{ url_for('laboratory.view_order', id=order.id) }}" class="btn btn-sm btn-outline-primary">
-                  View & Report &rarr;
-                </a>
-              </td>
-            </tr>
+<div class="card">
+  {% if pagination.items %}
+  <div class="table-responsive">
+    <table class="table table-modern table-hover align-middle">
+      <thead>
+        <tr><th>Order #</th><th>Date</th><th>Patient</th><th>Doctor</th><th>Priority</th><th>Tests</th><th>Status</th><th>Summary</th><th class="text-end">Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for order in pagination.items %}
+        <tr>
+          <td class="font-monospace small">#{{ order.id }}</td>
+          <td class="tabular cell-sub">{{ order.order_date.strftime('%b %d, %Y') }}</td>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              {{ avatar(order.pet.name, 'info', 'sm') }}
+              <div>
+                <a href="{{ url_for('pets.view', id=order.pet.id) }}" class="cell-title">{{ order.pet.name }}</a>
+                <div class="cell-sub">{{ order.pet.species.name }}</div>
+              </div>
+            </div>
+          </td>
+          <td>Dr. {{ order.doctor.last_name }}</td>
+          <td>{{ status_badge(order.priority) }}</td>
+          <td>
+            {% for item in order.items %}
+              <div>{{ item.lab_test.name }} <span class="cell-sub">({{ item.lab_test.category }})</span></div>
             {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {{ pg.render_pagination(pagination, 'laboratory.index') }}
-      {% else %}
-      <div class="text-center py-5 text-muted">
-        <i class="bi bi-moisture fs-1 text-secondary mb-2 d-block"></i>
-        <p>No lab orders on file.</p>
-        <a href="{{ url_for('laboratory.create_order') }}" class="btn btn-sm btn-primary">Create First Lab Order</a>
-      </div>
-      {% endif %}
-    </div>
+          </td>
+          <td>{{ status_badge(order.status) }}</td>
+          <td>
+            {% for item in order.items if item.result %}
+              <div class="small">
+                {% if item.result.is_abnormal %}<span class="badge-soft tone-danger me-1">Abnormal</span>{% endif %}
+                {{ item.result.result_text }}
+              </div>
+            {% else %}
+              <span class="cell-sub">Awaiting report</span>
+            {% endfor %}
+          </td>
+          <td class="text-end">
+            <a href="{{ url_for('laboratory.view_order', id=order.id) }}" class="btn btn-sm btn-soft">View &amp; report</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
+  <div class="px-3 pb-3">{{ pg.render_pagination(pagination, 'laboratory.index') }}</div>
+  {% else %}
+    {% call empty_state('moisture', 'No lab orders yet', 'Order a diagnostic test for a patient.') %}
+      <a href="{{ url_for('laboratory.create_order') }}" class="btn btn-primary btn-sm">Order lab test</a>
+    {% endcall %}
+  {% endif %}
 </div>
 {% endblock %}
-

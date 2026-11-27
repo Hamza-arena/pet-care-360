@@ -1,86 +1,126 @@
 {% extends "base.html" %}
+{% from 'macros/ui.html' import page_header %}
 {% block title %}{{ title }}{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-  <div class="row">
-    <div class="col-lg-8 mx-auto">
-      <div class="d-flex align-items-center mb-3">
-        <a href="{{ url_for('pharmacy.index') }}" class="btn btn-sm btn-outline-secondary me-2">
-          <i class="bi bi-arrow-left"></i>
-        </a>
-        <h3 class="fw-bold mb-0">{{ title }}</h3>
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    {% call page_header(title, 'Configure medicine catalog details, pricing, and minimum stock thresholds.') %}
+      <a href="{{ url_for('pharmacy.index') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Back to Pharmacy
+      </a>
+    {% endcall %}
+
+    <form method="POST" novalidate>
+      {{ form.hidden_tag() }}
+
+      <div class="card mb-4">
+        <div class="card-header">
+          <i class="bi bi-capsule text-primary me-1"></i> Medicine Specification
+        </div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              {{ form.name.label(class="form-label required") }}
+              {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else ""), placeholder="e.g. Amoxiclav 250mg") }}
+              {% for err in form.name.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="col-md-6">
+              {{ form.generic_name.label(class="form-label") }}
+              {{ form.generic_name(class="form-control", placeholder="e.g. Amoxicillin + Clavulanic Acid") }}
+            </div>
+
+            <div class="col-md-4">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                {{ form.category.label(class="form-label mb-0") }}
+                <button type="button" class="btn btn-link btn-sm p-0" data-bs-toggle="modal" data-bs-target="#categoryManager">
+                  Manage categories
+                </button>
+              </div>
+              <select class="form-select" id="pharmacyCategorySelect" name="{{ form.category.name }}" required>
+                {% for category_value, category_label in form.category.choices %}
+                <option value="{{ category_value }}" {% if form.category.data == category_value or (not form.category.data and loop.first) %}selected{% endif %}>{{ category_label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-4">
+              {{ form.unit.label(class="form-label") }}
+              {{ form.unit(class="form-select") }}
+            </div>
+
+            <div class="col-md-4">
+              {{ form.strength.label(class="form-label") }}
+              {{ form.strength(class="form-control", placeholder="e.g. 500mg, 10mg/ml") }}
+            </div>
+
+            <div class="col-md-4">
+              {{ form.base_price.label(class="form-label") }}
+              {{ form.base_price(class="form-control", placeholder="0.00") }}
+            </div>
+
+            <div class="col-md-4">
+              {{ form.minimum_stock.label(class="form-label") }}
+              {{ form.minimum_stock(class="form-control") }}
+            </div>
+
+            <div class="col-md-4">
+              {{ form.manufacturer.label(class="form-label") }}
+              {{ form.manufacturer(class="form-control", placeholder="e.g. Pfizer, Zoetis") }}
+            </div>
+
+            <div class="col-12">
+              <div class="form-check form-switch mt-1">
+                {{ form.requires_prescription(class="form-check-input", id="rxSwitch") }}
+                {{ form.requires_prescription.label(class="form-check-label fw-semibold", for="rxSwitch") }}
+              </div>
+            </div>
+
+            <div class="col-12">
+              {{ form.description.label(class="form-label") }}
+              {{ form.description(class="form-control", rows=3, placeholder="Therapeutic indications, storage requirements, dosage notes...") }}
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div class="card shadow-sm">
-        <div class="card-body p-4">
-          <form method="POST" novalidate>
-            {{ form.hidden_tag() }}
+      <div class="form-actions">
+        <a href="{{ url_for('pharmacy.index') }}" class="btn btn-outline-secondary">Cancel</a>
+        {{ form.submit(class="btn btn-primary px-4") }}
+      </div>
+    </form>
+  </div>
+</div>
 
-            <div class="row g-3">
-              <div class="col-md-6">
-                {{ form.name.label(class="form-label fw-semibold small") }}
-                {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else ""), placeholder="e.g. Amoxiclav 250mg") }}
-                {% for err in form.name.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
-              </div>
-
-              <div class="col-md-6">
-                {{ form.generic_name.label(class="form-label fw-semibold small") }}
-                {{ form.generic_name(class="form-control", placeholder="e.g. Amoxicillin + Clavulanic Acid") }}
-              </div>
-
-              <div class="col-md-4">
-                {{ form.category.label(class="form-label fw-semibold small") }}
-                {{ form.category(class="form-select") }}
-              </div>
-
-              <div class="col-md-4">
-                {{ form.unit.label(class="form-label fw-semibold small") }}
-                {{ form.unit(class="form-select") }}
-              </div>
-
-              <div class="col-md-4">
-                {{ form.strength.label(class="form-label fw-semibold small") }}
-                {{ form.strength(class="form-control", placeholder="e.g. 500mg, 10mg/ml") }}
-              </div>
-
-              <div class="col-md-4">
-                {{ form.base_price.label(class="form-label fw-semibold small") }}
-                {{ form.base_price(class="form-control", placeholder="0.00") }}
-              </div>
-
-              <div class="col-md-4">
-                {{ form.minimum_stock.label(class="form-label fw-semibold small") }}
-                {{ form.minimum_stock(class="form-control") }}
-              </div>
-
-              <div class="col-md-4">
-                {{ form.manufacturer.label(class="form-label fw-semibold small") }}
-                {{ form.manufacturer(class="form-control", placeholder="e.g. Pfizer, Zoetis") }}
-              </div>
-
-              <div class="col-12">
-                <div class="form-check form-switch mt-2">
-                  {{ form.requires_prescription(class="form-check-input", id="rxSwitch") }}
-                  {{ form.requires_prescription.label(class="form-check-label fw-semibold", for="rxSwitch") }}
-                </div>
-              </div>
-
-              <div class="col-12">
-                {{ form.description.label(class="form-label fw-semibold small") }}
-                {{ form.description(class="form-control", rows=3, placeholder="Therapeutic indications, storage requirements, dosage notes...") }}
-              </div>
-            </div>
-
-            <div class="d-flex justify-content-between align-items-center pt-4 border-top mt-4">
-              <a href="{{ url_for('pharmacy.index') }}" class="btn btn-outline-secondary">Cancel</a>
-              {{ form.submit(class="btn btn-primary px-4") }}
-            </div>
-          </form>
+<div class="modal fade" id="categoryManager" tabindex="-1" aria-labelledby="categoryManagerTitle" aria-hidden="true"
+     data-api-url="{{ url_for('pharmacy.categories_api') }}">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="categoryManagerTitle">Manage pharmacy categories</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-muted">Changes apply to your clinic. Categories already used by medicines cannot be deleted.</p>
+        <div id="categoryManagerMessage" class="alert d-none" role="status" aria-live="polite"></div>
+        <form id="categoryAddForm" class="input-group mb-3">
+          <label class="visually-hidden" for="newCategoryName">New category name</label>
+          <input id="newCategoryName" class="form-control" maxlength="50" required placeholder="New category">
+          <button class="btn btn-primary" type="submit">Add</button>
+        </form>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th scope="col">Category</th><th scope="col" class="text-end">Actions</th></tr></thead>
+            <tbody id="categoryManagerRows"></tbody>
+          </table>
         </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Done</button>
       </div>
     </div>
   </div>
 </div>
+<script src="{{ url_for('static', filename='js/category-manager.js') }}" defer></script>
 {% endblock %}
-

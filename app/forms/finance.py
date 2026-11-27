@@ -10,10 +10,12 @@ from wtforms import (
 )
 from wtforms.validators import DataRequired, NumberRange, Optional
 
+from app.forms.fields import LookupSelectField
+
 
 class InvoiceForm(FlaskForm):
-    owner_id = SelectField('Pet Owner', coerce=int, validators=[DataRequired()])
-    pet_id = SelectField('Pet', coerce=int, validators=[Optional()])
+    owner_id = LookupSelectField('Pet Owner', validators=[DataRequired()])
+    pet_id = LookupSelectField('Pet', validators=[Optional()])
     due_date = DateField('Payment Due Date', validators=[Optional()])
     discount_amount = FloatField('Discount (PKR)', validators=[Optional(), NumberRange(min=0)], default=0.0)
     tax_amount = FloatField('Tax (PKR)', validators=[Optional(), NumberRange(min=0)], default=0.0)
@@ -34,6 +36,7 @@ class InvoiceItemForm(FlaskForm):
     ], default='Consultation')
     quantity = IntegerField('Quantity', validators=[DataRequired(), NumberRange(min=1)], default=1)
     unit_price = FloatField('Unit Price (PKR)', validators=[DataRequired(), NumberRange(min=0)])
+    discount = FloatField('Line Discount (PKR)', validators=[Optional(), NumberRange(min=0)], default=0.0)
     submit = SubmitField('Add Item')
 
 

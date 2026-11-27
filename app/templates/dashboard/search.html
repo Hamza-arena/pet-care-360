@@ -1,76 +1,67 @@
 {% extends "base.html" %}
-
-{% block title %}Search Results: "{{ q }}" - PetCare 360{% endblock %}
+{% from "macros/ui.html" import page_header, avatar, empty_state %}
+{% block title %}Search Results: "{{ q }}"{% endblock %}
 
 {% block content %}
-<div class="container-fluid py-3">
-  <div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-      <h3 class="fw-bold mb-0">Search Results</h3>
-      <p class="text-muted small mb-0">Matching owners, pets, and records for "{{ q }}"</p>
+{% call page_header('Search Results', 'Matching owners and pets for "' ~ q ~ '"') %}
+  <form action="{{ url_for('dashboard.search') }}" method="GET" class="d-flex gap-2">
+    <div class="search-field">
+      <i class="bi bi-search"></i>
+      <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search name, phone, microchip" aria-label="Search">
     </div>
-    <form action="{{ url_for('dashboard.search') }}" method="GET" class="d-flex">
-      <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm me-2" placeholder="Search name, phone, microchip...">
-      <button type="submit" class="btn btn-sm btn-primary">Search</button>
-    </form>
-  </div>
+    <button type="submit" class="btn btn-primary">Search</button>
+  </form>
+{% endcall %}
 
-  <div class="row g-4">
-    <!-- Matching Owners -->
-    <div class="col-lg-6">
-      <div class="card shadow-sm h-100">
-        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-          <h5 class="fw-bold mb-0"><i class="bi bi-people text-primary me-2"></i> Owners ({{ owners|length }})</h5>
-        </div>
-        <div class="card-body p-0">
-          <div class="list-group list-group-flush">
-            {% for owner in owners %}
-            <a href="{{ url_for('owners.view', id=owner.id) }}" class="list-group-item list-group-item-action py-3">
-              <div class="d-flex justify-content-between align-items-center">
-                <div>
-                  <h6 class="fw-bold text-primary mb-1">{{ owner.full_name }}</h6>
-                  <div class="text-muted small">
-                    <i class="bi bi-telephone me-1"></i> {{ owner.phone }}
-                    {% if owner.email %} | <i class="bi bi-envelope me-1"></i> {{ owner.email }}{% endif %}
-                  </div>
-                </div>
-                <span class="badge bg-light text-dark border">{{ owner.pets.count() }} Pets</span>
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Owners ({{ owners|length }})</div>
+      <div class="card-body p-0">
+        {% if owners %}
+        <div class="list-group list-group-flush">
+          {% for owner in owners %}
+          <a href="{{ url_for('owners.view', id=owner.id) }}" class="list-group-item list-group-item-action py-3 d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-3">
+              {{ avatar(owner.first_name, 'primary', 'sm') }}
+              <div>
+                <div class="cell-title">{{ owner.full_name }}</div>
+                <div class="cell-sub">{{ owner.phone }}{% if owner.email %} &middot; {{ owner.email }}{% endif %}</div>
               </div>
-            </a>
-            {% else %}
-            <div class="p-4 text-center text-muted">No owners found matching "{{ q }}".</div>
-            {% endfor %}
-          </div>
+            </div>
+            <span class="chip">{{ owner.pets.count() }} pets</span>
+          </a>
+          {% endfor %}
         </div>
+        {% else %}
+          {% call empty_state('people', 'No matching owners', 'Try another name, phone, or email.') %}{% endcall %}
+        {% endif %}
       </div>
     </div>
+  </div>
 
-    <!-- Matching Pets -->
-    <div class="col-lg-6">
-      <div class="card shadow-sm h-100">
-        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-          <h5 class="fw-bold mb-0"><i class="bi bi-heart-pulse text-danger me-2"></i> Pets ({{ pets|length }})</h5>
-        </div>
-        <div class="card-body p-0">
-          <div class="list-group list-group-flush">
-            {% for pet in pets %}
-            <a href="{{ url_for('pets.view', id=pet.id) }}" class="list-group-item list-group-item-action py-3">
-              <div class="d-flex justify-content-between align-items-center">
-                <div>
-                  <h6 class="fw-bold text-dark mb-1">{{ pet.name }} <span class="badge bg-secondary ms-1">{{ pet.species.name }}</span></h6>
-                  <div class="text-muted small">
-                    Owner: <strong>{{ pet.owner.full_name }}</strong>
-                    {% if pet.microchip_number %} | Microchip: <span class="font-monospace">{{ pet.microchip_number }}</span>{% endif %}
-                  </div>
-                </div>
-                <i class="bi bi-chevron-right text-muted"></i>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Pets ({{ pets|length }})</div>
+      <div class="card-body p-0">
+        {% if pets %}
+        <div class="list-group list-group-flush">
+          {% for pet in pets %}
+          <a href="{{ url_for('pets.view', id=pet.id) }}" class="list-group-item list-group-item-action py-3 d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-3">
+              {{ avatar(pet.name, 'info', 'sm') }}
+              <div>
+                <div class="cell-title">{{ pet.name }} <span class="chip ms-1">{{ pet.species.name }}</span></div>
+                <div class="cell-sub">Owner: {{ pet.owner.full_name }}{% if pet.microchip_number %} &middot; {{ pet.microchip_number }}{% endif %}</div>
               </div>
-            </a>
-            {% else %}
-            <div class="p-4 text-center text-muted">No pets found matching "{{ q }}".</div>
-            {% endfor %}
-          </div>
+            </div>
+            <i class="bi bi-chevron-right text-muted"></i>
+          </a>
+          {% endfor %}
         </div>
+        {% else %}
+          {% call empty_state('heart-pulse', 'No matching pets', 'Try another pet name or microchip.') %}{% endcall %}
+        {% endif %}
       </div>
     </div>
   </div>

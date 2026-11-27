@@ -1,143 +1,145 @@
 {% extends "base.html" %}
+{% from 'macros/ui.html' import status_badge, empty_state %}
 {% block title %}Appointment #{{ appointment.id }}{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-    <div class="d-flex align-items-center gap-2">
-      <a href="{{ url_for('appointments.index') }}" class="btn btn-sm btn-outline-secondary">
-        <i class="bi bi-arrow-left"></i>
-      </a>
-      <h3 class="fw-bold mb-0">Appointment #{{ appointment.id }}</h3>
-      <span class="badge bg-primary">{{ appointment.status }}</span>
+<div class="profile-header">
+  <div class="d-flex align-items-center gap-3 flex-wrap">
+    <a href="{{ url_for('appointments.index') }}" class="btn btn-outline-secondary btn-sm" title="Back to appointments" aria-label="Back to appointments">
+      <i class="bi bi-arrow-left"></i>
+    </a>
+    <div class="avatar avatar-lg avatar-primary">
+      <i class="bi bi-calendar2-check"></i>
     </div>
-
-    <div class="d-flex gap-2">
-      {% if appointment.status != 'Completed' and (current_user.has_role('Doctor') or current_user.has_role('Admin')) %}
-      <a href="{{ url_for('medical.create', appointment_id=appointment.id) }}" class="btn btn-primary shadow-sm">
-        <i class="bi bi-stethoscope me-1"></i> Start Consultation
-      </a>
-      {% endif %}
-      <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteAptModal">
-        <i class="bi bi-trash3"></i> Delete
-      </button>
+    <div>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <h1 class="page-title mb-0">Appointment #{{ appointment.id }}</h1>
+        {{ status_badge(appointment.status) }}
+        {% if appointment.queue_token %}
+          <span class="chip font-monospace fw-semibold">
+            <i class="bi bi-ticket-perforated text-primary"></i> Token {{ appointment.queue_token.token_number }}
+          </span>
+        {% endif %}
+      </div>
+      <div class="d-flex flex-wrap gap-2 mt-2">
+        <span class="chip"><i class="bi bi-heart-pulse text-primary"></i> {{ appointment.pet.name }} ({{ appointment.pet.species.name }})</span>
+        <span class="chip"><i class="bi bi-person text-primary"></i> {{ appointment.pet.owner.full_name }}</span>
+        <span class="chip"><i class="bi bi-clock text-primary"></i> {{ appointment.appointment_date.strftime('%b %d, %Y') }} &bull; {{ appointment.appointment_time.strftime('%I:%M %p') }}</span>
+      </div>
     </div>
   </div>
 
-  <div class="row g-4">
-    <!-- Left Column: Appointment Details & Token -->
-    <div class="col-lg-7">
-      <div class="card shadow-sm mb-4">
-        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-          <h5 class="fw-bold mb-0"><i class="bi bi-calendar-event text-primary me-2"></i> Visit Details</h5>
-          {% if appointment.queue_token %}
-            <span class="badge bg-dark fs-6 font-monospace px-3 py-2">
-              Queue Token: {{ appointment.queue_token.token_number }}
-            </span>
-          {% endif %}
-        </div>
-        <div class="card-body p-4">
-          <table class="table table-bordered mb-4">
-            <tr>
-              <th class="w-35 text-muted">Patient Pet</th>
-              <td>
-                <a href="{{ url_for('pets.view', id=appointment.pet.id) }}" class="fw-bold text-decoration-none">
-                  {{ appointment.pet.name }}
-                </a>
-                <span class="badge bg-light text-dark border ms-1">{{ appointment.pet.species.name }}</span>
-              </td>
-            </tr>
-            <tr>
-              <th class="text-muted">Owner</th>
-              <td>
-                <a href="{{ url_for('owners.view', id=appointment.pet.owner.id) }}" class="text-decoration-none">
-                  {{ appointment.pet.owner.full_name }}
-                </a> ({{ appointment.pet.owner.phone }})
-              </td>
-            </tr>
-            <tr>
-              <th class="text-muted">Assigned Doctor</th>
-              <td>Dr. {{ appointment.doctor.first_name }} {{ appointment.doctor.last_name }}</td>
-            </tr>
-            <tr>
-              <th class="text-muted">Clinic Branch</th>
-              <td>{{ appointment.clinic.name }}</td>
-            </tr>
-            <tr>
-              <th class="text-muted">Service Type</th>
-              <td>{{ appointment.appointment_type.name }} ({{ currency }} {{ "%.2f"|format(appointment.appointment_type.base_fee) }})</td>
-            </tr>
-            <tr>
-              <th class="text-muted">Scheduled Time</th>
-              <td>
-                <strong>{{ appointment.appointment_date.strftime('%A, %B %d, %Y') }}</strong> at {{ appointment.appointment_time.strftime('%I:%M %p') }}
-              </td>
-            </tr>
-            <tr>
-              <th class="text-muted">Reason for Visit</th>
-              <td>{{ appointment.reason }}</td>
-            </tr>
-            {% if appointment.notes %}
-            <tr>
-              <th class="text-muted">Internal Notes</th>
-              <td>{{ appointment.notes }}</td>
-            </tr>
-            {% endif %}
-          </table>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if appointment.status == 'Completed' and not current_user.has_role('User') %}
+    <a href="{{ url_for('billing.checkout', appointment_id=appointment.id) }}" class="btn btn-primary">
+      <i class="bi bi-credit-card"></i> Checkout
+    </a>
+    {% endif %}
+    {% if appointment.status != 'Completed' and (current_user.has_role('Doctor') or current_user.has_role('Admin')) %}
+    <a href="{{ url_for('medical.create', appointment_id=appointment.id) }}" class="btn btn-primary">
+      <i class="bi bi-stethoscope"></i> Start Consultation
+    </a>
+    {% endif %}
+    <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteAptModal" title="Delete appointment" aria-label="Delete appointment">
+      <i class="bi bi-trash3"></i> Delete
+    </button>
+  </div>
+</div>
 
-          <!-- Status Transition Form -->
-          <div class="border rounded p-3 bg-light">
-            <h6 class="fw-bold mb-2"><i class="bi bi-arrow-repeat me-1"></i> Update Appointment & Queue Status</h6>
-            <form method="POST" action="{{ url_for('appointments.update_status', id=appointment.id) }}" class="row g-2 align-items-end">
-              {{ status_form.hidden_tag() }}
-              <div class="col-md-5">
-                {{ status_form.new_status.label(class="form-label small fw-semibold") }}
-                {{ status_form.new_status(class="form-select form-select-sm") }}
-              </div>
-              <div class="col-md-5">
-                {{ status_form.notes.label(class="form-label small fw-semibold") }}
-                {{ status_form.notes(class="form-control form-control-sm", placeholder="Optional comment...") }}
-              </div>
-              <div class="col-md-2">
-                {{ status_form.submit(class="btn btn-sm btn-primary w-100") }}
-              </div>
-            </form>
-          </div>
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-calendar-event text-primary me-1"></i> Visit Details</span>
+        {% if appointment.queue_token %}
+          <span class="badge-soft badge-soft-neutral font-monospace">Queue Token: {{ appointment.queue_token.token_number }}</span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <dl class="kv mb-4">
+          <dt>Patient Pet</dt>
+          <dd>
+            <a href="{{ url_for('pets.view', id=appointment.pet.id) }}" class="fw-semibold text-decoration-none">{{ appointment.pet.name }}</a>
+            <span class="badge-soft badge-soft-neutral ms-1">{{ appointment.pet.species.name }}</span>
+          </dd>
+
+          <dt>Owner</dt>
+          <dd>
+            <a href="{{ url_for('owners.view', id=appointment.pet.owner.id) }}" class="text-decoration-none">{{ appointment.pet.owner.full_name }}</a>
+            <span class="text-muted">({{ appointment.pet.owner.phone }})</span>
+          </dd>
+
+          <dt>Assigned Doctor</dt>
+          <dd>Dr. {{ appointment.doctor.first_name }} {{ appointment.doctor.last_name }}</dd>
+
+          <dt>Clinic Branch</dt>
+          <dd>{{ appointment.clinic.name }}</dd>
+
+          <dt>Service Type</dt>
+          <dd>{{ appointment.appointment_type.name }} ({{ currency }} {{ "%.2f"|format(appointment.appointment_type.base_fee) }})</dd>
+
+          <dt>Scheduled Time</dt>
+          <dd><strong>{{ appointment.appointment_date.strftime('%A, %B %d, %Y') }}</strong> at {{ appointment.appointment_time.strftime('%I:%M %p') }}</dd>
+
+          <dt>Reason for Visit</dt>
+          <dd>{{ appointment.reason or '—' }}</dd>
+
+          {% if appointment.notes %}
+          <dt>Internal Notes</dt>
+          <dd>{{ appointment.notes }}</dd>
+          {% endif %}
+        </dl>
+
+        <div class="border rounded-3 p-3 bg-light-subtle">
+          <h6 class="fw-bold mb-2"><i class="bi bi-arrow-repeat text-primary me-1"></i> Update Appointment &amp; Queue Status</h6>
+          <form method="POST" action="{{ url_for('appointments.update_status', id=appointment.id) }}" class="row g-2 align-items-end">
+            {{ status_form.hidden_tag() }}
+            <div class="col-md-5">
+              {{ status_form.new_status.label(class="form-label") }}
+              {{ status_form.new_status(class="form-select form-select-sm") }}
+            </div>
+            <div class="col-md-5">
+              {{ status_form.notes.label(class="form-label") }}
+              {{ status_form.notes(class="form-control form-control-sm", placeholder="Optional comment...") }}
+            </div>
+            <div class="col-md-2">
+              {{ status_form.submit(class="btn btn-sm btn-primary w-100") }}
+            </div>
+          </form>
         </div>
       </div>
     </div>
+  </div>
 
-    <!-- Right Column: Status Change History Timeline -->
-    <div class="col-lg-5">
-      <div class="card shadow-sm">
-        <div class="card-header bg-white py-3">
-          <h5 class="fw-bold mb-0"><i class="bi bi-clock-history text-primary me-2"></i> Status Audit History</h5>
-        </div>
-        <div class="card-body">
-          <ul class="list-group list-group-flush">
-            {% for h in appointment.status_history %}
-            <li class="list-group-item px-0 py-2">
-              <div class="d-flex justify-content-between align-items-center">
-                <div>
-                  <span class="badge bg-primary">{{ h.new_status }}</span>
-                  {% if h.old_status %}
-                    <small class="text-muted">from {{ h.old_status }}</small>
-                  {% endif %}
-                </div>
-                <small class="text-muted">{{ h.changed_at.strftime('%b %d, %H:%M') }}</small>
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header">
+        <i class="bi bi-clock-history text-primary me-1"></i> Status Audit History
+      </div>
+      <div class="card-body">
+        {% if appointment.status_history %}
+        <div class="d-flex flex-column gap-3">
+          {% for h in appointment.status_history %}
+          <div class="border-bottom pb-2">
+            <div class="d-flex justify-content-between align-items-center gap-2">
+              <div>
+                {{ status_badge(h.new_status) }}
+                {% if h.old_status %}
+                  <small class="text-muted ms-1">from {{ h.old_status }}</small>
+                {% endif %}
               </div>
-              {% if h.notes %}
-              <div class="text-muted small mt-1">{{ h.notes }}</div>
-              {% endif %}
-              <div class="small text-secondary" style="font-size: 0.75rem;">
-                By: {{ h.user.username if h.user else 'System' }}
-              </div>
-            </li>
-            {% else %}
-            <li class="list-group-item text-muted small">No status changes recorded.</li>
-            {% endfor %}
-          </ul>
+              <small class="text-muted">{{ h.changed_at.strftime('%b %d, %H:%M') }}</small>
+            </div>
+            {% if h.notes %}
+            <div class="text-muted small mt-1">{{ h.notes }}</div>
+            {% endif %}
+            <div class="text-muted small mt-1">By: {{ h.user.username if h.user else 'System' }}</div>
+          </div>
+          {% endfor %}
         </div>
+        {% else %}
+          {{ empty_state('bi-clock', 'No history yet', 'Status transitions will appear here.') }}
+        {% endif %}
       </div>
     </div>
   </div>
@@ -145,18 +147,18 @@
 
 <!-- Soft Delete Modal -->
 <div class="modal fade" id="deleteAptModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog">
+  <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
-      <div class="modal-header bg-danger text-white">
-        <h5 class="modal-title"><i class="bi bi-trash3 me-2"></i> Soft Delete Appointment</h5>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-trash3 text-danger me-2"></i> Soft Delete Appointment</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
         <p>Cancel and soft-delete appointment <strong>#{{ appointment.id }}</strong> for <strong>{{ appointment.pet.name }}</strong>?</p>
         <p class="small text-muted mb-0">This appointment will be moved to the Admin Recycle Bin.</p>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
         <form method="POST" action="{{ url_for('appointments.delete', id=appointment.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="btn btn-danger">Move to Recycle Bin</button>
@@ -166,4 +168,3 @@
   </div>
 </div>
 {% endblock %}
-

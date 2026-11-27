@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% from 'macros/ui.html' import page_header %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    {% call page_header(title, 'Manage staff account details, role assignment, and clinical profile.') %}
+      <a href="{{ url_for('admin.staff') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Back to Staff
+      </a>
+    {% endcall %}
+
+    <form method="POST" enctype="multipart/form-data">
+      {{ form.hidden_tag() }}
+      {{ form.clinic_id() }}
+
+      <div class="card mb-4">
+        <div class="card-header">
+          <i class="bi bi-person-badge text-primary me-1"></i> Account &amp; Role
+        </div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label required">{{ form.first_name.label.text }}</label>
+              {{ form.first_name(class="form-control" + (" is-invalid" if form.first_name.errors else "")) }}
+              {% for err in form.first_name.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label required">{{ form.last_name.label.text }}</label>
+              {{ form.last_name(class="form-control" + (" is-invalid" if form.last_name.errors else "")) }}
+              {% for err in form.last_name.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label required">{{ form.email.label.text }}</label>
+              {{ form.email(class="form-control" + (" is-invalid" if form.email.errors else "")) }}
+              {% for err in form.email.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label required">{{ form.phone.label.text }}</label>
+              {{ form.phone(class="form-control" + (" is-invalid" if form.phone.errors else "")) }}
+              {% for err in form.phone.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label required">{{ form.username.label.text }}</label>
+              {{ form.username(class="form-control" + (" is-invalid" if form.username.errors else "")) }}
+              {% for err in form.username.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label required">{{ form.role_id.label.text }}</label>
+              {{ form.role_id(class="form-select" + (" is-invalid" if form.role_id.errors else "")) }}
+              {% for err in form.role_id.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+
+            {% if not staff_user %}
+            <div class="col-12">
+              <div class="alert alert-info py-2 px-3 small mb-0">
+                <i class="bi bi-key me-1"></i> A strong temporary password and unique Employee ID will be generated automatically and shown once after saving.
+              </div>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb-4">
+        <div class="card-header">
+          <i class="bi bi-hospital text-primary me-1"></i> Staff &amp; Clinical Profile
+        </div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">{{ form.department.label.text }}</label>
+              {{ form.department(class="form-control", placeholder="e.g. Front Desk / Pharmacy / Surgery") }}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">{{ form.specialization.label.text }}</label>
+              {{ form.specialization(class="form-control", placeholder="e.g. Small Animal Medicine (for doctors)") }}
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label">{{ form.qualification.label.text }}</label>
+              {{ form.qualification(class="form-control", placeholder="e.g. DVM, M.Phil") }}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">{{ form.experience_years.label.text }}</label>
+              {{ form.experience_years(class="form-control", placeholder="e.g. 5") }}
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label">{{ form.cnic.label.text }}</label>
+              {{ form.cnic(class="form-control", placeholder="e.g. 61101-1234567-1") }}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">{{ form.joining_date.label.text }}</label>
+              {{ form.joining_date(class="form-control") }}
+            </div>
+
+            <div class="col-12">
+              <label class="form-label">{{ form.bio.label.text }}</label>
+              {{ form.bio(class="form-control", rows=2, placeholder="Clinical background, interests, or role notes...") }}
+            </div>
+
+            <div class="col-12">
+              <label class="form-label">{{ form.photo.label.text }}</label>
+              {{ form.photo(class="form-control") }}
+              {% if staff_user and staff_user.staff_profile and staff_user.staff_profile.photo_filename %}
+              <div class="mt-2 d-flex align-items-center gap-2">
+                <span class="small text-muted">Current photo:</span>
+                <img src="{{ url_for('static', filename='uploads/staff/' + staff_user.staff_profile.photo_filename) }}" class="avatar-photo" alt="Current Photo">
+              </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <a href="{{ url_for('admin.staff') }}" class="btn btn-outline-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary px-4">
+          <i class="bi bi-check2-circle"></i> Save Staff Member
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

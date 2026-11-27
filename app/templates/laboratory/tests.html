@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+{% block title %}Diagnostic Test Catalog{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <a href="{{ url_for('laboratory.index') }}" class="btn btn-sm btn-outline-secondary">
+          <i class="bi bi-arrow-left"></i>
+        </a>
+        <h3 class="fw-bold mb-0">Diagnostic Test Catalog</h3>
+      </div>
+      <p class="text-muted small mb-0">Manage predefined test panels, specimen requirements, and healthy baseline reference ranges.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#newTestModal">
+        <i class="bi bi-plus-lg me-1"></i> Add Diagnostic Test
+      </button>
+      <a href="{{ url_for('laboratory.create_order') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-moisture me-1"></i> Order Lab Test
+      </a>
+    </div>
+  </div>
+
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <h5 class="fw-bold mb-0 text-dark">
+        <i class="bi bi-card-checklist text-primary me-2"></i> Active Laboratory Tests ({{ tests|length }})
+      </h5>
+    </div>
+
+    <div class="card-body p-0">
+      {% if tests %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Test Code</th>
+              <th>Test Name</th>
+              <th>Category</th>
+              <th>Sample Specimen</th>
+              <th>Normal Reference Range</th>
+              <th>Unit</th>
+              <th>Base Price</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for test in tests %}
+            <tr>
+              <td>
+                <span class="badge bg-light text-dark font-monospace border">
+                  {{ test.code or 'LT-' ~ test.id }}
+                </span>
+              </td>
+              <td>
+                <span class="fw-bold text-dark">{{ test.name }}</span>
+                {% if test.description %}
+                  <div class="small text-muted">{{ test.description|truncate(45) }}</div>
+                {% endif %}
+              </td>
+              <td>
+                <span class="badge bg-primary-subtle text-primary border">
+                  {{ test.category or 'General' }}
+                </span>
+              </td>
+              <td>
+                <span class="text-secondary small">{{ test.sample_type or 'General' }}</span>
+              </td>
+              <td>
+                {% if test.normal_range %}
+                  <span class="badge bg-secondary font-monospace">{{ test.normal_range }}</span>
+                {% else %}
+                  <span class="text-muted small">N/A</span>
+                {% endif %}
+              </td>
+              <td>
+                <span class="text-muted small font-monospace">{{ test.unit or '-' }}</span>
+              </td>
+              <td class="fw-bold text-success">
+                PKR {{ "%.2f"|format(test.base_price) }}
+              </td>
+              <td class="text-end">
+                <button type="button" class="btn btn-sm btn-outline-secondary me-1" data-bs-toggle="modal" data-bs-target="#editTestModal{{ test.id }}" title="Edit Test">
+                  <i class="bi bi-pencil"></i>
+                </button>
+                <form method="POST" action="{{ url_for('laboratory.delete_test', id=test.id) }}" class="d-inline" onsubmit="return confirm('Deactivate test {{ test.name }}?');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-sm btn-outline-danger" title="Deactivate Test">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </form>
+
+                <!-- Edit Modal for each test -->
+                <div class="modal fade text-start" id="editTestModal{{ test.id }}" tabindex="-1" aria-hidden="true">
+                  <div class="modal-dialog modal-lg">
+                    <div class="modal-content">
+                      <div class="modal-header bg-primary text-white">
+                        <h5 class="modal-title"><i class="bi bi-pencil me-1"></i> Edit Diagnostic Test: {{ test.name }}</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                      </div>
+                      <form method="POST" action="{{ url_for('laboratory.edit_test', id=test.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="modal-body p-4">
+                          <div class="row g-3 mb-3">
+                            <div class="col-md-8">
+                              <label class="form-label small fw-semibold">Test Name <span class="text-danger">*</span></label>
+                              <input type="text" name="name" class="form-control" value="{{ test.name }}" required>
+                            </div>
+                            <div class="col-md-4">
+                              <label class="form-label small fw-semibold">Code</label>
+                              <input type="text" name="code" class="form-control" value="{{ test.code or '' }}">
+                            </div>
+                          </div>
+
+                          <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                              <label class="form-label small fw-semibold">Category</label>
+                              <select name="category" class="form-select">
+                                {% for val, label in form.category.choices %}
+                                  <option value="{{ val }}" {% if test.category == val %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                              </select>
+                            </div>
+                            <div class="col-md-6">
+                              <label class="form-label small fw-semibold">Sample Specimen</label>
+                              <input type="text" name="sample_type" class="form-control" value="{{ test.sample_type or '' }}" placeholder="e.g. Whole Blood, Serum, Urine">
+                            </div>
+                          </div>
+
+                          <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                              <label class="form-label small fw-semibold">Normal Reference Range</label>
+                              <input type="text" name="normal_range" class="form-control" value="{{ test.normal_range or '' }}" placeholder="e.g. 70-110 mg/dL or Negative">
+                            </div>
+                            <div class="col-md-6">
+                              <label class="form-label small fw-semibold">Unit of Measurement</label>
+                              <input type="text" name="unit" class="form-control" value="{{ test.unit or '' }}" placeholder="e.g. mg/dL, U/L, %">
+                            </div>
+                          </div>
+
+                          <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                              <label class="form-label small fw-semibold">Base Price (PKR)</label>
+                              <input type="number" step="0.01" name="base_price" class="form-control" value="{{ "%.2f"|format(test.base_price) }}">
+                            </div>
+                            <div class="col-md-6">
+                              <label class="form-label small fw-semibold">Turnaround (Hours)</label>
+                              <input type="number" name="turnaround_hours" class="form-control" value="{{ test.turnaround_hours or 24 }}">
+                            </div>
+                          </div>
+
+                          <div class="mb-2">
+                            <label class="form-label small fw-semibold">Description / Notes</label>
+                            <textarea name="description" class="form-control" rows="2">{{ test.description or '' }}</textarea>
+                          </div>
+                        </div>
+                        <div class="modal-footer bg-light">
+                          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                          <button type="submit" class="btn btn-primary px-4">Save Changes</button>
+                        </div>
+                      </form>
+                    </div>
+                  </div>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-5 text-muted">
+        <i class="bi bi-card-checklist fs-1 text-secondary mb-2 d-block"></i>
+        <p>No diagnostic tests defined yet in catalog.</p>
+        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#newTestModal">
+          Add First Diagnostic Test
+        </button>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Modal: New Diagnostic Test -->
+<div class="modal fade" id="newTestModal" tabindex="-1" aria-labelledby="newTestModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title" id="newTestModalLabel">
+          <i class="bi bi-plus-circle me-1"></i> Add New Diagnostic Test to Catalog
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form method="POST" action="{{ url_for('laboratory.create_test') }}">
+        <div class="modal-body p-4">
+          {{ form.hidden_tag() }}
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-8">
+              {{ form.name.label(class="form-label small fw-semibold") }} <span class="text-danger">*</span>
+              {{ form.name(class="form-control", placeholder="e.g. Complete Blood Count (CBC), Urinalysis, Blood Urea Nitrogen") }}
+            </div>
+            <div class="col-md-4">
+              {{ form.code.label(class="form-label small fw-semibold") }}
+              {{ form.code(class="form-control", placeholder="e.g. CBC-01 (optional)") }}
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              {{ form.category.label(class="form-label small fw-semibold") }}
+              {{ form.category(class="form-select") }}
+            </div>
+            <div class="col-md-6">
+              {{ form.sample_type.label(class="form-label small fw-semibold") }}
+              {{ form.sample_type(class="form-control", placeholder="e.g. Whole Blood, Serum, Urine, Swab") }}
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              {{ form.normal_range.label(class="form-label small fw-semibold") }}
+              {{ form.normal_range(class="form-control", placeholder="e.g. 70-110 mg/dL or Negative or < 2/hpf") }}
+            </div>
+            <div class="col-md-6">
+              {{ form.unit.label(class="form-label small fw-semibold") }}
+              {{ form.unit(class="form-control", placeholder="e.g. mg/dL, U/L, cells/hpf, %") }}
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              {{ form.base_price.label(class="form-label small fw-semibold") }}
+              {{ form.base_price(class="form-control", placeholder="0.00") }}
+            </div>
+            <div class="col-md-6">
+              {{ form.turnaround_hours.label(class="form-label small fw-semibold") }}
+              {{ form.turnaround_hours(class="form-control", placeholder="24") }}
+            </div>
+          </div>
+
+          <div class="mb-2">
+            {{ form.description.label(class="form-label small fw-semibold") }}
+            {{ form.description(class="form-control", rows=2, placeholder="Clinical diagnostic purpose, equipment or methodology...") }}
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary px-4 shadow-sm">
+            <i class="bi bi-check-lg me-1"></i> Save Test to Catalog
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+{% block title %}Checkout - {{ owner.full_name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+      <div class="dashboard-eyebrow mb-1">Clinical Checkout</div>
+      <h2 class="font-serif mb-0">
+        {{ owner.full_name }}
+        {% if appointment %}<small class="fs-6 text-muted fw-normal">• Appointment #{{ appointment.id }} ({{ appointment.pet.name }})</small>{% endif %}
+      </h2>
+    </div>
+    <a href="{{ url_for('billing.index') }}" class="btn btn-outline-secondary btn-sm">&larr; Billing</a>
+  </div>
+
+  <form method="POST" id="checkoutForm" onsubmit="document.getElementById('checkoutSubmitBtn').disabled=true;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-4">
+      <!-- Left: Pending Charges & Extra Line -->
+      <div class="col-lg-8">
+        <div class="card mb-4">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span class="fw-bold"><i class="bi bi-list-check text-primary me-2"></i> Pending Charges ({{ pending_charges|length }})</span>
+          </div>
+          <div class="card-body p-0">
+            {% if pending_charges %}
+            <div class="table-responsive">
+              <table class="table saas-table align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th style="width: 36px;"><input type="checkbox" id="chkAll" checked></th>
+                    <th>Description</th>
+                    <th>Type</th>
+                    <th style="width: 90px;">Qty</th>
+                    <th>Unit Price</th>
+                    <th style="width: 110px;">Line Disc.</th>
+                    <th class="text-end">Line Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for ch in pending_charges %}
+                  <tr class="charge-row" data-price="{{ ch.unit_price }}">
+                    <td><input type="checkbox" class="form-check-input charge-chk" name="charge_ids" value="{{ ch.id }}" checked></td>
+                    <td class="fw-semibold">{{ ch.description }}</td>
+                    <td><span class="badge bg-light text-dark border">{{ ch.item_type }}</span></td>
+                    <td><input type="number" name="qty_{{ ch.id }}" value="{{ ch.quantity }}" min="1" class="form-control form-control-sm charge-qty"></td>
+                    <td class="tabular-nums">{{ currency }} {{ "%.2f"|format(ch.unit_price) }}</td>
+                    <td><input type="number" name="disc_{{ ch.id }}" value="0.00" min="0" step="0.01" class="form-control form-control-sm charge-disc"></td>
+                    <td class="text-end fw-semibold tabular-nums charge-line-total">{{ currency }} {{ "%.2f"|format(ch.line_total) }}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% else %}
+            <div class="p-4 text-center text-muted small">No pending captured charges. You can still add an extra item below.</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Optional Extra Line Item -->
+        <div class="card">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span class="fw-bold"><i class="bi bi-plus-circle text-primary me-2"></i> Add Extra Item (Optional)</span>
+            <div class="form-check form-switch mb-0 small">
+              <input class="form-check-input" type="checkbox" id="customItemToggle">
+              <label class="form-check-label" for="customItemToggle">Custom item</label>
+            </div>
+          </div>
+          <div class="card-body row g-2">
+            <div class="col-12 mb-1" id="catalogPickerWrap">
+              <label class="form-label small fw-semibold">Search Catalog (Services, Medicines, Lab Tests)</label>
+              <select id="checkoutCatalogPicker" class="form-select form-select-sm" data-lookup="billable_item" data-placeholder="Type service, medicine, or lab test..."></select>
+            </div>
+            <div class="col-md-5">
+              <label class="form-label small fw-semibold">Description</label>
+              <input type="text" name="extra_description" id="extraDesc" class="form-control form-control-sm" placeholder="Select from catalog or toggle Custom item">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold">Category</label>
+              <select name="extra_item_type" id="extraType" class="form-select form-select-sm">
+                <option value="Consultation">Consultation</option>
+                <option value="Pharmacy">Pharmacy</option>
+                <option value="Laboratory">Laboratory</option>
+                <option value="Surgery">Surgery</option>
+                <option value="Other" selected>Other</option>
+              </select>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold">Qty</label>
+              <input type="number" name="extra_quantity" id="extraQty" value="1" min="1" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold">Unit Price</label>
+              <input type="number" name="extra_unit_price" id="extraPrice" value="0.00" min="0" step="0.01" class="form-control form-control-sm" {% if not current_user.has_role('Admin') %}readonly{% endif %}>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Totals & Payment -->
+      <div class="col-lg-4">
+        <div class="card">
+          <div class="card-header fw-bold">Summary &amp; Payment</div>
+          <div class="card-body">
+            <div class="d-flex justify-content-between mb-2 small">
+              <span>Subtotal</span>
+              <strong id="coSubtotal" class="tabular-nums">{{ currency }} 0.00</strong>
+            </div>
+            <div class="d-flex justify-content-between mb-2 small">
+              <span>Tax ({{ "%.2f"|format(tax_rate) }}%)</span>
+              <strong id="coTax" class="tabular-nums">{{ currency }} 0.00</strong>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Invoice Discount ({{ currency }})</label>
+              <input type="number" name="invoice_discount" id="coInvDiscount" value="0.00" min="0" step="0.01" class="form-control form-control-sm">
+            </div>
+            <div class="d-flex justify-content-between border-top pt-2 mb-3 fs-5 fw-bold">
+              <span>Total</span>
+              <span id="coTotal" class="tabular-nums">{{ currency }} 0.00</span>
+            </div>
+
+            <div class="border rounded p-3 mb-3 bg-light">
+              <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" name="collect_now" value="1" id="collectNowChk">
+                <label class="form-check-label fw-semibold small" for="collectNowChk">Collect payment now</label>
+              </div>
+              <div id="collectNowFields" class="d-none">
+                <div class="mb-2">
+                  <label class="form-label small">Payment Method</label>
+                  <select name="payment_method_id" class="form-select form-select-sm">
+                    {% for pm in payment_methods %}
+                      <option value="{{ pm.id }}">{{ pm.name }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label small">Amount ({{ currency }})</label>
+                  <input type="number" name="payment_amount" id="coPayAmount" value="0.00" min="0" step="0.01" class="form-control form-control-sm">
+                </div>
+              </div>
+            </div>
+
+            <button type="submit" id="checkoutSubmitBtn" class="btn btn-primary w-100">
+              <i class="bi bi-check2-circle me-1"></i> Create Invoice
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var taxRate = {{ tax_rate|float }};
+    var currency = {{ currency|tojson }};
+    var chkAll = document.getElementById('chkAll');
+    var collectChk = document.getElementById('collectNowChk');
+    var collectFields = document.getElementById('collectNowFields');
+    var payInput = document.getElementById('coPayAmount');
+
+    function recalc() {
+      var subtotal = 0;
+      document.querySelectorAll('.charge-row').forEach(function (row) {
+        var chk = row.querySelector('.charge-chk');
+        var price = parseFloat(row.getAttribute('data-price') || '0');
+        var qty = parseInt(row.querySelector('.charge-qty').value || '1', 10);
+        var disc = parseFloat(row.querySelector('.charge-disc').value || '0');
+        var line = Math.max(0, (qty * price) - disc);
+        row.querySelector('.charge-line-total').textContent = currency + ' ' + line.toFixed(2);
+        if (chk && chk.checked) subtotal += line;
+      });
+      var extraDesc = (document.getElementById('extraDesc').value || '').trim();
+      if (extraDesc) {
+        var eq = parseInt(document.getElementById('extraQty').value || '1', 10);
+        var ep = parseFloat(document.getElementById('extraPrice').value || '0');
+        subtotal += Math.max(0, eq * ep);
+      }
+      var tax = subtotal * (taxRate / 100.0);
+      var invDisc = parseFloat(document.getElementById('coInvDiscount').value || '0');
+      var total = Math.max(0, subtotal + tax - invDisc);
+
+      document.getElementById('coSubtotal').textContent = currency + ' ' + subtotal.toFixed(2);
+      document.getElementById('coTax').textContent = currency + ' ' + tax.toFixed(2);
+      document.getElementById('coTotal').textContent = currency + ' ' + total.toFixed(2);
+      if (payInput && !payInput.dataset.touched) {
+        payInput.value = total.toFixed(2);
+      }
+    }
+
+    if (chkAll) {
+      chkAll.addEventListener('change', function () {
+        document.querySelectorAll('.charge-chk').forEach(function (c) { c.checked = chkAll.checked; });
+        recalc();
+      });
+    }
+    if (collectChk) {
+      collectChk.addEventListener('change', function () {
+        collectFields.classList.toggle('d-none', !collectChk.checked);
+      });
+    }
+    if (payInput) {
+      payInput.addEventListener('input', function () { payInput.dataset.touched = '1'; });
+    }
+    document.getElementById('checkoutForm').addEventListener('input', recalc);
+    document.getElementById('checkoutForm').addEventListener('change', recalc);
+
+    var catPicker = document.getElementById('checkoutCatalogPicker');
+    var customToggle = document.getElementById('customItemToggle');
+    var priceEl = document.getElementById('extraPrice');
+    if (catPicker) {
+      catPicker.addEventListener('change', function () {
+        if (catPicker._tomSelect && catPicker.value) {
+          var opt = catPicker._tomSelect.options[catPicker.value];
+          if (opt) {
+            document.getElementById('extraDesc').value = opt.name || opt.text || '';
+            document.getElementById('extraType').value = opt.category || 'Other';
+            priceEl.value = opt.price || '0.00';
+            recalc();
+          }
+        }
+      });
+    }
+    if (customToggle) {
+      customToggle.addEventListener('change', function () {
+        document.getElementById('catalogPickerWrap').classList.toggle('d-none', customToggle.checked);
+        if (customToggle.checked) priceEl.removeAttribute('readonly');
+      });
+    }
+    recalc();
+  })();
+</script>
+{% endblock %}

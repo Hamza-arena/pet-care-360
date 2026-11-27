@@ -1,9 +1,9 @@
 import csv
 import io
 try:
-    from datetime import UTC, date, datetime
+    from datetime import UTC, date, datetime, time
 except ImportError:
-    from datetime import date, datetime, timezone
+    from datetime import date, datetime, time, timezone
     UTC = timezone.utc
 
 from flask import (
@@ -11,6 +11,7 @@ from flask import (
     Response,
     abort,
     flash,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -20,11 +21,14 @@ from flask_login import current_user, login_required
 
 from app.extensions import db
 from app.forms.appointments import AppointmentForm, StatusUpdateForm
+from app.forms.fields import hydrate_lookup_choice, resolve_tenant_record
+from app.services.charges import cancel_pending_charge, create_charge_from_appointment
 from app.models import (
     Appointment,
     AppointmentStatusHistory,
     AppointmentType,
     Clinic,
+    DoctorSchedule,
     Pet,
     QueueToken,
     User,
@@ -32,6 +36,7 @@ from app.models import (
 )
 from app.utils.appointments import check_appointment_conflict
 from app.utils.decorators import staff_required
+from app.utils.staff import get_doctor_choices, weekday_name
 from app.utils.tenant import assert_tenant_access, get_current_tenant_id, tenant_filter
 
 appointments_bp = Blueprint('appointments', __name__, url_prefix='/appointments')
@@ -42,6 +47,7 @@ appointments_bp = Blueprint('appointments', __name__, url_prefix='/appointments'
 def index():
     filter_mode = request.args.get('filter', 'today')  # today, upcoming, past, all
     status_filter = request.args.get('status', '')
+    view_mode = request.args.get('view', 'list')  # list, calendar
     page = request.args.get('page', 1, type=int)
 
     today = date.today()
@@ -61,13 +67,86 @@ def index():
         page=page, per_page=15, error_out=False
     )
 
+    calendar_appointments = []
+    if view_mode == 'calendar':
+        # Retrieve all appointments for current month view
+        cal_query = tenant_filter(Appointment.query_active(), Appointment)
+        calendar_appointments = cal_query.order_by(Appointment.appointment_date.asc(), Appointment.appointment_time.asc()).limit(100).all()
+
     return render_template(
         'appointments/index.html',
         pagination=pagination,
         filter_mode=filter_mode,
         status_filter=status_filter,
+        view_mode=view_mode,
+        calendar_appointments=calendar_appointments,
         today=today
     )
+
+
+@appointments_bp.route('/walk-in', methods=['GET', 'POST'])
+@login_required
+@staff_required
+def walk_in():
+    form = AppointmentForm()
+    hydrate_lookup_choice(form.pet_id, Pet, lambda p: f"{p.name} ({p.species.name})")
+    form.doctor_id.choices = get_doctor_choices()
+    clinics = Clinic.query_active().all()
+    form.clinic_id.choices = [(c.id, c.name) for c in clinics]
+
+    types = AppointmentType.query_active().all()
+    if not types:
+        types = [
+            AppointmentType(name='Routine Consultation', duration_minutes=30, base_fee=1500.00),
+            AppointmentType(name='Walk-in Emergency Intake', duration_minutes=30, base_fee=2000.00),
+        ]
+        db.session.add_all(types)
+        db.session.commit()
+    form.appointment_type_id.choices = [(t.id, f"{t.name} (PKR {t.base_fee:.2f})") for t in types]
+
+    if request.method == 'GET':
+        now = datetime.now()
+        form.appointment_date.data = date.today()
+        form.appointment_time.data = time(now.hour, now.minute)
+        form.reason.data = 'Walk-in consultation'
+
+    if form.validate_on_submit():
+        pet = resolve_tenant_record(Pet, form.pet_id.data)
+        if not pet:
+            flash('Selected pet was not found or access denied.', 'danger')
+            return render_template('appointments/form.html', form=form, title='Walk-in Patient Quick Intake'), 403
+        apt = Appointment(
+            pet_id=pet.id,
+            doctor_id=form.doctor_id.data,
+            clinic_id=get_current_tenant_id() or form.clinic_id.data,
+            appointment_type_id=form.appointment_type_id.data,
+            appointment_date=form.appointment_date.data,
+            appointment_time=form.appointment_time.data,
+            reason=form.reason.data or 'Walk-in consultation',
+            notes=form.notes.data,
+            status='Checked-In',
+            created_by=current_user.id
+        )
+        db.session.add(apt)
+        db.session.flush()
+
+        today = date.today()
+        daily_count = Appointment.query.filter_by(clinic_id=apt.clinic_id, appointment_date=today).count()
+        token_num = f"T-{daily_count:02d}"
+        queue_token = QueueToken(
+            appointment_id=apt.id,
+            token_number=token_num,
+            status='Waiting'
+        )
+        db.session.add(queue_token)
+        log_activity('CREATE', 'Appointment', apt.id, f'Walk-in registered for Pet #{apt.pet_id} with token {token_num}')
+        db.session.commit()
+
+        flash(f'Walk-in patient checked in successfully! Assigned Queue Token: {token_num}', 'success')
+        return redirect(url_for('appointments.view', id=apt.id))
+
+    return render_template('appointments/form.html', form=form, title='Walk-in Patient Quick Intake')
+
 
 
 @appointments_bp.route('/new', methods=['GET', 'POST'])
@@ -76,13 +155,9 @@ def index():
 def create():
     form = AppointmentForm()
 
-    # Populate dropdown choices
-    form.pet_id.choices = [(p.id, f"{p.name} ({p.species.name} - Owner: {p.owner.full_name})") for p in Pet.query_active().all()]
-    
-    # Load doctors
-    doctors = [u for u in User.query_active().all() if u.has_role('Doctor') or u.has_role('Admin')]
-    form.doctor_id.choices = [(d.id, f"Dr. {d.first_name} {d.last_name}") for d in doctors]
-    
+    # Load small reference lists; pet_id is backed by /lookup/pet
+    form.doctor_id.choices = get_doctor_choices()
+
     form.clinic_id.choices = [(c.id, c.name) for c in Clinic.query_active().all()]
     form.appointment_type_id.choices = [(t.id, f"{t.name} (PKR {t.base_fee:.2f})") for t in AppointmentType.query_active().all()]
 
@@ -91,7 +166,13 @@ def create():
     if pre_pet and request.method == 'GET':
         form.pet_id.data = pre_pet
 
+    hydrate_lookup_choice(form.pet_id, Pet, lambda p: f"{p.name} ({p.species.name})")
+
     if form.validate_on_submit():
+        pet = resolve_tenant_record(Pet, form.pet_id.data)
+        if not pet:
+            flash('Selected pet was not found or access denied.', 'danger')
+            return render_template('appointments/form.html', form=form, title='Book New Appointment'), 403
         apt_type = db.session.get(AppointmentType, form.appointment_type_id.data)
         duration = apt_type.duration_minutes if apt_type else 30
         conflict = check_appointment_conflict(
@@ -104,7 +185,7 @@ def create():
             abort(400, description=conflict)
 
         appointment = Appointment(
-            pet_id=form.pet_id.data,
+            pet_id=pet.id,
             doctor_id=form.doctor_id.data,
             clinic_id=get_current_tenant_id() or form.clinic_id.data,
             appointment_type_id=form.appointment_type_id.data,
@@ -168,13 +249,16 @@ def edit(id):
     assert_tenant_access(appointment)
     form = AppointmentForm(obj=appointment)
 
-    form.pet_id.choices = [(p.id, f"{p.name} ({p.species.name} - Owner: {p.owner.full_name})") for p in Pet.query_active().all()]
-    doctors = [u for u in User.query_active().all() if u.has_role('Doctor') or u.has_role('Admin')]
-    form.doctor_id.choices = [(d.id, f"Dr. {d.first_name} {d.last_name}") for d in doctors]
+    hydrate_lookup_choice(form.pet_id, Pet, lambda p: f"{p.name} ({p.species.name})", appointment.pet_id)
+    form.doctor_id.choices = get_doctor_choices()
     form.clinic_id.choices = [(c.id, c.name) for c in Clinic.query_active().all()]
     form.appointment_type_id.choices = [(t.id, f"{t.name} (PKR {t.base_fee:.2f})") for t in AppointmentType.query_active().all()]
 
     if form.validate_on_submit():
+        pet = resolve_tenant_record(Pet, form.pet_id.data)
+        if not pet:
+            flash('Selected pet was not found or access denied.', 'danger')
+            return render_template('appointments/form.html', form=form, title=f'Reschedule Appointment #{appointment.id}', appointment=appointment), 403
         apt_type = db.session.get(AppointmentType, form.appointment_type_id.data)
         duration = apt_type.duration_minutes if apt_type else 30
         conflict = check_appointment_conflict(
@@ -187,7 +271,7 @@ def edit(id):
         if conflict:
             abort(400, description=conflict)
 
-        appointment.pet_id = form.pet_id.data
+        appointment.pet_id = pet.id
         appointment.doctor_id = form.doctor_id.data
         appointment.appointment_type_id = form.appointment_type_id.data
         appointment.appointment_date = form.appointment_date.data
@@ -223,6 +307,7 @@ def cancel(id):
         notes=request.form.get('notes', 'Cancelled by staff'),
     )
     db.session.add(history)
+    cancel_pending_charge('Appointment', appointment.id, clinic_id=appointment.clinic_id)
     log_activity('UPDATE', 'Appointment', appointment.id, f'Cancelled appointment #{appointment.id}')
     db.session.commit()
 
@@ -264,6 +349,10 @@ def update_status(id):
                 notes=form.notes.data
             )
             db.session.add(history)
+            if new_stat == 'Completed':
+                create_charge_from_appointment(appointment, created_by=current_user.id)
+            elif new_stat in ('Cancelled', 'No-Show'):
+                cancel_pending_charge('Appointment', appointment.id, clinic_id=appointment.clinic_id)
             log_activity('UPDATE', 'Appointment', appointment.id, f'Changed status from {old_stat} to {new_stat}')
             db.session.commit()
             flash(f'Appointment status changed to {new_stat}.', 'success')
@@ -329,4 +418,83 @@ def delete(id):
 
     flash(f'Appointment #{appointment.id} moved to Recycle Bin.', 'warning')
     return redirect(url_for('appointments.index'))
+
+
+@appointments_bp.route('/api/schedule-check')
+@login_required
+@staff_required
+def schedule_check():
+    """Non-blocking schedule hint for the appointment booking form."""
+    clinic_id = get_current_tenant_id()
+    doctor_id = request.args.get('doctor_id', type=int)
+    date_str = (request.args.get('date') or '').strip()
+    time_str = (request.args.get('time') or '').strip()
+
+    if not doctor_id or not date_str:
+        return jsonify({'warning': None})
+
+    try:
+        target_date = date.fromisoformat(date_str)
+    except ValueError:
+        return jsonify({'warning': None})
+
+    target_time = None
+    if time_str:
+        for fmt in ('%H:%M', '%H:%M:%S'):
+            try:
+                target_time = datetime.strptime(time_str, fmt).time()
+                break
+            except ValueError:
+                continue
+
+    doctor = User.query.filter_by(id=doctor_id, clinic_id=clinic_id).first()
+    if not doctor or doctor.is_deleted:
+        return jsonify({'warning': None})
+
+    shifts = (
+        DoctorSchedule.query
+        .filter(
+            DoctorSchedule.clinic_id == clinic_id,
+            DoctorSchedule.doctor_id == doctor_id,
+            DoctorSchedule.day_of_week == target_date.weekday(),
+            DoctorSchedule.is_available.is_(True),
+            DoctorSchedule.deleted_at.is_(None),
+        )
+        .order_by(DoctorSchedule.start_time)
+        .all()
+    )
+
+    doc_label = f'Dr. {doctor.first_name} {doctor.last_name}'
+    day_label = weekday_name(target_date.weekday())
+    if not shifts:
+        return jsonify({
+            'warning': f'{doc_label} has no available shift on {day_label}. You can still override and book.'
+        })
+
+    if target_time is not None:
+        in_shift = any(s.start_time <= target_time <= s.end_time for s in shifts)
+        if not in_shift:
+            windows = ', '.join(f"{s.start_time.strftime('%I:%M %p')}-{s.end_time.strftime('%I:%M %p')}" for s in shifts)
+            return jsonify({
+                'warning': f'Selected time is outside {doc_label}\'s {day_label} shift ({windows}). You can still override and book.'
+            })
+
+    max_cap = sum((s.max_appointments or 0) for s in shifts)
+    if max_cap > 0:
+        booked = (
+            Appointment.query_active()
+            .filter(
+                Appointment.clinic_id == clinic_id,
+                Appointment.doctor_id == doctor_id,
+                Appointment.appointment_date == target_date,
+                Appointment.status != 'Cancelled',
+            )
+            .count()
+        )
+        if booked >= max_cap:
+            return jsonify({
+                'warning': f'{doc_label} has reached daily capacity ({booked}/{max_cap}) on {target_date.isoformat()}. You can still override and book.'
+            })
+
+    return jsonify({'warning': None})
 

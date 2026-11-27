@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% from 'macros/ui.html' import page_header %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    {% call page_header(title, 'Configure licensed veterinarian account, credentials, and consultation fee.') %}
+      <a href="{{ url_for('admin.vets_list') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Back to Veterinarians
+      </a>
+    {% endcall %}
+
+    <form method="POST" enctype="multipart/form-data">
+      {{ form.hidden_tag() }}
+
+      <div class="card mb-4">
+        <div class="card-header">
+          <i class="bi bi-person-circle text-primary me-1"></i> Account &amp; Contact Details
+        </div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label required">{{ form.first_name.label.text }}</label>
+              {{ form.first_name(class="form-control" + (" is-invalid" if form.first_name.errors else "")) }}
+              {% for err in form.first_name.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label required">{{ form.last_name.label.text }}</label>
+              {{ form.last_name(class="form-control" + (" is-invalid" if form.last_name.errors else "")) }}
+              {% for err in form.last_name.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label required">{{ form.email.label.text }}</label>
+              {{ form.email(class="form-control" + (" is-invalid" if form.email.errors else "")) }}
+              {% for err in form.email.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label required">{{ form.phone.label.text }}</label>
+              {{ form.phone(class="form-control" + (" is-invalid" if form.phone.errors else "")) }}
+              {% for err in form.phone.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label required">{{ form.username.label.text }}</label>
+              {{ form.username(class="form-control" + (" is-invalid" if form.username.errors else "")) }}
+              {% for err in form.username.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label {% if not vet %}required{% endif %}">{{ form.password.label.text }} {% if vet %}<span class="text-muted fw-normal">(Leave blank to keep)</span>{% endif %}</label>
+              {{ form.password(class="form-control" + (" is-invalid" if form.password.errors else "")) }}
+              {% for err in form.password.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb-4">
+        <div class="card-header">
+          <i class="bi bi-mortarboard text-primary me-1"></i> Clinical Qualifications &amp; Fees
+        </div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">{{ form.specialization.label.text }}</label>
+              {{ form.specialization(class="form-control", placeholder="e.g. Small Animal Internal Medicine") }}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">{{ form.qualification.label.text }}</label>
+              {{ form.qualification(class="form-control", placeholder="e.g. DVM, M.Phil Veterinary Surgery") }}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">{{ form.license_number.label.text }}</label>
+              {{ form.license_number(class="form-control", placeholder="e.g. PVMC-98765") }}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">{{ form.consultation_fee.label.text }}</label>
+              <div class="input-group">
+                <span class="input-group-text">{{ currency }}</span>
+                {{ form.consultation_fee(class="form-control", placeholder="1500.00") }}
+              </div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">{{ form.experience_years.label.text }}</label>
+              {{ form.experience_years(class="form-control", placeholder="e.g. 5") }}
+            </div>
+            <div class="col-12">
+              <label class="form-label">{{ form.bio.label.text }}</label>
+              {{ form.bio(class="form-control", rows=2, placeholder="Summary of clinical experience, interests, and publications...") }}
+            </div>
+            <div class="col-12">
+              <label class="form-label">{{ form.photo.label.text }}</label>
+              {{ form.photo(class="form-control") }}
+              {% if vet and vet.staff_profile and vet.staff_profile.photo_filename %}
+              <div class="mt-2 d-flex align-items-center gap-2">
+                <span class="small text-muted">Current photo:</span>
+                <img src="{{ url_for('static', filename='uploads/staff/' + vet.staff_profile.photo_filename) }}" class="avatar-photo" alt="Current Photo">
+              </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <a href="{{ url_for('admin.vets_list') }}" class="btn btn-outline-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary px-4">
+          <i class="bi bi-check2-circle"></i> Save Veterinarian
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

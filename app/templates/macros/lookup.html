@@ -1,0 +1,22 @@
+{% macro lookup_field(field, kind, placeholder='Type to search...', mode='remote', depends_on='', depends_param='species_id', css_class='form-select', allow_clear=true, field_id='', quick_register='') %}
+  {% set attrs = {
+    'class': css_class,
+    'data-lookup': kind,
+    'data-lookup-mode': mode,
+    'data-placeholder': placeholder,
+    'data-allow-clear': 'true' if allow_clear else 'false'
+  } %}
+  {% if field_id %}
+    {% set _ = attrs.update({'id': field_id}) %}
+  {% endif %}
+  {% if quick_register %}
+    {% set _ = attrs.update({'data-quick-register': quick_register}) %}
+  {% endif %}
+  {% if depends_on %}
+    {% set _ = attrs.update({'data-depends-on': depends_on, 'data-depends-param': depends_param}) %}
+  {% endif %}
+  {% if field.data %}
+    {% set _ = attrs.update({'data-selected-id': field.data}) %}
+  {% endif %}
+  {{ field(**attrs) }}
+{% endmacro %}

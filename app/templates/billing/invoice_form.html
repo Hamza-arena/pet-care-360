@@ -1,61 +1,74 @@
 {% extends "base.html" %}
+{% from 'macros/lookup.html' import lookup_field %}
+{% from 'macros/ui.html' import page_header %}
 {% block title %}Generate New Invoice{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-  <div class="row">
-    <div class="col-lg-7 mx-auto">
-      <div class="d-flex align-items-center mb-3">
-        <a href="{{ url_for('billing.index') }}" class="btn btn-sm btn-outline-secondary me-2">
-          <i class="bi bi-arrow-left"></i>
-        </a>
-        <h3 class="fw-bold mb-0">Generate Client Invoice</h3>
-      </div>
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    {% call page_header('Generate Client Invoice', 'Create a draft invoice for a pet owner and optional patient.') %}
+      <a href="{{ url_for('billing.index') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Back to Billing
+      </a>
+    {% endcall %}
 
-      <div class="card shadow-sm">
-        <div class="card-body p-4">
-          <form method="POST" novalidate>
-            {{ form.hidden_tag() }}
+    <form method="POST" novalidate>
+      {{ form.hidden_tag() }}
 
-            <div class="mb-3">
-              {{ form.owner_id.label(class="form-label small fw-semibold") }}
-              {{ form.owner_id(class="form-select") }}
+      <div class="card mb-4">
+        <div class="card-header">
+          <i class="bi bi-receipt text-primary me-1"></i> Invoice Details
+        </div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-12">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                {{ form.owner_id.label(class="form-label required mb-0") }}
+                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" data-quick-register-trigger="owner" data-quick-register-target="#owner_id">
+                  <i class="bi bi-person-plus"></i> + New owner
+                </button>
+              </div>
+              {{ lookup_field(form.owner_id, 'owner', placeholder='Search owner by name or phone...', quick_register='owner') }}
             </div>
 
-            <div class="mb-3">
-              {{ form.pet_id.label(class="form-label small fw-semibold") }}
-              {{ form.pet_id(class="form-select") }}
+            <div class="col-12">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                {{ form.pet_id.label(class="form-label mb-0") }}
+                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" data-quick-register-trigger="pet" data-quick-register-target="#pet_id">
+                  <i class="bi bi-plus-circle"></i> + New pet
+                </button>
+              </div>
+              {{ lookup_field(form.pet_id, 'pet', placeholder='Optional: search pet...', quick_register='pet') }}
             </div>
 
-            <div class="row g-3 mb-3">
-              <div class="col-md-6">
-                {{ form.due_date.label(class="form-label small fw-semibold") }}
-                {{ form.due_date(class="form-control") }}
-              </div>
-              <div class="col-md-3">
-                {{ form.discount_amount.label(class="form-label small fw-semibold") }}
-                {{ form.discount_amount(class="form-control", placeholder="0.00") }}
-              </div>
-              <div class="col-md-3">
-                {{ form.tax_amount.label(class="form-label small fw-semibold") }}
-                {{ form.tax_amount(class="form-control", placeholder="0.00") }}
-              </div>
+            <div class="col-md-6">
+              {{ form.due_date.label(class="form-label") }}
+              {{ form.due_date(class="form-control") }}
             </div>
 
-            <div class="mb-4">
-              {{ form.notes.label(class="form-label small fw-semibold") }}
+            <div class="col-md-3">
+              {{ form.discount_amount.label(class="form-label") }}
+              {{ form.discount_amount(class="form-control", placeholder="0.00") }}
+            </div>
+
+            <div class="col-md-3">
+              {{ form.tax_amount.label(class="form-label") }}
+              {{ form.tax_amount(class="form-control", placeholder="0.00") }}
+            </div>
+
+            <div class="col-12">
+              {{ form.notes.label(class="form-label") }}
               {{ form.notes(class="form-control", rows=2, placeholder="Payment terms, insurance claim notes...") }}
             </div>
-
-            <div class="d-flex justify-content-between align-items-center pt-3 border-top">
-              <a href="{{ url_for('billing.index') }}" class="btn btn-outline-secondary">Cancel</a>
-              {{ form.submit(class="btn btn-primary px-4") }}
-            </div>
-          </form>
+          </div>
         </div>
       </div>
-    </div>
+
+      <div class="form-actions">
+        <a href="{{ url_for('billing.index') }}" class="btn btn-outline-secondary">Cancel</a>
+        {{ form.submit(class="btn btn-primary px-4") }}
+      </div>
+    </form>
   </div>
 </div>
 {% endblock %}
-

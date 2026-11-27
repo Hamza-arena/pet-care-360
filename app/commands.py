@@ -23,6 +23,19 @@ def create_admin_command(email, username, first_name, last_name, password):
         db.session.add(admin_role)
         db.session.commit()
 
+    from app.models.clinic import Clinic
+
+    clinic = Clinic.query.first()
+    if not clinic:
+        clinic = Clinic(
+            name="Veterinary Clinic",
+            currency="PKR",
+            tax_rate=16.00,
+            appointment_slot_length=30
+        )
+        db.session.add(clinic)
+        db.session.flush()
+
     user = User.query.filter((User.email == email) | (User.username == username)).first()
     if user:
         click.echo(f"User with email '{email}' or username '{username}' already exists. Updating credentials.")
@@ -31,6 +44,7 @@ def create_admin_command(email, username, first_name, last_name, password):
         user.first_name = first_name
         user.last_name = last_name
         user.set_password(password)
+        user.clinic_id = clinic.id
         user.is_active = True
         user.is_deleted = False
     else:
@@ -39,6 +53,7 @@ def create_admin_command(email, username, first_name, last_name, password):
             username=username,
             first_name=first_name,
             last_name=last_name,
+            clinic_id=clinic.id,
             is_active=True
         )
         user.set_password(password)

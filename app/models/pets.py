@@ -49,6 +49,7 @@ class Pet(SoftDeleteMixin, TimestampMixin, db.Model):
     is_neutered = db.Column(db.Boolean, default=False)
     insurance_number = db.Column(db.String(50))
     photo_filename = db.Column(db.String(255))
+    status = db.Column(db.String(20), default='Active', nullable=False)
     notes = db.Column(db.Text)
 
     owner = db.relationship('Owner', back_populates='pets')

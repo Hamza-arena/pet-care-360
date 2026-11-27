@@ -1,98 +1,171 @@
 {% extends "base.html" %}
+{% from 'macros/lookup.html' import lookup_field %}
+{% from 'macros/ui.html' import page_header %}
 {% block title %}{{ title }}{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-  <div class="row">
-    <div class="col-lg-9 mx-auto">
-      <div class="d-flex align-items-center mb-3">
-        <a href="{{ url_for('pets.index') }}" class="btn btn-sm btn-outline-secondary me-2">
-          <i class="bi bi-arrow-left"></i>
-        </a>
-        <h3 class="fw-bold mb-0">{{ title }}</h3>
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    {% call page_header(title, 'Register or update patient identification and clinical profile.') %}
+      <a href="{{ url_for('pets.index') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Back to Pets
+      </a>
+    {% endcall %}
+
+    <form method="POST" enctype="multipart/form-data" novalidate>
+      {{ form.hidden_tag() }}
+      <input type="hidden" name="next" value="{{ next_url or '' }}">
+
+      <div class="card mb-4">
+        <div class="card-header">
+          <i class="bi bi-tag text-primary me-1"></i> Patient Identification
+        </div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              {{ form.name.label(class="form-label required") }}
+              {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else ""), placeholder="e.g. Bella, Max") }}
+              {% for err in form.name.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="col-md-6">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label class="form-label required mb-0">{{ form.owner_id.label.text }}</label>
+                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" data-quick-register-trigger="owner" data-quick-register-target="#owner_id">
+                  <i class="bi bi-person-plus"></i> + New owner
+                </button>
+              </div>
+              {{ lookup_field(form.owner_id, 'owner', placeholder='Search owner by name or phone...', css_class='form-select' + (' is-invalid' if form.owner_id.errors else ''), field_id='owner_id', quick_register='owner') }}
+              {% for err in form.owner_id.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="col-md-4">
+              {{ form.species_id.label(class="form-label") }}
+              {{ lookup_field(form.species_id, 'species', mode='client', placeholder='Select species...', field_id='speciesSelect') }}
+            </div>
+
+            <div class="col-md-4">
+              {{ form.breed_id.label(class="form-label") }}
+              {{ lookup_field(form.breed_id, 'breed', placeholder='Mixed / Unknown Breed', depends_on='#speciesSelect', depends_param='species_id', field_id='breedSelect') }}
+            </div>
+
+            <div class="col-md-4">
+              {{ form.status.label(class="form-label") }}
+              {{ form.status(class="form-select") }}
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div class="card shadow-sm">
-        <div class="card-body p-4">
-          <form method="POST" novalidate>
-            {{ form.hidden_tag() }}
-
-            <h5 class="fw-bold text-primary mb-3"><i class="bi bi-tag-fill me-2"></i> Patient Identification</h5>
-            <div class="row g-3 mb-4">
-              <div class="col-md-6">
-                {{ form.name.label(class="form-label fw-semibold small") }}
-                {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else ""), placeholder="e.g. Bella, Max") }}
-                {% for err in form.name.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
-              </div>
-
-              <div class="col-md-6">
-                {{ form.owner_id.label(class="form-label fw-semibold small") }}
-                {{ form.owner_id(class="form-select" + (" is-invalid" if form.owner_id.errors else "")) }}
-                {% for err in form.owner_id.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
-              </div>
-
-              <div class="col-md-6">
-                {{ form.species_id.label(class="form-label fw-semibold small") }}
-                {{ form.species_id(class="form-select", id="speciesSelect") }}
-              </div>
-
-              <div class="col-md-6">
-                {{ form.breed_id.label(class="form-label fw-semibold small") }}
-                {{ form.breed_id(class="form-select", id="breedSelect") }}
-              </div>
-            </div>
-
-            <h5 class="fw-bold text-primary mb-3 border-top pt-3"><i class="bi bi-heart-pulse-fill me-2"></i> Physical & Medical Profile</h5>
-            <div class="row g-3 mb-4">
-              <div class="col-md-4">
-                {{ form.gender.label(class="form-label fw-semibold small") }}
-                {{ form.gender(class="form-select") }}
-              </div>
-
-              <div class="col-md-4">
-                {{ form.date_of_birth.label(class="form-label fw-semibold small") }}
-                {{ form.date_of_birth(class="form-control") }}
-              </div>
-
-              <div class="col-md-4">
-                {{ form.weight.label(class="form-label fw-semibold small") }}
-                {{ form.weight(class="form-control", placeholder="Weight in kg") }}
-              </div>
-
-              <div class="col-md-4">
-                {{ form.color.label(class="form-label fw-semibold small") }}
-                {{ form.color(class="form-control", placeholder="e.g. Golden, Black & White") }}
-              </div>
-
-              <div class="col-md-4">
-                {{ form.microchip_number.label(class="form-label fw-semibold small") }}
-                {{ form.microchip_number(class="form-control", placeholder="15-digit RFID chip number") }}
-              </div>
-
-              <div class="col-md-4">
-                {{ form.insurance_number.label(class="form-label fw-semibold small") }}
-                {{ form.insurance_number(class="form-control", placeholder="Policy # (optional)") }}
-              </div>
-
-              <div class="col-12">
-                <div class="form-check form-switch mt-2">
-                  {{ form.is_neutered(class="form-check-input", id="neuteredSwitch") }}
-                  {{ form.is_neutered.label(class="form-check-label fw-semibold", for="neuteredSwitch") }}
-                </div>
-              </div>
-
-              <div class="col-12">
-                {{ form.notes.label(class="form-label fw-semibold small") }}
-                {{ form.notes(class="form-control", rows=3, placeholder="Known conditions, behavioral notes, diet restrictions...") }}
-              </div>
-            </div>
-
-            <div class="d-flex justify-content-between align-items-center pt-3 border-top">
-              <a href="{{ url_for('pets.index') }}" class="btn btn-outline-secondary">Cancel</a>
-              {{ form.submit(class="btn btn-primary px-4") }}
-            </div>
-          </form>
+      <div class="card mb-4">
+        <div class="card-header">
+          <i class="bi bi-heart-pulse text-primary me-1"></i> Physical &amp; Medical Profile
         </div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-4">
+              {{ form.gender.label(class="form-label") }}
+              {{ form.gender(class="form-select") }}
+            </div>
+
+            <div class="col-md-4">
+              {{ form.date_of_birth.label(class="form-label") }}
+              {{ form.date_of_birth(class="form-control") }}
+            </div>
+
+            <div class="col-md-4">
+              {{ form.weight.label(class="form-label") }}
+              {{ form.weight(class="form-control", placeholder="Weight in kg") }}
+            </div>
+
+            <div class="col-md-4">
+              {{ form.color.label(class="form-label") }}
+              {{ form.color(class="form-control", placeholder="e.g. Golden, Black & White") }}
+            </div>
+
+            <div class="col-md-4">
+              {{ form.microchip_number.label(class="form-label") }}
+              {{ form.microchip_number(class="form-control", placeholder="15-digit RFID chip number") }}
+            </div>
+
+            <div class="col-md-4">
+              {{ form.insurance_number.label(class="form-label") }}
+              {{ form.insurance_number(class="form-control", placeholder="Policy # (optional)") }}
+            </div>
+
+            <div class="col-12">
+              <div class="form-check form-switch mt-1">
+                {{ form.is_neutered(class="form-check-input", id="neuteredSwitch") }}
+                {{ form.is_neutered.label(class="form-check-label fw-semibold", for="neuteredSwitch") }}
+              </div>
+            </div>
+
+            <div class="col-12">
+              {{ form.photo.label(class="form-label") }}
+              {{ form.photo(class="form-control") }}
+              {% if pet and pet.photo_filename %}
+              <div class="mt-2 d-flex align-items-center gap-2">
+                <span class="small text-muted">Current photo:</span>
+                <img src="{{ url_for('static', filename='uploads/pets/' + pet.photo_filename) }}" class="avatar-photo" alt="Photo">
+              </div>
+              {% endif %}
+            </div>
+
+            <div class="col-12">
+              {{ form.notes.label(class="form-label") }}
+              {{ form.notes(class="form-control", rows=3, placeholder="Known conditions, behavioral notes, diet restrictions...") }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <a href="{{ url_for('pets.index') }}" class="btn btn-outline-secondary">Cancel</a>
+        {{ form.submit(class="btn btn-primary px-4") }}
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Quick Register Owner Modal -->
+<div class="modal fade" id="quickOwnerModal" tabindex="-1" aria-labelledby="quickOwnerModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="quickOwnerModalLabel">
+          <i class="bi bi-person-plus text-primary me-2"></i> Quick Register Pet Owner
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div id="quickOwnerAlert" class="alert alert-danger d-none py-2 px-3 small mb-3"></div>
+        <form id="quickOwnerForm" onsubmit="return false;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row g-3">
+            <div class="col-6">
+              <label class="form-label required">First Name</label>
+              <input type="text" class="form-control" id="quick_first_name" name="first_name" placeholder="e.g. Ali" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label required">Last Name</label>
+              <input type="text" class="form-control" id="quick_last_name" name="last_name" placeholder="e.g. Khan" required>
+            </div>
+            <div class="col-12">
+              <label class="form-label required">Phone Number</label>
+              <input type="tel" class="form-control" id="quick_phone" name="phone" placeholder="e.g. +92 300 1234567" required>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Email Address <span class="text-muted">(Optional)</span></label>
+              <input type="email" class="form-control" id="quick_email" name="email" placeholder="e.g. owner@gmail.com">
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="submitQuickOwnerBtn">
+          <i class="bi bi-check-lg"></i> Save &amp; Select Owner
+        </button>
       </div>
     </div>
   </div>
@@ -101,7 +174,79 @@
 
 {% block scripts %}
 <script>
-  // Dynamic breed selector based on chosen species
+  const submitQuickOwnerBtn = document.getElementById('submitQuickOwnerBtn');
+  const quickOwnerForm = document.getElementById('quickOwnerForm');
+  const quickOwnerAlert = document.getElementById('quickOwnerAlert');
+  const ownerSelect = document.getElementById('owner_id');
+  const noOwnersNotice = document.getElementById('noOwnersNotice');
+
+  if (submitQuickOwnerBtn && quickOwnerForm) {
+    submitQuickOwnerBtn.addEventListener('click', function() {
+      const firstName = document.getElementById('quick_first_name').value.trim();
+      const lastName = document.getElementById('quick_last_name').value.trim();
+      const phone = document.getElementById('quick_phone').value.trim();
+
+      if (!firstName || !lastName || !phone) {
+        quickOwnerAlert.textContent = 'First name, last name, and phone are required.';
+        quickOwnerAlert.classList.remove('d-none');
+        return;
+      }
+      quickOwnerAlert.classList.add('d-none');
+      submitQuickOwnerBtn.disabled = true;
+      submitQuickOwnerBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
+
+      const formData = new FormData(quickOwnerForm);
+
+      fetch("{{ url_for('owners.quick_create_api') }}", {
+        method: 'POST',
+        body: formData,
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      })
+      .then(res => res.json())
+      .then(data => {
+        submitQuickOwnerBtn.disabled = false;
+        submitQuickOwnerBtn.innerHTML = '<i class="bi bi-check-lg"></i> Save &amp; Select Owner';
+
+        if (data.success && data.owner) {
+          for (let i = 0; i < ownerSelect.options.length; i++) {
+            if (ownerSelect.options[i].value === '0') {
+              ownerSelect.remove(i);
+              break;
+            }
+          }
+          const newOpt = new Option(data.owner.name, data.owner.id, true, true);
+          ownerSelect.add(newOpt);
+          ownerSelect.value = data.owner.id;
+          if (ownerSelect._tomSelect) {
+            ownerSelect._tomSelect.addOption({ id: data.owner.id, text: data.owner.name, sub: '' });
+            ownerSelect._tomSelect.setValue(String(data.owner.id));
+          }
+          ownerSelect.classList.remove('is-invalid');
+
+          if (noOwnersNotice) {
+            noOwnersNotice.remove();
+          }
+
+          const modalEl = document.getElementById('quickOwnerModal');
+          const modalInstance = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+          modalInstance.hide();
+          quickOwnerForm.reset();
+        } else {
+          quickOwnerAlert.textContent = data.error || 'Failed to register owner.';
+          quickOwnerAlert.classList.remove('d-none');
+        }
+      })
+      .catch(err => {
+        submitQuickOwnerBtn.disabled = false;
+        submitQuickOwnerBtn.innerHTML = '<i class="bi bi-check-lg"></i> Save &amp; Select Owner';
+        quickOwnerAlert.textContent = 'Server error registering owner. Please try again.';
+        quickOwnerAlert.classList.remove('d-none');
+      });
+    });
+  }
+
   const speciesSelect = document.getElementById('speciesSelect');
   const breedSelect = document.getElementById('breedSelect');
 
@@ -126,4 +271,3 @@
   }
 </script>
 {% endblock %}
-

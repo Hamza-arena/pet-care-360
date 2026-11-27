@@ -11,6 +11,7 @@ from flask import (
     Response,
     abort,
     flash,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -19,18 +20,122 @@ from flask import (
 from flask_login import current_user, login_required
 
 from app.extensions import db
+from app.forms.fields import resolve_tenant_record
 from app.forms.pharmacy import DispenseForm, MedicineBatchForm, MedicineForm
 from app.models import (
+    LookupOption,
     Medicine,
     MedicineBatch,
+    Pet,
     PharmacyDispense,
     StockMovement,
     log_activity,
 )
+from app.services.charges import create_charge_from_dispense
 from app.utils.decorators import staff_required
 from app.utils.tenant import assert_tenant_access, get_current_tenant_id, tenant_filter
 
 pharmacy_bp = Blueprint('pharmacy', __name__, url_prefix='/pharmacy')
+
+
+def _category_options():
+    clinic_id = get_current_tenant_id()
+    if not clinic_id:
+        return []
+    return (LookupOption.query.filter_by(clinic_id=clinic_id, kind='pharmacy_category')
+            .order_by(LookupOption.name).all())
+
+
+def _category_payload(option):
+    return {'id': option.id, 'name': option.name}
+
+
+@pharmacy_bp.route('/api/categories', methods=['GET', 'POST'])
+@login_required
+@staff_required
+def categories_api():
+    """List and create clinic-scoped pharmacy category options."""
+    clinic_id = get_current_tenant_id()
+    if not clinic_id:
+        return jsonify({'error': 'Select a clinic before managing categories.'}), 400
+
+    if request.method == 'GET':
+        options = _category_options()
+        return jsonify([_category_payload(option) for option in options])
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({'error': 'Expected a JSON object.'}), 400
+    name = payload.get('name', '')
+    if not isinstance(name, str):
+        return jsonify({'error': 'Category name must be text.'}), 400
+    name = name.strip()
+    if not name or len(name) > 50:
+        return jsonify({'error': 'Category name must be between 1 and 50 characters.'}), 400
+    duplicate = LookupOption.query.filter(
+        LookupOption.clinic_id == clinic_id,
+        LookupOption.kind == 'pharmacy_category',
+        db.func.lower(LookupOption.name) == name.lower(),
+    ).first()
+    if duplicate:
+        return jsonify({'error': 'That category already exists.'}), 409
+
+    option = LookupOption(
+        clinic_id=clinic_id,
+        kind='pharmacy_category',
+        name=name,
+        created_by=current_user.id,
+    )
+    db.session.add(option)
+    db.session.commit()
+    return jsonify(_category_payload(option)), 201
+
+
+@pharmacy_bp.route('/api/categories/<int:option_id>', methods=['PATCH', 'DELETE'])
+@login_required
+@staff_required
+def category_detail_api(option_id):
+    """Rename or remove one category, enforcing clinic ownership."""
+    clinic_id = get_current_tenant_id()
+    option = LookupOption.query.filter_by(
+        id=option_id, clinic_id=clinic_id, kind='pharmacy_category'
+    ).first_or_404()
+
+    if request.method == 'DELETE':
+        in_use = Medicine.query.filter(
+            Medicine.clinic_id == clinic_id, Medicine.category == option.name
+        ).first()
+        if in_use:
+            return jsonify({'error': 'This category is in use by a medicine and cannot be deleted.'}), 409
+        db.session.delete(option)
+        db.session.commit()
+        return jsonify({'ok': True})
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({'error': 'Expected a JSON object.'}), 400
+    name = payload.get('name', '')
+    if not isinstance(name, str):
+        return jsonify({'error': 'Category name must be text.'}), 400
+    name = name.strip()
+    if not name or len(name) > 50:
+        return jsonify({'error': 'Category name must be between 1 and 50 characters.'}), 400
+    duplicate = LookupOption.query.filter(
+        LookupOption.clinic_id == clinic_id,
+        LookupOption.kind == 'pharmacy_category',
+        LookupOption.id != option.id,
+        db.func.lower(LookupOption.name) == name.lower(),
+    ).first()
+    if duplicate:
+        return jsonify({'error': 'That category already exists.'}), 409
+
+    # Keep previously saved medicine records consistent with the renamed option.
+    Medicine.query.filter(
+        Medicine.clinic_id == clinic_id, Medicine.category == option.name
+    ).update({Medicine.category: name}, synchronize_session=False)
+    option.name = name
+    db.session.commit()
+    return jsonify(_category_payload(option))
 
 
 @pharmacy_bp.route('/')
@@ -66,10 +171,7 @@ def index():
             'is_low': is_low
         })
 
-    categories = [
-        'Antibiotic', 'Analgesic', 'Anti-inflammatory', 'Vaccine',
-        'Supplement', 'Antiparasitic', 'Dermatological', 'Other'
-    ]
+    categories = [option.name for option in _category_options()]
 
     return render_template(
         'pharmacy/index.html',
@@ -86,6 +188,14 @@ def index():
 @staff_required
 def create():
     form = MedicineForm()
+    category_names = [option.name for option in _category_options()]
+    if not category_names:
+        from app.models.lookups import DEFAULT_PHARMACY_CATEGORIES
+        category_names = list(DEFAULT_PHARMACY_CATEGORIES)
+    submitted_cat = request.form.get('category')
+    if submitted_cat and submitted_cat not in category_names:
+        category_names.append(submitted_cat)
+    form.category.choices = [(name, name) for name in category_names]
     if form.validate_on_submit():
         med = Medicine(
             clinic_id=get_current_tenant_id(),
@@ -118,6 +228,16 @@ def edit(id):
     medicine = Medicine.query_active().filter_by(id=id).first_or_404()
     assert_tenant_access(medicine)
     form = MedicineForm(obj=medicine)
+    category_names = [option.name for option in _category_options()]
+    if not category_names:
+        from app.models.lookups import DEFAULT_PHARMACY_CATEGORIES
+        category_names = list(DEFAULT_PHARMACY_CATEGORIES)
+    if medicine.category and medicine.category not in category_names:
+        category_names.insert(0, medicine.category)
+    submitted_cat = request.form.get('category')
+    if submitted_cat and submitted_cat not in category_names:
+        category_names.append(submitted_cat)
+    form.category.choices = [(name, name) for name in category_names]
 
     if form.validate_on_submit():
         medicine.name = form.name.data.strip()
@@ -222,6 +342,7 @@ def dispense(id):
         dispense_qty = form.quantity.data
         if dispense_qty <= 0:
             abort(400, description="Dispense quantity must be greater than zero.")
+        target_pet = resolve_tenant_record(Pet, form.pet_id.data) if form.pet_id.data else None
 
         # Specific batch requested
         if form.batch_id.data and form.batch_id.data > 0:
@@ -243,6 +364,7 @@ def dispense(id):
                 notes=form.notes.data
             )
             db.session.add(dispense_rec)
+            db.session.flush()
 
             movement = StockMovement(
                 medicine_id=medicine.id,
@@ -255,6 +377,8 @@ def dispense(id):
                 notes=form.notes.data or 'Dispensed to patient'
             )
             db.session.add(movement)
+            db.session.flush()
+            create_charge_from_dispense(movement, medicine, batch=batch, pet=target_pet, created_by=current_user.id)
             log_activity('UPDATE', 'StockMovement', movement.id, f'Dispensed {dispense_qty}x {medicine.name} from Batch #{batch.batch_number}')
         else:
             # Auto-FEFO (First-Expired, First-Out)
@@ -284,6 +408,7 @@ def dispense(id):
                     notes=form.notes.data
                 )
                 db.session.add(dispense_rec)
+                db.session.flush()
 
                 movement = StockMovement(
                     medicine_id=medicine.id,
@@ -296,6 +421,8 @@ def dispense(id):
                     notes=form.notes.data or 'Dispensed to patient (FEFO)'
                 )
                 db.session.add(movement)
+                db.session.flush()
+                create_charge_from_dispense(movement, medicine, batch=batch, pet=target_pet, created_by=current_user.id)
                 log_activity('UPDATE', 'StockMovement', movement.id, f'FEFO dispensed {take}x {medicine.name} from Batch #{batch.batch_number}')
 
         db.session.commit()

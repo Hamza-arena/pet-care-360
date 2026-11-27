@@ -11,20 +11,14 @@ from wtforms import (
 )
 from wtforms.validators import DataRequired, Length, NumberRange, Optional
 
+from app.forms.fields import LookupSelectField
+
 
 class MedicineForm(FlaskForm):
     name = StringField('Brand Name', validators=[DataRequired(), Length(max=100)])
     generic_name = StringField('Generic / Scientific Name', validators=[Optional(), Length(max=100)])
-    category = SelectField('Category', choices=[
-        ('Antibiotic', 'Antibiotic'),
-        ('Analgesic', 'Analgesic / Pain Relief'),
-        ('Anti-inflammatory', 'Anti-inflammatory'),
-        ('Vaccine', 'Vaccine'),
-        ('Supplement', 'Supplement / Vitamin'),
-        ('Antiparasitic', 'Antiparasitic / Dewormer'),
-        ('Dermatological', 'Dermatological'),
-        ('Other', 'Other')
-    ], default='Antibiotic')
+    # The view populates choices from the current clinic's LookupOption rows.
+    category = SelectField('Category', choices=[], validators=[DataRequired()])
     description = TextAreaField('Description / Indications', validators=[Optional()])
     manufacturer = StringField('Manufacturer', validators=[Optional(), Length(max=100)])
     unit = SelectField('Unit Form', choices=[
@@ -55,6 +49,7 @@ class MedicineBatchForm(FlaskForm):
 
 class DispenseForm(FlaskForm):
     batch_id = SelectField('From Batch', coerce=int, validators=[Optional()])
+    pet_id = LookupSelectField('Patient (Optional)', validators=[Optional()])
     quantity = IntegerField('Quantity to Dispense', validators=[DataRequired(), NumberRange(min=1)])
     notes = TextAreaField('Dispense Notes', validators=[Optional()])
     submit = SubmitField('Dispense & Deduct Stock')

@@ -4,6 +4,7 @@ except ImportError:
     from datetime import datetime, timezone
     UTC = timezone.utc
 
+from sqlalchemy.ext.hybrid import hybrid_property
 from app.extensions import db
 
 
@@ -27,9 +28,13 @@ class SoftDeleteMixin:
         self.deleted_by = None
         db.session.add(self)
 
-    @property
+    @hybrid_property
     def is_deleted(self):
         return self.deleted_at is not None
+
+    @is_deleted.expression
+    def is_deleted(cls):
+        return cls.deleted_at.is_not(None)
 
     @classmethod
     def query_active(cls):
