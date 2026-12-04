@@ -75,7 +75,7 @@ def create_app(config_name=None):
                 @event.listens_for(db.engine, 'connect')
                 def _set_pg_search_path(dbapi_conn, connection_record):
                     cur = dbapi_conn.cursor()
-                    cur.execute(f'SET search_path TO "{db_schema}"')
+                    cur.execute(f'SET search_path TO "{db_schema}", public')
                     cur.close()
 
     # Register custom CLI commands
