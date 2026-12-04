@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import page_header, empty_state %}
+{% block title %}Schedule Exceptions &amp; Holidays{% endblock %}
+
+{% block content %}
+{% call page_header('Doctor Schedule Exceptions & Holidays', 'Manage date-specific leaves, extra hours, breaks, and clinic closures.') %}
+  {% if is_admin or is_doctor %}
+  <a href="{{ url_for('admin.create_schedule_exception') }}" class="btn btn-primary">
+    <i class="bi bi-calendar-plus me-1"></i> {{ 'New Exception / Holiday' if is_admin else 'Request Leave / Exception' }}
+  </a>
+  {% endif %}
+  {% if is_admin %}
+  <a href="{{ url_for('admin.staff') }}" class="btn btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i> Staff &amp; Schedules
+  </a>
+  {% endif %}
+{% endcall %}
+
+{% if is_admin and pending_count > 0 %}
+<div class="alert alert-warning d-flex align-items-center justify-content-between mb-4">
+  <div>
+    <i class="bi bi-hourglass-split me-2"></i>
+    <strong>{{ pending_count }}</strong> pending schedule exception request(s) awaiting administrator review.
+  </div>
+  <a href="{{ url_for('admin.schedule_exceptions_list', status='Pending') }}" class="btn btn-sm btn-warning fw-semibold">
+    Review Pending
+  </a>
+</div>
+{% endif %}
+
+<div class="card mb-4">
+  <div class="card-body py-3">
+    <form method="GET" class="row g-2 align-items-end">
+      {% if not is_doctor %}
+      <div class="col-md-3">
+        <label class="form-label small mb-1">Doctor</label>
+        <select name="doctor_id" class="form-select form-select-sm">
+          <option value="">All Doctors</option>
+          {% for doc in doctors %}
+          <option value="{{ doc.id }}" {% if doctor_filter == doc.id %}selected{% endif %}>
+            Dr. {{ doc.first_name }} {{ doc.last_name }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <div class="col-md-3">
+        <label class="form-label small mb-1">Status</label>
+        <select name="status" class="form-select form-select-sm">
+          <option value="">All Statuses</option>
+          {% for st in ['Pending', 'Approved', 'Rejected'] %}
+          <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <button type="submit" class="btn btn-sm btn-primary me-1"><i class="bi bi-funnel me-1"></i> Filter</button>
+        <a href="{{ url_for('admin.schedule_exceptions_list') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  {% if exceptions %}
+  <div class="table-responsive">
+    <table class="table table-modern table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Scope / Doctor</th>
+          <th>Exception Type</th>
+          <th>Dates</th>
+          <th>Time Window</th>
+          <th>Reason</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ex in exceptions %}
+        <tr>
+          <td>
+            {% if ex.is_clinic_wide %}
+              <span class="badge-soft tone-primary">Clinic-Wide</span>
+            {% else %}
+              <div class="fw-semibold">Dr. {{ ex.doctor.first_name }} {{ ex.doctor.last_name }}</div>
+            {% endif %}
+          </td>
+          <td><span class="fw-medium">{{ ex.type_label }}</span></td>
+          <td class="tabular">
+            {{ ex.start_date.strftime('%b %d, %Y') }}
+            {% if ex.end_date != ex.start_date %}
+              &ndash; {{ ex.end_date.strftime('%b %d, %Y') }}
+            {% endif %}
+          </td>
+          <td class="tabular">
+            {% if ex.start_time and ex.end_time %}
+              {{ ex.start_time.strftime('%I:%M %p') }} &ndash; {{ ex.end_time.strftime('%I:%M %p') }}
+            {% else %}
+              <span class="text-muted small">All Day</span>
+            {% endif %}
+          </td>
+          <td class="small text-muted">{{ ex.reason or '—' }}</td>
+          <td>
+            {% set st_tone = 'success' if ex.status == 'Approved' else 'warning' if ex.status == 'Pending' else 'danger' %}
+            <span class="badge-soft tone-{{ st_tone }}">{{ ex.status }}</span>
+          </td>
+          <td class="text-end">
+            <div class="d-inline-flex gap-1">
+              {% if is_admin and ex.status == 'Pending' %}
+              <form method="POST" action="{{ url_for('admin.approve_schedule_exception', id=ex.id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-success" title="Approve">
+                  <i class="bi bi-check-lg"></i> Approve
+                </button>
+              </form>
+              <form method="POST" action="{{ url_for('admin.reject_schedule_exception', id=ex.id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-danger" title="Reject">
+                  <i class="bi bi-x-lg"></i> Reject
+                </button>
+              </form>
+              {% endif %}
+
+              {% if is_admin or (is_doctor and ex.doctor_id == current_user.id and ex.status == 'Pending') %}
+              <a href="{{ url_for('admin.edit_schedule_exception', id=ex.id) }}" class="btn btn-sm btn-outline-secondary">Edit</a>
+              <form method="POST" action="{{ url_for('admin.cancel_schedule_exception', id=ex.id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-danger" data-no-busy>Cancel</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty_state('calendar-x', 'No schedule exceptions found', 'Use the button above to record a leave, extra hours, break, or clinic holiday.') }}
+  {% endif %}
+</div>
+{% endblock %}

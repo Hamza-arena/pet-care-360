@@ -17,7 +17,7 @@ from app.models import (
 )
 from app.utils.decorators import doctor_required
 from app.utils.staff import get_doctor_choices
-from app.utils.tenant import tenant_filter
+from app.utils.tenant import scope_pet_related_query, tenant_filter
 
 vaccination_bp = Blueprint('vaccination', __name__, url_prefix='/vaccination')
 
@@ -29,11 +29,14 @@ def index():
     page = request.args.get('page', 1, type=int)
 
     if tab == 'deworming':
-        pagination = DewormingRecord.query_active().order_by(DewormingRecord.administration_date.desc()).paginate(page=page, per_page=15, error_out=False)
+        q = scope_pet_related_query(DewormingRecord.query_active(), DewormingRecord.pet_id)
+        pagination = q.order_by(DewormingRecord.administration_date.desc()).paginate(page=page, per_page=15, error_out=False)
     elif tab == 'reminders':
-        pagination = VaccinationReminder.query.order_by(VaccinationReminder.reminder_date.asc()).paginate(page=page, per_page=15, error_out=False)
+        q = scope_pet_related_query(VaccinationReminder.query, VaccinationReminder.pet_id)
+        pagination = q.order_by(VaccinationReminder.reminder_date.asc()).paginate(page=page, per_page=15, error_out=False)
     else:
-        pagination = VaccinationRecord.query_active().order_by(VaccinationRecord.administration_date.desc()).paginate(page=page, per_page=15, error_out=False)
+        q = scope_pet_related_query(VaccinationRecord.query_active(), VaccinationRecord.pet_id)
+        pagination = q.order_by(VaccinationRecord.administration_date.desc()).paginate(page=page, per_page=15, error_out=False)
 
     return render_template('vaccination/index.html', pagination=pagination, current_tab=tab)
 

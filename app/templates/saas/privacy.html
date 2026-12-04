@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from 'macros/ui.html' import page_header %}
 {% block title %}Privacy Policy - PetCare 360{% endblock %}
-{% block content %}
+{% macro privacy_body() %}
 <div class="container py-4">
   {% call page_header('Privacy Policy', 'Last Updated: November 2026') %}{% endcall %}
   <div class="card">
@@ -15,4 +15,6 @@
     </div>
   </div>
 </div>
-{% endblock %}
+{% endmacro %}
+{% block content %}{{ privacy_body() }}{% endblock %}
+{% block unauthenticated_content %}{{ privacy_body() }}{% endblock %}

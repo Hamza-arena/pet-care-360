@@ -1,0 +1,709 @@
+{% extends "base.html" %}
+{% block title %}{{ clinic.name if clinic else clinic_name }} — Veterinary Care &amp; Pet Health{% endblock %}
+
+{% block unauthenticated_content %}
+{% set display_name = clinic.name if clinic and clinic.name else clinic_name %}
+
+<!-- ==================== 1. HERO SECTION ==================== -->
+<section class="hero-section">
+  <div class="container">
+    <div class="row align-items-center g-4 g-lg-5">
+      <div class="col-lg-6">
+        <span class="eyebrow">
+          <i class="bi bi-heart-pulse-fill"></i>
+          {{ clinic.city if clinic and clinic.city else 'Modern Veterinary Medicine' }}
+        </span>
+        <h1 class="hero-title font-editorial">
+          Calm, compassionate veterinary care built around your pet.
+        </h1>
+        <p class="hero-desc">
+          At <strong>{{ display_name }}</strong>, our veterinary doctors and clinical team combine gentle, stress-minimized handling with integrated diagnostics, preventive wellness, and complete digital medical records.
+        </p>
+
+        <div class="d-flex flex-wrap gap-3">
+          <a href="{{ url_for('appointments.create') }}" class="btn btn-forest btn-lg px-4">
+            <i class="bi bi-calendar2-check me-2"></i>Book Appointment
+          </a>
+          <a href="#services" class="btn btn-mint-outline btn-lg px-4">
+            Explore Services <i class="bi bi-arrow-down-short ms-1"></i>
+          </a>
+        </div>
+
+        <div class="hero-trust-strip">
+          <div class="hero-trust-item">
+            <i class="bi bi-person-badge"></i>
+            <span>Licensed Veterinary Team</span>
+          </div>
+          <div class="hero-trust-item">
+            <i class="bi bi-file-earmark-medical"></i>
+            <span>Unified Digital Pet Dossiers</span>
+          </div>
+          <div class="hero-trust-item">
+            <i class="bi bi-capsule"></i>
+            <span>In-House Lab &amp; Pharmacy</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="hero-image-frame">
+          <img src="{{ url_for('static', filename='img/hero-clinic.jpg') }}"
+               alt="Veterinarian gently examining a dog and cat at {{ display_name }}">
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 2. WELCOME / ABOUT OUR CLINIC ==================== -->
+<section id="about" class="section-pad bg-white">
+  <div class="container">
+    <div class="row align-items-center g-4 g-lg-5">
+      <div class="col-lg-5">
+        <div class="editorial-image-wrap">
+          <img src="{{ url_for('static', filename='img/about-clinic.jpg') }}"
+               alt="Calm reception and waiting lounge at {{ display_name }}">
+        </div>
+      </div>
+
+      <div class="col-lg-7">
+        <span class="eyebrow"><i class="bi bi-hospital"></i> Welcome to {{ display_name }}</span>
+        <h2 class="section-heading font-editorial">
+          Thoughtful clinical care designed to keep pets calm and owners informed.
+        </h2>
+        <p class="text-muted mb-4">
+          Every visit is structured around patience, clear communication, and continuity of care. From routine wellness checks and vaccinations to diagnostics and follow-up prescriptions, your pet's complete history stays organized in one place for both our clinical team and you.
+        </p>
+
+        <div class="row g-3 mb-4">
+          <div class="col-sm-6">
+            <div class="about-pillar h-100">
+              <i class="bi bi-clipboard2-heart"></i>
+              <div>
+                <h6 class="fw-bold mb-1">Fear-Aware Handling</h6>
+                <p class="small text-muted mb-0">Unhurried consultations in a calm, clean clinical environment.</p>
+              </div>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="about-pillar h-100">
+              <i class="bi bi-journal-medical"></i>
+              <div>
+                <h6 class="fw-bold mb-1">Owner Portal Access</h6>
+                <p class="small text-muted mb-0">Track upcoming visits, pet profiles, and invoices online anytime.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-3 align-items-center">
+          <a href="#mission" class="btn btn-forest">
+            Learn More About Our Approach
+          </a>
+          <a href="{{ url_for('auth.register') }}" class="btn btn-mint-outline">
+            Register as a Pet Owner
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 3. OUR SERVICES ==================== -->
+<section id="services" class="section-pad section-mint border-top border-bottom">
+  <div class="container">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-5">
+      <div>
+        <span class="eyebrow"><i class="bi bi-grid-1x2"></i> Clinical Services</span>
+        <h2 class="section-heading font-editorial mb-2">Comprehensive care under one roof</h2>
+        <p class="section-lead mb-0">
+          Explore the clinical services and departments available at {{ display_name }}.
+        </p>
+      </div>
+      <a href="{{ url_for('appointments.create') }}" class="btn btn-forest flex-shrink-0">
+        <i class="bi bi-calendar-plus me-1"></i> Schedule a Visit
+      </a>
+    </div>
+
+    {% if services %}
+    <div class="mb-5">
+      <h3 class="h5 fw-bold text-success mb-3">Active Clinic Price List &amp; Bookable Services</h3>
+      <div class="row g-4">
+        {% for svc in services %}
+        <div class="col-md-6 col-lg-4">
+          <div class="service-card">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+              <div class="service-icon-box mb-0">
+                {% if svc.category == 'Vaccination' %}<i class="bi bi-shield-check"></i>
+                {% elif svc.category == 'Surgery' %}<i class="bi bi-bandaid"></i>
+                {% elif svc.category == 'Laboratory' %}<i class="bi bi-moisture"></i>
+                {% elif svc.category == 'Grooming' %}<i class="bi bi-scissors"></i>
+                {% else %}<i class="bi bi-clipboard2-pulse"></i>{% endif %}
+              </div>
+              <span class="service-price-pill">{{ currency }} {{ "{:,.0f}".format(svc.price) }}</span>
+            </div>
+            <span class="text-uppercase small fw-semibold text-muted mb-1">{{ svc.category }}</span>
+            <h4 class="h5 fw-bold mb-2">{{ svc.name }}</h4>
+            <p class="small text-muted mb-4 flex-grow-1">
+              {{ svc.description if svc.description else 'Professional veterinary ' ~ svc.category|lower ~ ' service with digital clinical documentation.' }}
+            </p>
+            <div class="d-flex justify-content-between align-items-center pt-3 border-top">
+              <span class="small text-muted"><i class="bi bi-clock me-1"></i>{{ svc.duration_minutes or 30 }} mins</span>
+              <a href="{{ url_for('appointments.create') }}" class="fw-semibold small text-decoration-none text-success">
+                Book Service <i class="bi bi-arrow-right"></i>
+              </a>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div>
+      <h3 class="h5 fw-bold text-success mb-3">Core Veterinary Departments</h3>
+      <div class="row g-4">
+        {% set departments_list = [
+          ('clipboard2-pulse', 'Consultations & Wellness', 'Preventive health exams, sick-pet assessments, and walk-in triage with scheduled doctor follow-ups.'),
+          ('shield-check', 'Vaccinations & Deworming', 'Structured immunization schedules, booster reminders, and parasite prevention tailored to your pet.'),
+          ('moisture', 'Diagnostics & Laboratory', 'In-house lab test ordering, sample tracking, and digital diagnostic result reporting.'),
+          ('capsule-pill', 'Pharmacy & Prescriptions', 'Dispensing of prescribed veterinary medications with batch tracking and printable prescriptions.'),
+          ('heart-pulse', 'Surgical & Procedure Care', 'Pre-operative checks, surgical scheduling, and monitored post-procedure recovery.'),
+          ('file-earmark-medical', 'Digital Pet Dossiers', 'Allergy alerts, weight history, visit notes, and transparent itemized billing in one record.')
+        ] %}
+        {% for icon, title, desc in departments_list %}
+        <div class="col-md-6 col-lg-4">
+          <div class="service-card">
+            <div class="service-icon-box">
+              <i class="bi bi-{{ icon }}"></i>
+            </div>
+            <h4 class="h5 fw-bold mb-2">{{ title }}</h4>
+            <p class="small text-muted mb-4 flex-grow-1">{{ desc }}</p>
+            <a href="{{ url_for('appointments.create') }}" class="fw-semibold small text-decoration-none text-success">
+              Learn More &amp; Book <i class="bi bi-arrow-right"></i>
+            </a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 4. MISSION, VISION & VALUES ==================== -->
+<section id="mission" class="section-pad bg-white">
+  <div class="container">
+    <div class="text-center mx-auto mb-5" style="max-width: 680px;">
+      <span class="eyebrow"><i class="bi bi-compass"></i> Our Purpose</span>
+      <h2 class="section-heading font-editorial">Mission, Vision &amp; Values</h2>
+      <p class="section-lead mx-auto">
+        Guided by clinical responsibility, transparency, and respect for every animal entrusted to our care.
+      </p>
+    </div>
+
+    <div class="row g-4 mb-4">
+      <div class="col-lg-6">
+        <div class="mvv-card">
+          <span class="badge rounded-pill bg-success-subtle text-success mb-3 px-3 py-2">Our Mission</span>
+          <h3 class="h4 fw-bold font-editorial mb-3">Evidence-based care delivered with patience</h3>
+          <p class="text-muted mb-0">
+            To provide attentive, stress-minimized veterinary medicine while keeping pet owners clearly informed at every step—from diagnosis and treatment plans to preventive follow-ups and transparent billing.
+          </p>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="mvv-card featured">
+          <span class="badge rounded-pill bg-white text-success mb-3 px-3 py-2">Our Vision</span>
+          <h3 class="h4 fw-bold font-editorial mb-3">A lifelong partner in your companion's health</h3>
+          <p class="text-muted-clinic mb-0">
+            To set a calm, reliable standard for veterinary clinics where clinical excellence, organized digital health records, and genuine compassion come together for healthier, happier pets.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-6 col-lg-3">
+        <div class="value-chip"><i class="bi bi-heart"></i><span>Compassion First</span></div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="value-chip"><i class="bi bi-shield-check"></i><span>Clinical Integrity</span></div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="value-chip"><i class="bi bi-chat-dots"></i><span>Clear Communication</span></div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="value-chip"><i class="bi bi-check2-circle"></i><span>Preventive Focus</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 5. WHY CHOOSE OUR CLINIC ==================== -->
+<section id="why-us" class="section-pad section-mint border-top border-bottom">
+  <div class="container">
+    <div class="row align-items-center g-4 g-lg-5">
+      <div class="col-lg-5">
+        <span class="eyebrow"><i class="bi bi-patch-check"></i> Why Choose Us</span>
+        <h2 class="section-heading font-editorial">Designed for seamless care from check-in to recovery</h2>
+        <p class="text-muted mb-4">
+          Our clinic workflows connect front-desk reception, veterinary doctors, laboratory diagnostics, and pharmacy dispensing so nothing is lost between visits.
+        </p>
+        <a href="{{ url_for('auth.register') }}" class="btn btn-forest">
+          Create Your Owner Account
+        </a>
+      </div>
+
+      <div class="col-lg-7">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <div class="service-card p-4">
+              <div class="service-icon-box"><i class="bi bi-calendar2-range"></i></div>
+              <h5 class="fw-bold mb-2">Structured Scheduling</h5>
+              <p class="small text-muted mb-0">Conflict-checked doctor slots and queue token management reduce waiting room stress for anxious pets.</p>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="service-card p-4">
+              <div class="service-icon-box"><i class="bi bi-clipboard2-data"></i></div>
+              <h5 class="fw-bold mb-2">Complete Medical History</h5>
+              <p class="small text-muted mb-0">Vitals, allergies, lab results, and vaccination due dates stay linked to your pet's permanent dossier.</p>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="service-card p-4">
+              <div class="service-icon-box"><i class="bi bi-prescription2"></i></div>
+              <h5 class="fw-bold mb-2">Coordinated Pharmacy</h5>
+              <p class="small text-muted mb-0">Prescriptions written during your consultation flow directly to pharmacy dispensing with clear dosage instructions.</p>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="service-card p-4">
+              <div class="service-icon-box"><i class="bi bi-receipt"></i></div>
+              <h5 class="fw-bold mb-2">Transparent Billing</h5>
+              <p class="small text-muted mb-0">Itemized invoices and downloadable receipts are accessible in your Client Portal after every visit.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 6. OUR VETERINARY TEAM ==================== -->
+<section id="team" class="section-pad bg-white">
+  <div class="container">
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-3 mb-5">
+      <div>
+        <span class="eyebrow"><i class="bi bi-people"></i> Our Veterinary Team</span>
+        <h2 class="section-heading font-editorial mb-2">Meet the people caring for your pets</h2>
+        <p class="section-lead mb-0">
+          Filter by role to meet our veterinary doctors and clinical support team.
+        </p>
+      </div>
+
+      <div class="team-filter-group" role="group" aria-label="Filter team members by role">
+        <button type="button" class="team-filter-btn active" data-team-filter="all">All Team</button>
+        <button type="button" class="team-filter-btn" data-team-filter="doctor">Doctors</button>
+        <button type="button" class="team-filter-btn" data-team-filter="staff">Clinical &amp; Support Staff</button>
+      </div>
+    </div>
+
+    {% if team_members %}
+    <div class="row g-4" id="teamGrid">
+      {% for member in team_members %}
+      {% set u = member.user %}
+      {% set prof = member.profile %}
+      <div class="col-sm-6 col-lg-3 team-item" data-team-category="{{ member.category }}">
+        <div class="team-card d-flex flex-column">
+          <div class="team-avatar-stage">
+            <div class="team-avatar-circle">
+              {% if prof and prof.photo_filename %}
+              <img src="{{ url_for('static', filename='uploads/' ~ prof.photo_filename) }}" alt="{{ member.full_name }}">
+              {% else %}
+              {{ (u.first_name[0] if u.first_name else u.username[0])|upper }}{{ (u.last_name[0] if u.last_name else '')|upper }}
+              {% endif %}
+            </div>
+          </div>
+          <div class="p-4 d-flex flex-column flex-grow-1">
+            <div class="mb-2">
+              <span class="team-role-badge">{{ member.display_role }}</span>
+            </div>
+            <h4 class="h5 fw-bold mb-1">
+              {% if member.category == 'doctor' %}Dr. {% endif %}{{ member.full_name }}
+            </h4>
+            {% if prof and prof.qualification %}
+            <p class="small text-success fw-semibold mb-1">{{ prof.qualification }}</p>
+            {% endif %}
+            {% if prof and prof.specialization %}
+            <p class="small text-muted mb-2">{{ prof.specialization }}</p>
+            {% endif %}
+            {% if prof and prof.bio %}
+            <p class="small text-muted mb-3 flex-grow-1">{{ prof.bio[:110] }}{% if prof.bio|length > 110 %}...{% endif %}</p>
+            {% else %}
+            <p class="small text-muted mb-3 flex-grow-1">
+              Dedicated {{ member.display_role|lower }} supporting patient care at {{ display_name }}.
+            </p>
+            {% endif %}
+
+            <button type="button"
+                    class="btn btn-mint-outline btn-sm w-100 mt-auto js-team-detail"
+                    data-bs-toggle="modal"
+                    data-bs-target="#teamDetailModal"
+                    data-name="{% if member.category == 'doctor' %}Dr. {% endif %}{{ member.full_name }}"
+                    data-role="{{ member.display_role }}"
+                    data-qual="{{ prof.qualification if prof and prof.qualification else '' }}"
+                    data-spec="{{ prof.specialization if prof and prof.specialization else '' }}"
+                    data-exp="{{ prof.experience_years if prof and prof.experience_years else '' }}"
+                    data-bio="{{ prof.bio if prof and prof.bio else 'Active member of the veterinary care team at ' ~ display_name ~ '.' }}">
+              View Profile
+            </button>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="p-5 text-center border rounded-4 section-mint">
+      <p class="text-muted mb-0">Our clinic team directory is being updated. Contact us to schedule with an available veterinarian.</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<!-- ==================== 7. CLINIC FACILITIES / GALLERY ==================== -->
+<section id="gallery" class="section-pad section-mint border-top border-bottom">
+  <div class="container">
+    <div class="text-center mx-auto mb-5" style="max-width: 660px;">
+      <span class="eyebrow"><i class="bi bi-images"></i> Clinic Facilities</span>
+      <h2 class="section-heading font-editorial">A calm, purpose-built environment</h2>
+      <p class="section-lead mx-auto">
+        Click any space below to inspect our reception lounge, examination suites, and clinical care areas.
+      </p>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-lg-6">
+        <div class="gallery-tile gallery-tile-tall"
+             data-bs-toggle="modal"
+             data-bs-target="#galleryModal"
+             data-img="{{ url_for('static', filename='img/hero-clinic.jpg') }}"
+             data-title="Gentle Consultation Suite"
+             data-caption="Unhurried veterinary examinations designed to keep both dogs and cats relaxed.">
+          <img src="{{ url_for('static', filename='img/hero-clinic.jpg') }}" alt="Gentle Consultation Suite">
+          <div class="gallery-caption">
+            <h5 class="fw-bold text-white mb-1">Gentle Consultation Suite</h5>
+            <p class="small mb-0 opacity-90">Calm, daylight-filled exam rooms for stress-free checkups.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-6 d-flex flex-column gap-4">
+        <div class="gallery-tile"
+             data-bs-toggle="modal"
+             data-bs-target="#galleryModal"
+             data-img="{{ url_for('static', filename='img/about-clinic.jpg') }}"
+             data-title="Reception &amp; Waiting Lounge"
+             data-caption="Spacious, welcoming reception designed for comfortable check-ins.">
+          <img src="{{ url_for('static', filename='img/about-clinic.jpg') }}" alt="Reception and Waiting Lounge">
+          <div class="gallery-caption">
+            <h5 class="fw-bold text-white mb-1">Reception &amp; Waiting Lounge</h5>
+            <p class="small mb-0 opacity-90">Quiet check-in area with natural finishes and comfortable seating.</p>
+          </div>
+        </div>
+
+        <div class="gallery-tile"
+             data-bs-toggle="modal"
+             data-bs-target="#galleryModal"
+             data-img="{{ url_for('static', filename='img/facility-exam.jpg') }}"
+             data-title="Diagnostics &amp; Imaging Room"
+             data-caption="Modern diagnostic and vital-monitoring equipment for accurate clinical assessments.">
+          <img src="{{ url_for('static', filename='img/facility-exam.jpg') }}" alt="Diagnostics and Imaging Room">
+          <div class="gallery-caption">
+            <h5 class="fw-bold text-white mb-1">Diagnostics &amp; Imaging Room</h5>
+            <p class="small mb-0 opacity-90">Dedicated space for laboratory sampling, ultrasound, and monitoring.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 8. TESTIMONIALS / CLIENT TRUST ==================== -->
+<section id="testimonials" class="section-pad bg-white">
+  <div class="container">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-5">
+        <span class="eyebrow"><i class="bi bi-chat-square-heart"></i> Client Experience</span>
+        <h2 class="section-heading font-editorial">Trusted by pet owners who value attentive care</h2>
+        <p class="text-muted mb-0">
+          We only publish verified feedback shared directly by clients after their clinic visits.
+        </p>
+      </div>
+      <div class="col-lg-7">
+        <div class="p-4 p-md-5 rounded-4 section-mint border">
+          <div class="d-flex align-items-start gap-3">
+            <div class="service-icon-box flex-shrink-0 mb-0">
+              <i class="bi bi-star"></i>
+            </div>
+            <div>
+              <h5 class="fw-bold mb-2">Verified Client Reviews</h5>
+              <p class="text-muted small mb-3">
+                No verified public reviews have been published yet for this clinic profile. Have you visited {{ display_name }} recently? Share your feedback with our team using the contact form below.
+              </p>
+              <a href="#contact" class="btn btn-mint-outline btn-sm">Share Your Experience</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 9. APPOINTMENT CTA ==================== -->
+<section id="book-appointment" class="section-pad section-forest">
+  <div class="container">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-8">
+        <span class="badge rounded-pill bg-white text-success px-3 py-2 mb-3">Ready to Visit?</span>
+        <h2 class="display-6 fw-bold font-editorial text-white mb-3">
+          Book your pet's next appointment online
+        </h2>
+        <p class="opacity-90 mb-0" style="max-width: 620px;">
+          Choose a convenient date, select your preferred veterinarian, and receive a digital queue token. New to {{ display_name }}? Register your pet owner account in under a minute.
+        </p>
+        {% if appointment_types %}
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          {% for atype in appointment_types %}
+          <span class="badge bg-white bg-opacity-10 text-white border border-white border-opacity-25 px-3 py-2">
+            <i class="bi bi-check2 me-1"></i>{{ atype.name }}
+          </span>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+      <div class="col-lg-4 text-lg-end">
+        <div class="d-grid d-sm-flex d-lg-grid gap-3 justify-content-lg-end">
+          <a href="{{ url_for('appointments.create') }}" class="btn btn-light btn-lg fw-bold text-success px-4">
+            <i class="bi bi-calendar2-check me-2"></i>Book Appointment
+          </a>
+          <a href="{{ url_for('auth.register') }}" class="btn btn-outline-light btn-lg px-4">
+            Register New Pet Owner
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 10. CONTACT & OPENING HOURS ==================== -->
+<section id="contact" class="section-pad section-mint">
+  <div class="container">
+    <div class="text-center mx-auto mb-5" style="max-width: 640px;">
+      <span class="eyebrow"><i class="bi bi-telephone"></i> Get in Touch</span>
+      <h2 class="section-heading font-editorial">Contact &amp; Opening Hours</h2>
+      <p class="section-lead mx-auto">
+        Questions about an upcoming visit, vaccinations, or pet registration? Reach out directly or send us a message.
+      </p>
+    </div>
+
+    <div class="row g-4 align-items-stretch">
+      <div class="col-lg-5">
+        <div class="contact-info-card d-flex flex-column justify-content-between">
+          <div>
+            <h3 class="h4 fw-bold text-white font-editorial mb-4">{{ display_name }}</h3>
+
+            <div class="d-grid gap-4">
+              {% if clinic and clinic.phone %}
+              <div class="contact-info-item">
+                <div class="contact-info-icon"><i class="bi bi-telephone-fill"></i></div>
+                <div>
+                  <div class="small opacity-75">Phone</div>
+                  <a href="tel:{{ clinic.phone }}" class="text-white fw-semibold text-decoration-none">{{ clinic.phone }}</a>
+                </div>
+              </div>
+              {% endif %}
+
+              {% if clinic and clinic.email %}
+              <div class="contact-info-item">
+                <div class="contact-info-icon"><i class="bi bi-envelope-fill"></i></div>
+                <div>
+                  <div class="small opacity-75">Email</div>
+                  <a href="mailto:{{ clinic.email }}" class="text-white fw-semibold text-decoration-none">{{ clinic.email }}</a>
+                </div>
+              </div>
+              {% endif %}
+
+              {% if clinic and clinic.address %}
+              <div class="contact-info-item">
+                <div class="contact-info-icon"><i class="bi bi-geo-alt-fill"></i></div>
+                <div>
+                  <div class="small opacity-75">Clinic Address</div>
+                  <div class="fw-semibold">{{ clinic.address }}{% if clinic.city %}, {{ clinic.city }}{% endif %}</div>
+                </div>
+              </div>
+              {% endif %}
+
+              <div class="contact-info-item">
+                <div class="contact-info-icon"><i class="bi bi-clock-fill"></i></div>
+                <div>
+                  <div class="small opacity-75">Opening Hours</div>
+                  {% if clinic and (clinic.opening_time or clinic.working_hours_start) %}
+                    {% set open_t = clinic.opening_time or clinic.working_hours_start %}
+                    {% set close_t = clinic.closing_time or clinic.working_hours_end %}
+                    <div class="fw-semibold">
+                      {{ open_t.strftime('%I:%M %p') }} – {{ close_t.strftime('%I:%M %p') if close_t else 'Evening' }}
+                    </div>
+                  {% else %}
+                    <div class="fw-semibold">Call or message the clinic for daily consultation hours</div>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-4 mt-4 border-top border-white border-opacity-25">
+            <div class="small opacity-75 mb-2">Quick Actions</div>
+            <div class="d-flex flex-wrap gap-2">
+              <a href="{{ url_for('appointments.create') }}" class="btn btn-light btn-sm text-success fw-semibold">Book Visit</a>
+              <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light btn-sm">Client Portal</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-7">
+        <div class="contact-form-card">
+          <h3 class="h4 fw-bold font-editorial mb-1">Send Us a Message</h3>
+          <p class="small text-muted mb-4">Our reception team will respond as soon as possible.</p>
+
+          <form method="POST" action="{{ url_for('dashboard.contact_submit') }}" novalidate>
+            {{ contact_form.hidden_tag() }}
+            <div class="row g-3">
+              <div class="col-md-6">
+                {{ contact_form.name.label(class="form-label required") }}
+                {{ contact_form.name(class="form-control" + (" is-invalid" if contact_form.name.errors else ""), placeholder="Your full name") }}
+                {% for err in contact_form.name.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-md-6">
+                {{ contact_form.email.label(class="form-label required") }}
+                {{ contact_form.email(class="form-control" + (" is-invalid" if contact_form.email.errors else ""), placeholder="you@example.com") }}
+                {% for err in contact_form.email.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-md-6">
+                {{ contact_form.phone.label(class="form-label") }}
+                {{ contact_form.phone(class="form-control" + (" is-invalid" if contact_form.phone.errors else ""), placeholder="Optional phone number") }}
+                {% for err in contact_form.phone.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-md-6">
+                {{ contact_form.subject.label(class="form-label required") }}
+                {{ contact_form.subject(class="form-control" + (" is-invalid" if contact_form.subject.errors else ""), placeholder="Appointment, vaccination, or general inquiry") }}
+                {% for err in contact_form.subject.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-12">
+                {{ contact_form.message.label(class="form-label required") }}
+                {{ contact_form.message(class="form-control" + (" is-invalid" if contact_form.message.errors else ""), rows=4, placeholder="Tell us about your pet and how we can help...") }}
+                {% for err in contact_form.message.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-12">
+                {{ contact_form.submit(class="btn btn-forest btn-lg px-4") }}
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== MODALS: TEAM PROFILE & GALLERY LIGHTBOX ==================== -->
+<div class="modal fade" id="teamDetailModal" tabindex="-1" aria-labelledby="teamDetailName" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 rounded-4 shadow">
+      <div class="modal-header border-bottom">
+        <div>
+          <span class="team-role-badge mb-1" id="teamDetailRole"></span>
+          <h5 class="modal-title fw-bold" id="teamDetailName"></h5>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-success fw-semibold mb-1" id="teamDetailQual"></p>
+        <p class="small text-muted mb-3" id="teamDetailSpec"></p>
+        <p class="mb-0" id="teamDetailBio"></p>
+      </div>
+      <div class="modal-footer border-top">
+        <a href="{{ url_for('appointments.create') }}" class="btn btn-forest btn-sm">Book Appointment</a>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="galleryModal" tabindex="-1" aria-labelledby="galleryModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content border-0 rounded-4 overflow-hidden shadow">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="galleryModalTitle"></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-0">
+        <img id="galleryModalImg" src="" alt="" class="w-100" style="max-height: 520px; object-fit: cover;">
+      </div>
+      <div class="modal-footer justify-content-between">
+        <span class="small text-muted" id="galleryModalCaption"></span>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Sticky navbar elevation on scroll
+  window.addEventListener('scroll', function () {
+    const nav = document.querySelector('.public-navbar');
+    if (nav) nav.classList.toggle('scrolled', window.scrollY > 12);
+  });
+
+  // Team category filtering
+  document.querySelectorAll('[data-team-filter]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const target = btn.getAttribute('data-team-filter');
+      document.querySelectorAll('[data-team-filter]').forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      document.querySelectorAll('.team-item').forEach(function (card) {
+        const cat = card.getAttribute('data-team-category');
+        card.classList.toggle('d-none', target !== 'all' && cat !== target);
+      });
+    });
+  });
+
+  // Team profile modal population
+  document.querySelectorAll('.js-team-detail').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.getElementById('teamDetailName').textContent = btn.dataset.name || '';
+      document.getElementById('teamDetailRole').textContent = btn.dataset.role || '';
+      const qual = btn.dataset.qual || '';
+      const spec = btn.dataset.spec || '';
+      const exp = btn.dataset.exp ? (btn.dataset.exp + ' years experience') : '';
+      document.getElementById('teamDetailQual').textContent = qual;
+      document.getElementById('teamDetailSpec').textContent = [spec, exp].filter(Boolean).join(' · ');
+      document.getElementById('teamDetailBio').textContent = btn.dataset.bio || '';
+    });
+  });
+
+  // Gallery lightbox population
+  document.querySelectorAll('.gallery-tile').forEach(function (tile) {
+    tile.addEventListener('click', function () {
+      document.getElementById('galleryModalTitle').textContent = tile.dataset.title || '';
+      const img = document.getElementById('galleryModalImg');
+      img.src = tile.dataset.img || '';
+      img.alt = tile.dataset.title || '';
+      document.getElementById('galleryModalCaption').textContent = tile.dataset.caption || '';
+    });
+  });
+</script>
+{% endblock %}

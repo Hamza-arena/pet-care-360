@@ -6,6 +6,9 @@
 {% call page_header('Good morning, ' ~ (current_user.first_name or current_user.username), today_date.strftime('%A, %B %d, %Y') ~ ' · ' ~ clinic_name) %}
   <a href="{{ url_for('appointments.create') }}" class="btn btn-primary"><i class="bi bi-calendar-plus me-1"></i> New appointment</a>
   <a href="{{ url_for('pets.create') }}" class="btn btn-outline-primary"><i class="bi bi-plus-lg me-1"></i> Add pet</a>
+  {% if current_user.has_role('Admin') %}
+  <a href="{{ url_for('admin.create_staff') }}" class="btn btn-outline-secondary"><i class="bi bi-person-plus me-1"></i> Add staff</a>
+  {% endif %}
 {% endcall %}
 
 <div class="row g-3 mb-4">
@@ -44,7 +47,11 @@
               </td>
               <td>{{ apt.pet.owner.full_name }}</td>
               <td>Dr. {{ apt.doctor.last_name }}</td>
-              <td>{{ status_badge(apt.status) }}</td>
+              <td>
+                {{ status_badge(apt.status) }}
+                {% if apt.needs_reassignment %}<span class="badge-soft badge-soft-warning ms-1">Needs reassignment</span>{% endif %}
+                {% if apt.is_override %}<span class="badge-soft badge-soft-danger ms-1">Override</span>{% endif %}
+              </td>
               <td class="text-end text-nowrap">
                 <a href="{{ url_for('appointments.view', id=apt.id) }}" class="btn btn-sm btn-outline-secondary">Details</a>
                 {% if apt.status != 'Completed' and (current_user.has_role('Doctor') or current_user.has_role('Admin')) %}

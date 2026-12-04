@@ -1,27 +1,35 @@
 import secrets
 import string
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
+from sqlalchemy import or_
 
 from app.extensions import db
 from app.forms.admin import (
     ClinicServiceForm,
     ClinicSettingsForm,
+    DoctorLeaveForm,
     DoctorScheduleForm,
+    ExceptionReviewForm,
     PaymentMethodForm,
+    ScheduleExceptionForm,
     StaffMemberForm,
     VeterinarianForm,
 )
 from app.models import (
     Appointment,
+    AppointmentStatusHistory,
     AuditLog,
     Clinic,
     ClinicService,
     Department,
+    DoctorLeave,
     DoctorSchedule,
+    DoctorScheduleException,
     Invoice,
     MedicalRecord,
     Medicine,
@@ -35,8 +43,12 @@ from app.models import (
     UserRole,
     log_activity,
 )
-from app.utils.decorators import admin_required
-from app.utils.staff import weekday_name
+from app.models.clinic import CLINIC_WIDE_EXCEPTION_TYPES, TIMED_REQUIRED_EXCEPTION_TYPES
+from app.services.charges import cancel_pending_charge
+from app.services.recommendations import notify_affected_appointments_for_reschedule
+from app.utils.appointments import check_appointment_conflict, find_exception_conflicting_appointments
+from app.utils.decorators import admin_required, role_required
+from app.utils.staff import get_doctors, weekday_name
 from app.utils.tenant import get_current_clinic, get_current_tenant_id
 from app.utils.uploads import validate_and_save_upload
 
@@ -55,7 +67,8 @@ def recycle_bin():
         'appointments': Appointment.query_deleted().count(),
         'invoices': Invoice.query_deleted().count(),
         'medicines': Medicine.query_deleted().count(),
-        'records': MedicalRecord.query_deleted().count()
+        'records': MedicalRecord.query_deleted().count(),
+        'users': User.query_deleted().filter(User.clinic_id == get_current_tenant_id()).count(),
     }
 
     if tab == 'owners':
@@ -68,6 +81,8 @@ def recycle_bin():
         items = Medicine.query_deleted().order_by(Medicine.deleted_at.desc()).all()
     elif tab == 'records':
         items = MedicalRecord.query_deleted().order_by(MedicalRecord.deleted_at.desc()).all()
+    elif tab == 'users':
+        items = User.query_deleted().filter(User.clinic_id == get_current_tenant_id()).order_by(User.deleted_at.desc()).all()
     else:
         tab = 'pets'
         items = Pet.query_deleted().order_by(Pet.deleted_at.desc()).all()
@@ -95,7 +110,8 @@ def restore_item(model_name, id):
         'appointment': Appointment,
         'invoice': Invoice,
         'medicine': Medicine,
-        'medical_record': MedicalRecord
+        'medical_record': MedicalRecord,
+        'user': User,
     }
     model_cls = model_map.get(model_name.lower())
     if not model_cls:
@@ -103,13 +119,17 @@ def restore_item(model_name, id):
         return redirect(url_for('admin.recycle_bin'))
 
     item = model_cls.query_deleted().filter_by(id=id).first_or_404()
-    item_label = getattr(item, 'name', None) or getattr(item, 'full_name', None) or getattr(item, 'invoice_number', f"#{item.id}")
+    if model_cls is User and item.clinic_id != get_current_tenant_id():
+        abort(404)
+    item_label = getattr(item, 'name', None) or getattr(item, 'full_name', None) or getattr(item, 'username', None) or getattr(item, 'invoice_number', f"#{item.id}")
     item.restore()
+    if model_cls is User:
+        item.is_active = True
     log_activity('RESTORE', model_cls.__name__, item.id, f'Admin {current_user.username} restored {model_name} {item_label}')
     db.session.commit()
 
     flash(f'{model_name.replace("_", " ").title()} "{item_label}" restored successfully and returned to active queries!', 'success')
-    return redirect(url_for('admin.recycle_bin', tab=model_name if model_name != 'medical_record' else 'records'))
+    return redirect(url_for('admin.recycle_bin', tab='users' if model_cls is User else (model_name if model_name != 'medical_record' else 'records')))
 
 
 @admin_bp.route('/recycle-bin/purge/<model_name>/<int:id>', methods=['POST'])
@@ -122,7 +142,8 @@ def hard_delete_item(model_name, id):
         'appointment': Appointment,
         'invoice': Invoice,
         'medicine': Medicine,
-        'medical_record': MedicalRecord
+        'medical_record': MedicalRecord,
+        'user': User,
     }
     model_cls = model_map.get(model_name.lower())
     if not model_cls:
@@ -130,7 +151,20 @@ def hard_delete_item(model_name, id):
         return redirect(url_for('admin.recycle_bin'))
 
     item = model_cls.query_deleted().filter_by(id=id).first_or_404()
-    item_label = getattr(item, 'name', None) or getattr(item, 'full_name', None) or f"#{item.id}"
+    if model_cls is User:
+        if item.clinic_id != get_current_tenant_id():
+            abort(404)
+        has_history = (
+            Appointment.query.filter((Appointment.doctor_id == item.id) | (Appointment.created_by == item.id)).first() is not None
+            or MedicalRecord.query.filter_by(doctor_id=item.id).first() is not None
+            or Invoice.query.filter_by(created_by=item.id).first() is not None
+            or AuditLog.query.filter_by(user_id=item.id).first() is not None
+        )
+        if has_history:
+            flash('Cannot permanently purge a user with clinical, billing, or audit history. Keep the user in the Recycle Bin.', 'warning')
+            return redirect(url_for('admin.recycle_bin', tab='users'))
+
+    item_label = getattr(item, 'name', None) or getattr(item, 'full_name', None) or getattr(item, 'username', None) or f"#{item.id}"
 
     log_activity('PURGE', model_cls.__name__, item.id, f'Permanently deleted {model_name} {item_label}')
     db.session.delete(item)
@@ -166,186 +200,29 @@ def audit_logs():
 @login_required
 @admin_required
 def vets_list():
-    search_q = request.args.get('q', '').strip()
-    status_filter = request.args.get('status', '')
-
-    doctor_role = Role.query.filter_by(name='Doctor').first()
-    if not doctor_role:
-        vets = []
-    else:
-        query = User.query.join(UserRole).filter(
-            UserRole.role_id == doctor_role.id,
-            User.deleted_at.is_(None)
-        )
-        if search_q:
-            query = query.filter(
-                (User.first_name.ilike(f'%{search_q}%')) |
-                (User.last_name.ilike(f'%{search_q}%')) |
-                (User.username.ilike(f'%{search_q}%'))
-            )
-        if status_filter == 'active':
-            query = query.filter(User.is_active == True)
-        elif status_filter == 'inactive':
-            query = query.filter(User.is_active == False)
-        vets = query.order_by(User.first_name).all()
-
-    clinic = get_current_clinic()
-    currency = clinic.currency if clinic and getattr(clinic, 'currency', None) else 'PKR'
-    return render_template(
-        'admin/vets.html',
-        vets=vets,
-        search_q=search_q,
-        status_filter=status_filter,
-        currency=currency
-    )
+    q = request.args.get('q', '').strip()
+    return redirect(url_for('admin.staff', role='Doctor', q=q or None))
 
 
 @admin_bp.route('/vets/new', methods=['GET', 'POST'])
 @login_required
 @admin_required
 def create_vet():
-    form = VeterinarianForm()
-    if form.validate_on_submit():
-        if not form.password.data:
-            flash('Password is required when creating a new veterinarian account.', 'danger')
-            clinic = get_current_clinic()
-            currency = clinic.currency if clinic and getattr(clinic, 'currency', None) else 'PKR'
-            return render_template('admin/vet_form.html', form=form, title='Add New Veterinarian', vet=None, currency=currency)
-
-        email = form.email.data.strip().lower()
-        if User.query.filter_by(email=email).first():
-            flash('A user with this email already exists.', 'warning')
-            clinic = get_current_clinic()
-            currency = clinic.currency if clinic and getattr(clinic, 'currency', None) else 'PKR'
-            return render_template('admin/vet_form.html', form=form, title='Add New Veterinarian', vet=None, currency=currency)
-
-        username = form.username.data.strip()
-        if User.query.filter_by(username=username).first():
-            flash('A user with this username already exists.', 'warning')
-            clinic = get_current_clinic()
-            currency = clinic.currency if clinic and getattr(clinic, 'currency', None) else 'PKR'
-            return render_template('admin/vet_form.html', form=form, title='Add New Veterinarian', vet=None, currency=currency)
-
-        clinic = get_current_clinic()
-        clinic_id = clinic.id if clinic else None
-
-        user = User(
-            clinic_id=clinic_id,
-            first_name=form.first_name.data.strip(),
-            last_name=form.last_name.data.strip(),
-            email=email,
-            phone=form.phone.data.strip(),
-            username=username,
-            is_active=True
-        )
-        user.set_password(form.password.data)
-        db.session.add(user)
-        db.session.flush()
-
-        doc_role = Role.query.filter_by(name='Doctor').first()
-        if not doc_role:
-            doc_role = Role(name='Doctor', description='Licensed veterinarian')
-            db.session.add(doc_role)
-            db.session.flush()
-        db.session.add(UserRole(user_id=user.id, role_id=doc_role.id))
-
-        photo_filename = None
-        if form.photo.data:
-            upload_dir = Path(current_app.root_path) / 'static' / 'uploads' / 'staff'
-            photo_filename = validate_and_save_upload(form.photo.data, upload_dir)
-
-        profile = StaffProfile(
-            user_id=user.id,
-            specialization=form.specialization.data.strip() if form.specialization.data else None,
-            qualification=form.qualification.data.strip() if form.qualification.data else None,
-            license_number=form.license_number.data.strip() if form.license_number.data else None,
-            consultation_fee=form.consultation_fee.data or Decimal('0.00'),
-            experience_years=form.experience_years.data or 0,
-            bio=form.bio.data.strip() if form.bio.data else None,
-            photo_filename=photo_filename
-        )
-        db.session.add(profile)
-        log_activity('CREATE', 'User', user.id, f'Added veterinarian Dr. {user.first_name} {user.last_name}')
-        db.session.commit()
-
-        flash(f'Veterinarian Dr. {user.first_name} {user.last_name} created successfully.', 'success')
-        return redirect(url_for('admin.vets_list'))
-
-    clinic = get_current_clinic()
-    currency = clinic.currency if clinic and getattr(clinic, 'currency', None) else 'PKR'
-    return render_template('admin/vet_form.html', form=form, title='Add New Veterinarian', vet=None, currency=currency)
+    return redirect(url_for('admin.create_staff', role='Doctor'))
 
 
 @admin_bp.route('/vets/<int:id>/edit', methods=['GET', 'POST'])
 @login_required
 @admin_required
 def edit_vet(id):
-    vet = db.session.get(User, id)
-    if not vet or vet.is_deleted:
-        flash('Veterinarian not found.', 'danger')
-        return redirect(url_for('admin.vets_list'))
-
-    profile = vet.staff_profile
-    form = VeterinarianForm(obj=vet)
-    if request.method == 'GET' and profile:
-        form.specialization.data = profile.specialization
-        form.qualification.data = profile.qualification
-        form.license_number.data = profile.license_number
-        form.consultation_fee.data = profile.consultation_fee
-        form.experience_years.data = profile.experience_years
-        form.bio.data = profile.bio
-
-    if form.validate_on_submit():
-        vet.first_name = form.first_name.data.strip()
-        vet.last_name = form.last_name.data.strip()
-        vet.email = form.email.data.strip().lower()
-        vet.phone = form.phone.data.strip()
-        vet.username = form.username.data.strip()
-
-        if form.password.data and form.password.data.strip():
-            vet.set_password(form.password.data)
-
-        if not profile:
-            profile = StaffProfile(user_id=vet.id)
-            db.session.add(profile)
-
-        profile.specialization = form.specialization.data.strip() if form.specialization.data else None
-        profile.qualification = form.qualification.data.strip() if form.qualification.data else None
-        profile.license_number = form.license_number.data.strip() if form.license_number.data else None
-        profile.consultation_fee = form.consultation_fee.data or Decimal('0.00')
-        profile.experience_years = form.experience_years.data or 0
-        profile.bio = form.bio.data.strip() if form.bio.data else None
-
-        if form.photo.data:
-            upload_dir = Path(current_app.root_path) / 'static' / 'uploads' / 'staff'
-            saved_name = validate_and_save_upload(form.photo.data, upload_dir)
-            profile.photo_filename = saved_name
-
-        log_activity('UPDATE', 'User', vet.id, f'Updated veterinarian Dr. {vet.first_name} {vet.last_name}')
-        db.session.commit()
-
-        flash(f'Veterinarian Dr. {vet.first_name} {vet.last_name} updated successfully.', 'success')
-        return redirect(url_for('admin.vets_list'))
-
-    clinic = get_current_clinic()
-    currency = clinic.currency if clinic and getattr(clinic, 'currency', None) else 'PKR'
-    return render_template('admin/vet_form.html', form=form, title=f'Edit Dr. {vet.first_name} {vet.last_name}', vet=vet, currency=currency)
+    return redirect(url_for('admin.edit_staff', id=id))
 
 
 @admin_bp.route('/vets/<int:id>/toggle', methods=['POST'])
 @login_required
 @admin_required
 def toggle_vet(id):
-    vet = db.session.get(User, id)
-    if not vet or vet.is_deleted:
-        flash('Veterinarian not found.', 'danger')
-        return redirect(url_for('admin.vets_list'))
-
-    vet.is_active = not vet.is_active
-    db.session.commit()
-    status = 'activated' if vet.is_active else 'deactivated'
-    flash(f'Dr. {vet.first_name} {vet.last_name} has been {status}. Past consultation history is fully preserved.', 'info')
-    return redirect(url_for('admin.vets_list'))
+    return redirect(url_for('admin.staff', role='Doctor'))
 
 
 def _staff_roles():
@@ -446,13 +323,30 @@ def staff():
         .order_by(DoctorSchedule.day_of_week, DoctorSchedule.start_time)
         .all()
     )
+    leaves = (
+        DoctorLeave.query_active()
+        .filter(
+            DoctorLeave.clinic_id == clinic_id,
+            DoctorLeave.end_date >= date.today(),
+        )
+        .order_by(DoctorLeave.start_date.asc())
+        .all()
+    )
+    from app.utils.plans import count_active_staff
+    clinic = get_current_clinic()
+    staff_count = count_active_staff(clinic_id)
+    staff_limit = clinic.effective_max_users if clinic else 0
+
     return render_template(
         'admin/staff.html',
         staff_members=staff_members,
         all_roles=all_roles,
         schedules=schedules,
+        leaves=leaves,
         search_q=search_q,
-        selected_role=selected_role
+        selected_role=selected_role,
+        staff_count=staff_count,
+        staff_limit=staff_limit,
     )
 
 
@@ -467,16 +361,20 @@ def create_staff():
     form.clinic_id.data = str(clinic_id or '')
     form.role_id.choices = [(r.id, r.name) for r in roles]
 
+    if request.method == 'GET':
+        pre_role = request.args.get('role', '').strip().lower()
+        if pre_role:
+            matched = next((r for r in roles if r.name.lower() == pre_role), None)
+            if matched:
+                form.role_id.data = matched.id
+
     if form.validate_on_submit():
-        active_users_count = User.query.filter(
-            User.clinic_id == clinic_id,
-            User.deleted_at.is_(None),
-            User.is_active.is_(True),
-        ).count()
-        if clinic and not clinic.can_add_user(active_users_count):
+        from app.utils.plans import count_active_staff
+        staff_count = count_active_staff(clinic_id)
+        if clinic and not clinic.can_add_user(staff_count):
             flash(
-                f'Plan limit reached: your {clinic.subscription_plan} plan permits up to {clinic.max_users} users. '
-                'Please upgrade your subscription to add more staff.',
+                f'Staff limit reached ({staff_count} of {clinic.effective_max_users} '
+                f'on the {clinic.subscription_plan} plan). Upgrade to add more.',
                 'warning',
             )
             return render_template('admin/staff_form.html', form=form, title='Add Staff Member', staff_user=None)
@@ -654,6 +552,17 @@ def edit_staff(id):
 
 def _set_staff_active_state(staff_user: User, active: bool):
     clinic_id = get_current_tenant_id()
+    if active and not staff_user.is_active and not staff_user.has_role('User'):
+        from app.utils.plans import count_active_staff
+        clinic = get_current_clinic()
+        staff_count = count_active_staff(clinic_id)
+        if clinic and not clinic.can_add_user(staff_count):
+            flash(
+                f'Staff limit reached ({staff_count} of {clinic.effective_max_users} '
+                f'on the {clinic.subscription_plan} plan). Upgrade to add more.',
+                'warning',
+            )
+            return False
     if not active:
         if staff_user.id == current_user.id:
             flash('You cannot deactivate your own administrative account.', 'warning')
@@ -677,6 +586,117 @@ def _set_staff_active_state(staff_user: User, active: bool):
     return True
 
 
+def _upcoming_doctor_appointments(doctor_id: int, clinic_id: int):
+    return (
+        Appointment.query_active()
+        .filter(
+            Appointment.clinic_id == clinic_id,
+            Appointment.doctor_id == doctor_id,
+            Appointment.appointment_date >= date.today(),
+            Appointment.status.in_(['Scheduled', 'Waiting', 'Checked-In']),
+        )
+        .order_by(Appointment.appointment_date.asc(), Appointment.appointment_time.asc())
+        .all()
+    )
+
+
+def _handle_upcoming_appointments_before_removal(
+    staff_user: User,
+    clinic_id: int,
+    action_mode: str,
+    upcoming=None,
+    extra_hidden=None,
+):
+    """If staff_user is a Doctor with upcoming appointments, require reassignment or flag.
+
+    Returns a Flask response if the user must choose on the reassignment screen, or None to proceed.
+    """
+    if not staff_user.has_role('Doctor'):
+        return None
+
+    if upcoming is None:
+        upcoming = _upcoming_doctor_appointments(staff_user.id, clinic_id)
+    if not upcoming:
+        return None
+
+    choice = (request.form.get('reassignment_action') or '').strip()
+    if choice not in ('reassign', 'flag'):
+        other_doctors = [d for d in get_doctors(clinic_id) if d.id != staff_user.id]
+        return render_template(
+            'admin/staff_reassign.html',
+            staff_user=staff_user,
+            upcoming_appointments=upcoming,
+            other_doctors=other_doctors,
+            action_mode=action_mode,
+            extra_hidden=extra_hidden or {},
+        )
+
+    if choice == 'reassign':
+        target_id = request.form.get('target_doctor_id', type=int)
+        target_doc = db.session.get(User, target_id) if target_id else None
+        if (
+            not target_doc
+            or target_doc.is_deleted
+            or not target_doc.is_active
+            or target_doc.clinic_id != clinic_id
+            or target_doc.id == staff_user.id
+            or not target_doc.has_role('Doctor')
+        ):
+            flash('Please select a valid active doctor for reassignment.', 'danger')
+            other_doctors = [d for d in get_doctors(clinic_id) if d.id != staff_user.id]
+            return render_template(
+                'admin/staff_reassign.html',
+                staff_user=staff_user,
+                upcoming_appointments=upcoming,
+                other_doctors=other_doctors,
+                action_mode=action_mode,
+                extra_hidden=extra_hidden or {},
+            )
+
+        reassigned = 0
+        conflicted = []
+        for apt in upcoming:
+            dur = (
+                getattr(apt, 'duration_minutes', None)
+                or (apt.appointment_type.duration_minutes if apt.appointment_type else None)
+                or 30
+            )
+            conflict_msg = check_appointment_conflict(
+                target_doc.id,
+                apt.appointment_date,
+                apt.appointment_time,
+                duration_minutes=dur,
+                room_id=apt.room_id,
+                exclude_appointment_id=apt.id,
+            )
+            if conflict_msg:
+                apt.needs_reassignment = True
+                conflicted.append(apt.id)
+                log_activity('FLAG_REASSIGNMENT', 'Appointment', apt.id, f'Conflict during doctor reassignment: {conflict_msg}')
+            else:
+                apt.doctor_id = target_doc.id
+                apt.needs_reassignment = False
+                reassigned += 1
+                log_activity('REASSIGN', 'Appointment', apt.id, f'Reassigned appointment #{apt.id} from user_id={staff_user.id} to doctor_id={target_doc.id}')
+
+        if conflicted:
+            flash(
+                f'Reassigned {reassigned} appointment(s) to Dr. {target_doc.first_name} {target_doc.last_name}. '
+                f'{len(conflicted)} appointment(s) had conflicts and were flagged "Needs reassignment": #{", #".join(map(str, conflicted))}.',
+                'warning',
+            )
+        else:
+            flash(f'Reassigned all {reassigned} upcoming appointment(s) to Dr. {target_doc.first_name} {target_doc.last_name}.', 'success')
+        return None
+
+    # choice == 'flag'
+    for apt in upcoming:
+        apt.needs_reassignment = True
+        log_activity('FLAG_REASSIGNMENT', 'Appointment', apt.id, f'Flagged Needs reassignment due to doctor_id={staff_user.id} {action_mode}')
+    flash(f'Flagged {len(upcoming)} upcoming appointment(s) as "Needs reassignment" for staff follow-up.', 'warning')
+    return None
+
+
 @admin_bp.route('/staff/<int:id>/deactivate', methods=['POST'])
 @login_required
 @admin_required
@@ -685,7 +705,46 @@ def deactivate_staff(id):
     staff_user = db.session.get(User, id)
     if not staff_user or staff_user.is_deleted or staff_user.clinic_id != clinic_id:
         abort(404)
+    if staff_user.id == current_user.id:
+        flash('You cannot deactivate your own administrative account.', 'warning')
+        return redirect(url_for('admin.staff'))
+    if staff_user.has_role('Admin') and _count_active_admins(clinic_id, exclude_user_id=staff_user.id) == 0:
+        flash('Cannot deactivate the last active administrator of this clinic.', 'warning')
+        return redirect(url_for('admin.staff'))
+
+    reassign_resp = _handle_upcoming_appointments_before_removal(staff_user, clinic_id, 'deactivate')
+    if reassign_resp is not None:
+        return reassign_resp
+
     _set_staff_active_state(staff_user, False)
+    return redirect(url_for('admin.staff'))
+
+
+@admin_bp.route('/staff/<int:id>/remove', methods=['POST'])
+@login_required
+@admin_required
+def remove_staff(id):
+    clinic_id = get_current_tenant_id()
+    staff_user = db.session.get(User, id)
+    if not staff_user or staff_user.is_deleted or staff_user.clinic_id != clinic_id:
+        abort(404)
+    if staff_user.id == current_user.id:
+        flash('You cannot remove your own administrative account.', 'warning')
+        return redirect(url_for('admin.staff'))
+    if staff_user.has_role('Admin') and _count_active_admins(clinic_id, exclude_user_id=staff_user.id) == 0:
+        flash('Cannot remove the last active administrator of this clinic.', 'warning')
+        return redirect(url_for('admin.staff'))
+
+    reassign_resp = _handle_upcoming_appointments_before_removal(staff_user, clinic_id, 'remove')
+    if reassign_resp is not None:
+        return reassign_resp
+
+    roles_label = ', '.join(r.name for r in staff_user.roles) or 'None'
+    staff_user.is_active = False
+    staff_user.soft_delete(current_user.id)
+    log_activity('DELETE', 'User', staff_user.id, f'Soft-deleted staff user_id={staff_user.id} role={roles_label}')
+    db.session.commit()
+    flash(f'{staff_user.first_name} {staff_user.last_name} moved to Recycle Bin. Historical records remain intact.', 'info')
     return redirect(url_for('admin.staff'))
 
 
@@ -908,6 +967,109 @@ def delete_schedule(id):
     return redirect(url_for('admin.staff'))
 
 
+@admin_bp.route('/leaves/new', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def create_leave():
+    clinic_id = get_current_tenant_id()
+    doctors = _clinic_doctors_for_schedule(clinic_id)
+    form = DoctorLeaveForm()
+    form.doctor_id.choices = [(d.id, f'Dr. {d.first_name} {d.last_name}') for d in doctors]
+
+    if form.validate_on_submit():
+        if form.end_date.data < form.start_date.data:
+            form.end_date.errors.append('End date must be on or after start date.')
+            return render_template('admin/leave_form.html', form=form)
+
+        doctor = db.session.get(User, form.doctor_id.data)
+        if not doctor or doctor.is_deleted or not doctor.is_active or doctor.clinic_id != clinic_id or not doctor.has_role('Doctor'):
+            flash('Selected user must be an active doctor in this clinic.', 'danger')
+            return render_template('admin/leave_form.html', form=form)
+
+        overlapping_leave = (
+            DoctorLeave.query_active()
+            .filter(
+                DoctorLeave.clinic_id == clinic_id,
+                DoctorLeave.doctor_id == doctor.id,
+                DoctorLeave.start_date <= form.end_date.data,
+                DoctorLeave.end_date >= form.start_date.data,
+            )
+            .first()
+        )
+        if overlapping_leave:
+            flash(
+                f'Dr. {doctor.first_name} {doctor.last_name} already has leave recorded overlapping those dates.',
+                'danger',
+            )
+            return render_template('admin/leave_form.html', form=form)
+
+        affected = (
+            Appointment.query_active()
+            .filter(
+                Appointment.clinic_id == clinic_id,
+                Appointment.doctor_id == doctor.id,
+                Appointment.appointment_date >= form.start_date.data,
+                Appointment.appointment_date <= form.end_date.data,
+                Appointment.status.in_(['Scheduled', 'Waiting', 'Checked-In']),
+            )
+            .order_by(Appointment.appointment_date.asc(), Appointment.appointment_time.asc())
+            .all()
+        )
+        if affected:
+            reassign_resp = _handle_upcoming_appointments_before_removal(
+                doctor,
+                clinic_id,
+                'leave',
+                upcoming=affected,
+                extra_hidden={
+                    'doctor_id': str(doctor.id),
+                    'start_date': form.start_date.data.isoformat(),
+                    'end_date': form.end_date.data.isoformat(),
+                    'reason': form.reason.data or '',
+                },
+            )
+            if reassign_resp is not None:
+                return reassign_resp
+
+        leave = DoctorLeave(
+            clinic_id=clinic_id,
+            doctor_id=doctor.id,
+            start_date=form.start_date.data,
+            end_date=form.end_date.data,
+            reason=form.reason.data.strip() if form.reason.data else None,
+            created_by=current_user.id,
+        )
+        db.session.add(leave)
+        db.session.flush()
+        log_activity(
+            'CREATE',
+            'DoctorLeave',
+            leave.id,
+            f'Added leave for doctor_id={doctor.id} ({leave.start_date} to {leave.end_date})',
+        )
+        db.session.commit()
+        flash(f'Leave recorded for Dr. {doctor.first_name} {doctor.last_name}.', 'success')
+        return redirect(url_for('admin.staff'))
+
+    return render_template('admin/leave_form.html', form=form)
+
+
+@admin_bp.route('/leaves/<int:id>/delete', methods=['POST'])
+@login_required
+@admin_required
+def delete_leave(id):
+    clinic_id = get_current_tenant_id()
+    leave = db.session.get(DoctorLeave, id)
+    if not leave or leave.is_deleted or leave.clinic_id != clinic_id:
+        abort(404)
+
+    leave.soft_delete(current_user.id)
+    log_activity('DELETE', 'DoctorLeave', leave.id, f'Deleted leave_id={leave.id} for doctor_id={leave.doctor_id}')
+    db.session.commit()
+    flash('Doctor leave removed.', 'info')
+    return redirect(url_for('admin.staff'))
+
+
 @admin_bp.route('/services')
 @login_required
 @admin_required
@@ -1040,6 +1202,7 @@ def settings():
         clinic.tax_rate = Decimal(str(form.tax_rate.data or 0.0))
         clinic.invoice_prefix = (form.invoice_prefix.data.strip() or 'INV-').upper()
         clinic.appointment_slot_length = form.appointment_slot_length.data or 30
+        clinic.cancellation_notice_hours = int(form.cancellation_notice_hours.data or 0)
         clinic.working_hours_start = form.working_hours_start.data
         clinic.working_hours_end = form.working_hours_end.data
         clinic.receipt_footer = form.receipt_footer.data.strip() if form.receipt_footer.data else None
@@ -1105,3 +1268,452 @@ def toggle_payment_method(id):
     return redirect(url_for('admin.settings'))
 
 
+
+
+# ==================== LEVEL 2: DOCTOR SCHEDULE EXCEPTIONS ====================
+
+def _populate_exception_form(form: ScheduleExceptionForm, clinic_id: int, is_admin: bool):
+    doctors = _clinic_doctors_for_schedule(clinic_id)
+    if is_admin:
+        form.doctor_id.choices = [(0, '-- Clinic-Wide (All Doctors) --')] + [
+            (d.id, f'Dr. {d.first_name} {d.last_name}') for d in doctors
+        ]
+    else:
+        form.doctor_id.choices = [(current_user.id, f'Dr. {current_user.first_name} {current_user.last_name}')]
+        form.exception_type.choices = [
+            c for c in form.exception_type.choices if c[0] not in CLINIC_WIDE_EXCEPTION_TYPES
+        ]
+
+
+def _validate_exception_form_logic(form: ScheduleExceptionForm, clinic_id: int, is_admin: bool):
+    """Validate dates, times, and role constraints for ScheduleExceptionForm.
+
+    Returns (doctor_id_or_none, ok_bool).
+    """
+    ex_type = form.exception_type.data
+    is_clinic_wide = ex_type in CLINIC_WIDE_EXCEPTION_TYPES
+
+    if not is_admin and is_clinic_wide:
+        flash('Only Administrators can create clinic-wide holidays or closures.', 'danger')
+        return None, False
+
+    if form.end_date.data < form.start_date.data:
+        form.end_date.errors.append('End date must be on or after start date.')
+        return None, False
+
+    if ex_type in TIMED_REQUIRED_EXCEPTION_TYPES:
+        if not form.start_time.data or not form.end_time.data:
+            form.start_time.errors.append('Start and end times are required for this exception type.')
+            return None, False
+
+    if form.start_time.data and form.end_time.data and form.end_time.data <= form.start_time.data:
+        form.end_time.errors.append('End time must be after start time.')
+        return None, False
+    if bool(form.start_time.data) != bool(form.end_time.data):
+        form.end_time.errors.append('Provide both start and end time, or leave both blank for full-day.')
+        return None, False
+
+    if is_clinic_wide:
+        return None, True
+
+    if not is_admin:
+        return current_user.id, True
+
+    raw_doc_id = form.doctor_id.data or 0
+    if raw_doc_id == 0:
+        form.doctor_id.errors.append('Please select a doctor for doctor-specific exceptions.')
+        return None, False
+
+    doctor = db.session.get(User, raw_doc_id)
+    if not doctor or doctor.is_deleted or not doctor.is_active or doctor.clinic_id != clinic_id or not doctor.has_role('Doctor'):
+        form.doctor_id.errors.append('Selected user must be an active doctor in this clinic.')
+        return None, False
+
+    return doctor.id, True
+
+
+def _resolve_exception_conflicts(clinic_id: int, affected: list[Appointment], action_url: str, form_fields: dict, heading: str):
+    """Handle conflicting appointments before activating/approving an exception.
+
+    Returns a Flask Response if user interaction is needed, or None once resolved.
+    """
+    choice = request.form.get('conflict_action')
+    if not choice:
+        other_doctors = _clinic_doctors_for_schedule(clinic_id)
+        excluded_doc_id = form_fields.get('doctor_id')
+        if excluded_doc_id and str(excluded_doc_id).isdigit():
+            other_doctors = [d for d in other_doctors if d.id != int(excluded_doc_id)]
+        return render_template(
+            'admin/exception_conflicts.html',
+            heading=heading,
+            affected_appointments=affected,
+            other_doctors=other_doctors,
+            action_url=action_url,
+            form_fields=form_fields,
+        )
+
+    if choice == 'reassign':
+        target_id = request.form.get('reassign_doctor_id', type=int)
+        target_doc = db.session.get(User, target_id) if target_id else None
+        if not target_doc or target_doc.is_deleted or not target_doc.is_active or target_doc.clinic_id != clinic_id or not target_doc.has_role('Doctor'):
+            flash('Please select a valid active doctor for reassignment.', 'danger')
+            other_doctors = _clinic_doctors_for_schedule(clinic_id)
+            return render_template(
+                'admin/exception_conflicts.html',
+                heading=heading,
+                affected_appointments=affected,
+                other_doctors=other_doctors,
+                action_url=action_url,
+                form_fields=form_fields,
+            )
+
+        reassigned = 0
+        flagged = 0
+        for apt in affected:
+            dur = getattr(apt, 'duration_minutes', None) or (apt.appointment_type.duration_minutes if apt.appointment_type else None) or 30
+            conflict_msg = check_appointment_conflict(
+                target_doc.id,
+                apt.appointment_date,
+                apt.appointment_time,
+                duration_minutes=dur,
+                room_id=apt.room_id,
+                clinic_id=clinic_id,
+                exclude_appointment_id=apt.id,
+            )
+            if conflict_msg:
+                apt.needs_reassignment = True
+                flagged += 1
+                log_activity('FLAG_REASSIGNMENT', 'Appointment', apt.id, f'Conflict during exception reassignment: {conflict_msg}')
+            else:
+                apt.doctor_id = target_doc.id
+                apt.needs_reassignment = False
+                reassigned += 1
+                log_activity('REASSIGN', 'Appointment', apt.id, f'Reassigned appointment #{apt.id} to doctor_id={target_doc.id} due to schedule exception')
+        flash(f'Reassigned {reassigned} appointment(s) to Dr. {target_doc.first_name} {target_doc.last_name}' + (f'; flagged {flagged} with conflicts.' if flagged else '.'), 'warning' if flagged else 'success')
+        return None
+
+    if choice == 'cancel':
+        cancel_reason = (request.form.get('cancel_reason') or 'Cancelled due to doctor schedule exception').strip()
+        for apt in affected:
+            old_stat = apt.status
+            apt.status = 'Cancelled'
+            if apt.queue_token:
+                apt.queue_token.status = 'Cancelled'
+            db.session.add(AppointmentStatusHistory(
+                appointment_id=apt.id,
+                old_status=old_stat,
+                new_status='Cancelled',
+                changed_by=current_user.id,
+                notes=cancel_reason,
+            ))
+            cancel_pending_charge('Appointment', apt.id, clinic_id=apt.clinic_id)
+            log_activity('UPDATE', 'Appointment', apt.id, f'Cancelled appointment #{apt.id}: {cancel_reason}')
+        flash(f'Cancelled {len(affected)} conflicting appointment(s) with audit history preserved.', 'warning')
+        return None
+
+    if choice == 'notify_reschedule':
+        reason_txt = (form_fields.get('reason') or 'Doctor schedule exception').strip()
+        cnt = notify_affected_appointments_for_reschedule(affected, reason_txt)
+        flash(
+            f'Created reschedule requests and dispatched notifications for {cnt} appointment(s). '
+            'No appointments were cancelled.',
+            'info',
+        )
+        return None
+
+    # Default: 'flag'
+    for apt in affected:
+        apt.needs_reassignment = True
+        log_activity('FLAG_REASSIGNMENT', 'Appointment', apt.id, 'Flagged Needs reassignment due to schedule exception')
+    flash(f'Flagged {len(affected)} appointment(s) as "Needs reassignment" for staff follow-up.', 'warning')
+    return None
+
+
+@admin_bp.route('/schedule-exceptions')
+@login_required
+@role_required('Admin', 'Doctor', 'Staff', 'Receptionist')
+def schedule_exceptions_list():
+    clinic_id = get_current_tenant_id()
+    is_admin = current_user.has_role('Admin')
+    is_doctor = current_user.has_role('Doctor') and not is_admin
+
+    doctor_filter = request.args.get('doctor_id', type=int)
+    status_filter = (request.args.get('status') or '').strip()
+    type_filter = (request.args.get('type') or '').strip()
+
+    query = DoctorScheduleException.query_active().filter(DoctorScheduleException.clinic_id == clinic_id)
+    if is_doctor:
+        query = query.filter(
+            or_(
+                DoctorScheduleException.doctor_id == current_user.id,
+                DoctorScheduleException.doctor_id.is_(None),
+            )
+        )
+    elif doctor_filter:
+        query = query.filter(DoctorScheduleException.doctor_id == doctor_filter)
+
+    if status_filter:
+        query = query.filter(DoctorScheduleException.status == status_filter)
+    if type_filter:
+        query = query.filter(DoctorScheduleException.exception_type == type_filter)
+
+    exceptions = query.order_by(
+        DoctorScheduleException.start_date.desc(),
+        DoctorScheduleException.created_at.desc(),
+    ).all()
+
+    pending_count = DoctorScheduleException.query_active().filter(
+        DoctorScheduleException.clinic_id == clinic_id,
+        DoctorScheduleException.status == 'Pending',
+    ).count()
+
+    doctors = _clinic_doctors_for_schedule(clinic_id)
+    review_form = ExceptionReviewForm()
+    return render_template(
+        'admin/schedule_exceptions.html',
+        exceptions=exceptions,
+        doctors=doctors,
+        pending_count=pending_count,
+        doctor_filter=doctor_filter,
+        status_filter=status_filter,
+        type_filter=type_filter,
+        is_admin=is_admin,
+        is_doctor=is_doctor,
+        review_form=review_form,
+    )
+
+
+@admin_bp.route('/schedule-exceptions/new', methods=['GET', 'POST'])
+@login_required
+@role_required('Admin', 'Doctor')
+def create_schedule_exception():
+    clinic_id = get_current_tenant_id()
+    is_admin = current_user.has_role('Admin')
+    form = ScheduleExceptionForm()
+    _populate_exception_form(form, clinic_id, is_admin)
+
+    if form.validate_on_submit():
+        doctor_id, ok = _validate_exception_form_logic(form, clinic_id, is_admin)
+        if not ok:
+            return render_template('admin/schedule_exception_form.html', form=form, title='Add Schedule Exception', is_admin=is_admin)
+
+        ex_type = form.exception_type.data
+        start_t = None if ex_type == 'full_day_leave' else form.start_time.data
+        end_t = None if ex_type == 'full_day_leave' else form.end_time.data
+        target_status = 'Approved' if is_admin else 'Pending'
+
+        if target_status == 'Approved':
+            affected = find_exception_conflicting_appointments(
+                clinic_id=clinic_id,
+                doctor_id=doctor_id,
+                exception_type=ex_type,
+                start_date=form.start_date.data,
+                end_date=form.end_date.data,
+                start_time=start_t,
+                end_time=end_t,
+            )
+            if affected:
+                hidden_fields = {
+                    'doctor_id': str(form.doctor_id.data or 0),
+                    'exception_type': ex_type,
+                    'start_date': form.start_date.data.isoformat(),
+                    'end_date': form.end_date.data.isoformat(),
+                    'start_time': start_t.strftime('%H:%M') if start_t else '',
+                    'end_time': end_t.strftime('%H:%M') if end_t else '',
+                    'reason': form.reason.data or '',
+                }
+                resp = _resolve_exception_conflicts(
+                    clinic_id,
+                    affected,
+                    url_for('admin.create_schedule_exception'),
+                    hidden_fields,
+                    'Resolve Conflicting Appointments Before Applying Exception',
+                )
+                if resp is not None:
+                    return resp
+
+        ex = DoctorScheduleException(
+            clinic_id=clinic_id,
+            doctor_id=doctor_id,
+            exception_type=ex_type,
+            start_date=form.start_date.data,
+            end_date=form.end_date.data,
+            start_time=start_t,
+            end_time=end_t,
+            reason=form.reason.data.strip() if form.reason.data else None,
+            status=target_status,
+            requested_by=current_user.id,
+            reviewed_by=current_user.id if is_admin else None,
+            reviewed_at=datetime.now(UTC) if is_admin else None,
+        )
+        db.session.add(ex)
+        db.session.flush()
+        log_activity(
+            'CREATE',
+            'DoctorScheduleException',
+            ex.id,
+            f'Created {ex.exception_type} ({ex.status}) for doctor_id={ex.doctor_id} {ex.start_date}..{ex.end_date}',
+        )
+        db.session.commit()
+        flash(
+            'Schedule exception applied.' if is_admin else 'Schedule exception request submitted for administrator approval.',
+            'success',
+        )
+        return redirect(url_for('admin.schedule_exceptions_list'))
+
+    return render_template('admin/schedule_exception_form.html', form=form, title='Add Schedule Exception', is_admin=is_admin)
+
+
+@admin_bp.route('/schedule-exceptions/<int:id>/edit', methods=['GET', 'POST'])
+@login_required
+@role_required('Admin', 'Doctor')
+def edit_schedule_exception(id):
+    clinic_id = get_current_tenant_id()
+    is_admin = current_user.has_role('Admin')
+    ex = db.session.get(DoctorScheduleException, id)
+    if not ex or ex.is_deleted or ex.clinic_id != clinic_id:
+        abort(404)
+    if not is_admin and (ex.doctor_id != current_user.id or ex.status != 'Pending'):
+        abort(403)
+
+    form = ScheduleExceptionForm(obj=ex)
+    _populate_exception_form(form, clinic_id, is_admin)
+    if request.method == 'GET':
+        form.doctor_id.data = ex.doctor_id or 0
+
+    if form.validate_on_submit():
+        doctor_id, ok = _validate_exception_form_logic(form, clinic_id, is_admin)
+        if not ok:
+            return render_template('admin/schedule_exception_form.html', form=form, title='Edit Schedule Exception', is_admin=is_admin)
+
+        ex_type = form.exception_type.data
+        start_t = None if ex_type == 'full_day_leave' else form.start_time.data
+        end_t = None if ex_type == 'full_day_leave' else form.end_time.data
+
+        if ex.status == 'Approved':
+            affected = find_exception_conflicting_appointments(
+                clinic_id=clinic_id,
+                doctor_id=doctor_id,
+                exception_type=ex_type,
+                start_date=form.start_date.data,
+                end_date=form.end_date.data,
+                start_time=start_t,
+                end_time=end_t,
+            )
+            if affected:
+                hidden_fields = {
+                    'doctor_id': str(form.doctor_id.data or 0),
+                    'exception_type': ex_type,
+                    'start_date': form.start_date.data.isoformat(),
+                    'end_date': form.end_date.data.isoformat(),
+                    'start_time': start_t.strftime('%H:%M') if start_t else '',
+                    'end_time': end_t.strftime('%H:%M') if end_t else '',
+                    'reason': form.reason.data or '',
+                }
+                resp = _resolve_exception_conflicts(
+                    clinic_id,
+                    affected,
+                    url_for('admin.edit_schedule_exception', id=ex.id),
+                    hidden_fields,
+                    'Resolve Conflicting Appointments Before Updating Exception',
+                )
+                if resp is not None:
+                    return resp
+
+        ex.doctor_id = doctor_id
+        ex.exception_type = ex_type
+        ex.start_date = form.start_date.data
+        ex.end_date = form.end_date.data
+        ex.start_time = start_t
+        ex.end_time = end_t
+        ex.reason = form.reason.data.strip() if form.reason.data else None
+        log_activity('UPDATE', 'DoctorScheduleException', ex.id, f'Updated schedule exception #{ex.id}')
+        db.session.commit()
+        flash('Schedule exception updated.', 'success')
+        return redirect(url_for('admin.schedule_exceptions_list'))
+
+    return render_template('admin/schedule_exception_form.html', form=form, title='Edit Schedule Exception', is_admin=is_admin)
+
+
+@admin_bp.route('/schedule-exceptions/<int:id>/approve', methods=['POST'])
+@login_required
+@admin_required
+def approve_schedule_exception(id):
+    clinic_id = get_current_tenant_id()
+    ex = db.session.get(DoctorScheduleException, id)
+    if not ex or ex.is_deleted or ex.clinic_id != clinic_id:
+        abort(404)
+
+    affected = find_exception_conflicting_appointments(
+        clinic_id=clinic_id,
+        doctor_id=ex.doctor_id,
+        exception_type=ex.exception_type,
+        start_date=ex.start_date,
+        end_date=ex.end_date,
+        start_time=ex.start_time,
+        end_time=ex.end_time,
+    )
+    if affected:
+        resp = _resolve_exception_conflicts(
+            clinic_id,
+            affected,
+            url_for('admin.approve_schedule_exception', id=ex.id),
+            {'review_notes': request.form.get('review_notes', '')},
+            f'Resolve Conflicting Appointments Before Approving Exception #{ex.id}',
+        )
+        if resp is not None:
+            return resp
+
+    ex.status = 'Approved'
+    ex.reviewed_by = current_user.id
+    ex.reviewed_at = datetime.now(UTC)
+    notes = (request.form.get('review_notes') or '').strip()
+    if notes:
+        ex.review_notes = notes
+    log_activity('APPROVE', 'DoctorScheduleException', ex.id, f'Approved schedule exception #{ex.id}')
+    db.session.commit()
+    flash('Schedule exception approved.', 'success')
+    return redirect(url_for('admin.schedule_exceptions_list'))
+
+
+@admin_bp.route('/schedule-exceptions/<int:id>/reject', methods=['POST'])
+@login_required
+@admin_required
+def reject_schedule_exception(id):
+    clinic_id = get_current_tenant_id()
+    ex = db.session.get(DoctorScheduleException, id)
+    if not ex or ex.is_deleted or ex.clinic_id != clinic_id:
+        abort(404)
+
+    ex.status = 'Rejected'
+    ex.reviewed_by = current_user.id
+    ex.reviewed_at = datetime.now(UTC)
+    notes = (request.form.get('review_notes') or '').strip()
+    if notes:
+        ex.review_notes = notes
+    log_activity('REJECT', 'DoctorScheduleException', ex.id, f'Rejected schedule exception #{ex.id}')
+    db.session.commit()
+    flash('Schedule exception rejected.', 'info')
+    return redirect(url_for('admin.schedule_exceptions_list'))
+
+
+@admin_bp.route('/schedule-exceptions/<int:id>/cancel', methods=['POST'])
+@login_required
+@role_required('Admin', 'Doctor')
+def cancel_schedule_exception(id):
+    clinic_id = get_current_tenant_id()
+    ex = db.session.get(DoctorScheduleException, id)
+    if not ex or ex.is_deleted or ex.clinic_id != clinic_id:
+        abort(404)
+
+    is_admin = current_user.has_role('Admin')
+    if not is_admin:
+        if ex.doctor_id != current_user.id or ex.status != 'Pending':
+            abort(403)
+
+    ex.status = 'Cancelled'
+    ex.soft_delete(current_user.id)
+    log_activity('CANCEL', 'DoctorScheduleException', ex.id, f'Cancelled schedule exception #{ex.id}')
+    db.session.commit()
+    flash('Schedule exception cancelled.', 'info')
+    return redirect(url_for('admin.schedule_exceptions_list'))

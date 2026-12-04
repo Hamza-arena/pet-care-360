@@ -1,32 +1,32 @@
 /* PetCare360 design system. Bootstrap 5.3.2 stays; we override its variables. */
 :root{
-  --pc-primary:#0d9488; --pc-primary-hover:#0f766e;
-  --pc-primary-50:#f0fdfa; --pc-primary-100:#ccfbf1;
-  --pc-ink:#0f172a; --pc-ink-2:#334155; --pc-muted:#64748b;
-  --pc-line:#e6eaf0; --pc-bg:#f5f7fa; --pc-surface:#fff;
+  --pc-primary:#218C5A; --pc-primary-hover:#145C3D;
+  --pc-primary-50:#F4FAF5; --pc-primary-100:#EAF5EE;
+  --pc-ink:#26332C; --pc-ink-2:#34433B; --pc-muted:#66756B;
+  --pc-line:#DCE8E1; --pc-bg:#F7FAF8; --pc-surface:#FFFFFF;
   --pc-radius:14px; --pc-radius-sm:10px;
   --pc-gutter:clamp(1rem,2.5vw,2rem);
-  --pc-shadow-sm:0 1px 2px rgba(15,23,42,.05),0 1px 3px rgba(15,23,42,.04);
-  --pc-shadow-md:0 10px 30px rgba(15,23,42,.10);
+  --pc-shadow-sm:0 1px 2px rgba(20,92,61,.05),0 1px 3px rgba(20,92,61,.04);
+  --pc-shadow-md:0 10px 30px rgba(20,92,61,.10);
 
-  --sidebar-width:264px; --sidebar-bg:#0b1220; --sidebar-text:#94a3b8;
-  --sidebar-hover-bg:rgba(255,255,255,.06); --sidebar-active:#5eead4;
+  --sidebar-width:264px; --sidebar-bg:#0F2E20; --sidebar-text:#B5C9BE;
+  --sidebar-hover-bg:rgba(255,255,255,.07); --sidebar-active:#7CE0AE;
   /* legacy names still referenced by old templates */
   --primary-color:var(--pc-primary); --primary-hover:var(--pc-primary-hover); --primary-light:var(--pc-primary-50);
   --text-primary:var(--pc-ink); --text-secondary:var(--pc-muted);
-  --forest-deep:#0f766e; --green-primary:#0d9488; --sage-soft:#ccfbf1; --cream-warm:#f8fafc;
+  --forest-deep:#145C3D; --green-primary:#218C5A; --sage-soft:#EAF5EE; --cream-warm:#F4FAF5;
 
   /* Bootstrap bridge */
-  --bs-primary:#0d9488; --bs-primary-rgb:13,148,136;
-  --bs-primary-bg-subtle:#ccfbf1; --bs-primary-border-subtle:#99f6e4; --bs-primary-text-emphasis:#115e59;
-  --bs-link-color-rgb:15,118,110; --bs-link-hover-color-rgb:17,94,89;
+  --bs-primary:#218C5A; --bs-primary-rgb:33,140,90;
+  --bs-primary-bg-subtle:#EAF5EE; --bs-primary-border-subtle:#BCE0CC; --bs-primary-text-emphasis:#145C3D;
+  --bs-link-color-rgb:20,92,61; --bs-link-hover-color-rgb:15,71,47;
   --bs-body-bg:var(--pc-bg); --bs-border-color:var(--pc-line);
   --bs-border-radius:10px; --bs-border-radius-lg:14px;
   --bs-box-shadow-sm:var(--pc-shadow-sm);
 }
 
 /* semantic tones: used by badges, avatars, stat icons, toasts */
-.tone-primary{--t-bg:#ccfbf1;--t-fg:#0f766e}
+.tone-primary{--t-bg:#EAF5EE;--t-fg:#145C3D}
 .tone-success{--t-bg:#d1fae5;--t-fg:#047857}
 .tone-warning{--t-bg:#fef3c7;--t-fg:#b45309}
 .tone-danger {--t-bg:#fee2e2;--t-fg:#b91c1c}
@@ -42,23 +42,31 @@ a{text-underline-offset:2px}
 .tabular,.tabular-nums{font-variant-numeric:tabular-nums}
 
 /* ---------- Layout ---------- */
-#sidebar{width:var(--sidebar-width);background:var(--sidebar-bg);min-height:100vh;position:fixed;top:0;left:0;
-  z-index:1040;overflow-y:auto;transition:transform .25s ease}
+#sidebar{width:var(--sidebar-width);background:var(--sidebar-bg);height:100vh;height:100dvh;position:fixed;top:0;left:0;bottom:0;
+  z-index:1040;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent;transition:transform .25s ease}
+#sidebar::-webkit-scrollbar{width:6px}
+#sidebar::-webkit-scrollbar-thumb{background:rgba(255,255,255,.22);border-radius:999px}
+#sidebar::-webkit-scrollbar-track{background:transparent}
 #sidebar .brand{padding:1.1rem 1.25rem;display:flex;align-items:center;gap:.75rem;color:#fff;text-decoration:none;
   font-weight:700;font-size:1.1rem;border-bottom:1px solid rgba(255,255,255,.07)}
 .brand-mark{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;color:#fff;font-size:1.15rem;
-  background:linear-gradient(135deg,#2dd4bf,#0d9488);box-shadow:0 6px 16px rgba(13,148,136,.35)}
+  background:linear-gradient(135deg,#218C5A,#145C3D);box-shadow:0 6px 16px rgba(20,92,61,.35)}
 .brand-sub{font-size:.7rem;color:#64748b}
 #sidebar .nav-header{padding:1.1rem 1.5rem .4rem;font-size:.68rem;font-weight:600;letter-spacing:.09em;
   text-transform:uppercase;color:#64748b}
+#sidebar .nav-section-toggle{width:100%;background:transparent;border:0;display:flex;align-items:center;
+  justify-content:space-between;text-align:left;cursor:pointer;transition:color .15s}
+#sidebar .nav-section-toggle:hover{color:#cbd5e1}
+#sidebar .nav-section-toggle .nav-chevron{font-size:.7rem;transition:transform .2s ease}
+#sidebar .nav-section-toggle[aria-expanded="false"] .nav-chevron{transform:rotate(-90deg)}
 #sidebar .nav-link{position:relative;color:var(--sidebar-text);display:flex;align-items:center;gap:.8rem;
   padding:.6rem 1rem;margin:.12rem .75rem;border-radius:10px;font-weight:500;font-size:.9rem;
   transition:background .15s,color .15s}
 #sidebar .nav-link i{font-size:1.05rem;width:1.25rem;text-align:center}
 #sidebar .nav-link:hover{color:#fff;background:var(--sidebar-hover-bg)}
-#sidebar .nav-link.active{color:var(--sidebar-active);background:rgba(20,184,166,.14)}
+#sidebar .nav-link.active{color:var(--sidebar-active);background:rgba(33,140,90,.22)}
 #sidebar .nav-link.active::before{content:"";position:absolute;left:-.75rem;top:22%;bottom:22%;width:3px;
-  border-radius:0 3px 3px 0;background:#2dd4bf}
+  border-radius:0 3px 3px 0;background:#7CE0AE}
 
 #content{margin-left:var(--sidebar-width);padding:0 var(--pc-gutter) 2rem;min-height:100vh}
 .topbar{position:sticky;top:0;z-index:1030;display:flex;justify-content:space-between;align-items:center;gap:1rem;
@@ -198,3 +206,9 @@ a.cell-title:hover{color:var(--pc-primary)}
 .qr-section-label{font-size:.72rem;letter-spacing:.08em;color:var(--pc-primary);font-weight:700;text-transform:uppercase}
 .qr-toast{background-color:var(--pc-ink);color:#fff}
 .receipt-wrap{max-width:640px}
+.desc-truncate{max-width:320px}
+.clinic-logo-thumb{height:48px}
+.col-chk{width:36px}
+.col-qty{width:90px}
+.col-disc{width:110px}
+.text-xs{font-size:.75rem}

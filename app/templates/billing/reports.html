@@ -1,23 +1,17 @@
 {% extends "base.html" %}
+{% from "macros/ui.html" import page_header %}
 {% block title %}Billing Reports{% endblock %}
 
 {% block content %}
 <div class="container-fluid px-0">
-  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 d-print-none">
-    <div>
-      <div class="dashboard-eyebrow mb-1">Financial Analytics</div>
-      <h2 class="font-serif mb-0">
-        {% if report_type == 'daily_closing' %}Daily Closing Report
-        {% elif report_type == 'aging' %}Accounts Receivable Aging
-        {% else %}Revenue Breakdown{% endif %}
-      </h2>
-    </div>
-    <div class="d-flex gap-2 flex-wrap">
+  <div class="d-print-none">
+    {% set rtitle = 'Daily Closing Report' if report_type == 'daily_closing' else ('Accounts Receivable Aging' if report_type == 'aging' else 'Revenue Breakdown') %}
+    {% call page_header(rtitle, 'Financial analytics and reconciliation') %}
       <a href="{{ url_for('billing.daily_closing_report') }}" class="btn btn-sm {% if report_type == 'daily_closing' %}btn-primary{% else %}btn-outline-primary{% endif %}">Daily Closing</a>
       <a href="{{ url_for('billing.aging_report') }}" class="btn btn-sm {% if report_type == 'aging' %}btn-primary{% else %}btn-outline-primary{% endif %}">Aging</a>
       <a href="{{ url_for('billing.revenue_report') }}" class="btn btn-sm {% if report_type == 'revenue' %}btn-primary{% else %}btn-outline-primary{% endif %}">Revenue</a>
       <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer me-1"></i> Print</button>
-    </div>
+    {% endcall %}
   </div>
 
   {% if report_type == 'daily_closing' %}

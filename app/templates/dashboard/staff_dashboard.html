@@ -8,6 +8,13 @@
   <a href="{{ url_for('appointments.create') }}" class="btn btn-primary"><i class="bi bi-calendar-plus me-1"></i> New appointment</a>
 {% endcall %}
 
+{% if unresolved_reschedules_count %}
+<div class="alert alert-warning d-flex justify-content-between align-items-center mb-4">
+  <div><i class="bi bi-exclamation-circle-fill me-2"></i><strong>{{ unresolved_reschedules_count }}</strong> unresolved appointment reschedule case(s) require tracking or follow-up.</div>
+  <a href="{{ url_for('appointments.unresolved_reschedules') }}" class="btn btn-sm btn-warning fw-semibold">View Unresolved Queue</a>
+</div>
+{% endif %}
+
 <div class="row g-3 mb-4">
   <div class="col-6 col-md-3">{{ stat_tile('ticket-perforated', 'Active queue', queue_tokens|length, 'primary', 'Waiting room', url_for('appointments.index')) }}</div>
   <div class="col-6 col-md-3">{{ stat_tile('calendar-day', 'Appointments today', today_appointments_count, 'info', 'Scheduled visits', url_for('appointments.index')) }}</div>
@@ -43,7 +50,11 @@
                 </div>
               </td>
               <td>Dr. {{ apt.doctor.last_name }}</td>
-              <td>{{ status_badge(apt.status) }}</td>
+              <td>
+                {{ status_badge(apt.status) }}
+                {% if apt.needs_reassignment %}<span class="badge-soft badge-soft-warning ms-1">Needs reassignment</span>{% endif %}
+                {% if apt.is_override %}<span class="badge-soft badge-soft-danger ms-1">Override</span>{% endif %}
+              </td>
               <td class="text-end">
                 <a href="{{ url_for('appointments.view', id=apt.id) }}" class="btn btn-sm btn-outline-secondary">Open</a>
                 {% if apt.status == 'Completed' %}

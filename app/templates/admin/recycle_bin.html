@@ -10,7 +10,7 @@
 <div class="card">
   <div class="toolbar border-bottom">
     <div class="pill-tabs" role="tablist">
-      {% for key, label in [('pets','Pets'),('owners','Owners'),('appointments','Appointments'),('invoices','Invoices'),('medicines','Medicines'),('records','Medical Records')] %}
+      {% for key, label in [('pets','Pets'),('owners','Owners'),('appointments','Appointments'),('invoices','Invoices'),('medicines','Medicines'),('records','Medical Records'),('users','Users')] %}
         <a href="{{ url_for('admin.recycle_bin', tab=key) }}" class="{{ 'active' if current_tab == key }}">
           {{ label }} <span class="recycle-bin-badge ms-1">{{ counts[key] }}</span>
         </a>
@@ -33,6 +33,7 @@
             {% elif current_tab == 'invoices' %}{{ item.invoice_number }} ({{ currency }} {{ "%.2f"|format(item.total_amount) }})
             {% elif current_tab == 'medicines' %}{{ item.name }} ({{ item.category }})
             {% elif current_tab == 'records' %}Record for {{ item.pet.name }} - {{ item.chief_complaint or 'Consultation' }}
+            {% elif current_tab == 'users' %}{{ item.first_name }} {{ item.last_name }} (@{{ item.username }})
             {% endif %}
           </td>
           <td class="tabular cell-sub">{{ item.deleted_at.strftime('%b %d, %Y %H:%M UTC') if item.deleted_at else 'Unknown' }}</td>

@@ -65,8 +65,8 @@ def test_clinic_self_signup_and_trial_initialization(client, app):
         assert clinic.trial_ends_at is not None
         trial_end = clinic.trial_ends_at if clinic.trial_ends_at.tzinfo else clinic.trial_ends_at.replace(tzinfo=UTC)
         assert trial_end > datetime.now(UTC)
-        assert clinic.max_pets == 100
-        assert clinic.max_users == 3
+        assert clinic.effective_max_pets == 100
+        assert clinic.effective_max_users == 3
 
         admin_user = User.query.filter_by(email='admin@isbvet.com').first()
         assert admin_user is not None
@@ -144,8 +144,10 @@ def test_plan_activation_restores_access(client, app):
         updated_clinic = db.session.get(Clinic, clinic_id)
         assert updated_clinic.subscription_plan == 'Professional'
         assert updated_clinic.subscription_status == 'active'
-        assert updated_clinic.max_pets == 1000
-        assert updated_clinic.max_users == 10
+        assert updated_clinic.effective_max_pets == 1000
+        assert updated_clinic.effective_max_users == 10
+        assert updated_clinic.max_pets is None
+        assert updated_clinic.max_users is None
         assert updated_clinic.is_subscription_active() is True
 
     # Now accessing regular clinical dashboard succeeds

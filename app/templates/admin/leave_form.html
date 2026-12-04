@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from 'macros/ui.html' import page_header %}
+{% block title %}Add Doctor Leave{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    {% call page_header('Add Doctor Leave / Day Off', 'Block out dates when a doctor is unavailable for regular clinic shifts.') %}
+      <a href="{{ url_for('admin.staff') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Back to Staff
+      </a>
+    {% endcall %}
+
+    <form method="POST" novalidate>
+      {{ form.hidden_tag() }}
+
+      <div class="card mb-4">
+        <div class="card-header">
+          <i class="bi bi-calendar-x text-primary me-1"></i> Leave Details
+        </div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label required">{{ form.doctor_id.label.text }}</label>
+              {{ form.doctor_id(class="form-select" + (" is-invalid" if form.doctor_id.errors else "")) }}
+              {% for err in form.doctor_id.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label required">{{ form.start_date.label.text }}</label>
+              {{ form.start_date(class="form-control" + (" is-invalid" if form.start_date.errors else "")) }}
+              {% for err in form.start_date.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label required">{{ form.end_date.label.text }}</label>
+              {{ form.end_date(class="form-control" + (" is-invalid" if form.end_date.errors else "")) }}
+              {% for err in form.end_date.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+
+            <div class="col-12">
+              <label class="form-label">{{ form.reason.label.text }}</label>
+              {{ form.reason(class="form-control", placeholder="e.g. Annual leave, Conference, Sick day") }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <a href="{{ url_for('admin.staff') }}" class="btn btn-outline-secondary">Cancel</a>
+        {{ form.submit(class="btn btn-primary px-4") }}
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

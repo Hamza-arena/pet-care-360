@@ -24,28 +24,46 @@
             <div class="col-12">
               <div class="d-flex justify-content-between align-items-center mb-1">
                 {{ form.pet_id.label(class="form-label required mb-0") }}
+                {% if current_user.has_role('User') %}
+                <a href="{{ url_for('pets.create') }}" class="btn btn-sm btn-outline-primary py-0 px-2">
+                  <i class="bi bi-plus-circle"></i> + Register a pet
+                </a>
+                {% else %}
                 <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" data-quick-register-trigger="pet" data-quick-register-target="#pet_id">
                   <i class="bi bi-plus-circle"></i> + New pet
                 </button>
+                {% endif %}
               </div>
-              {{ lookup_field(form.pet_id, 'pet', placeholder='Search existing pet, owner, or phone...', css_class='form-select' + (' is-invalid' if form.pet_id.errors else ''), quick_register='pet') }}
+              {% if current_user.has_role('User') %}
+                {{ form.pet_id(class="form-select" + (" is-invalid" if form.pet_id.errors else "")) }}
+              {% else %}
+                {{ lookup_field(form.pet_id, 'pet', placeholder='Search existing pet, owner, or phone...', css_class='form-select' + (' is-invalid' if form.pet_id.errors else ''), quick_register='pet') }}
+              {% endif %}
               {% for err in form.pet_id.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
             </div>
 
             <div class="col-md-6">
-              {{ form.doctor_id.label(class="form-label") }}
+              {{ form.doctor_id.label(class="form-label required") }}
               {{ lookup_field(form.doctor_id, 'doctor', mode='client', placeholder='Select doctor...') }}
+              {% for err in form.doctor_id.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
             </div>
 
             <div class="col-md-6">
-              {{ form.clinic_id.label(class="form-label") }}
+              {{ form.clinic_id.label(class="form-label required") }}
               {{ lookup_field(form.clinic_id, 'clinic', mode='client', placeholder='Select clinic...') }}
             </div>
 
-            <div class="col-12">
-              {{ form.appointment_type_id.label(class="form-label") }}
+            <div class="col-md-6">
+              {{ form.appointment_type_id.label(class="form-label required") }}
               {{ lookup_field(form.appointment_type_id, 'appointment_type', mode='client', placeholder='Select visit type...') }}
             </div>
+
+            {% if not current_user.has_role('User') %}
+            <div class="col-md-6">
+              {{ form.room_id.label(class="form-label") }}
+              {{ form.room_id(class="form-select") }}
+            </div>
+            {% endif %}
 
             <div class="col-md-6">
               {{ form.appointment_date.label(class="form-label required") }}
@@ -59,6 +77,17 @@
               {% for err in form.appointment_time.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
             </div>
 
+            {% if free_slots %}
+            <div class="col-12">
+              <div class="alert alert-info py-2 px-3 small mb-0">
+                <span class="fw-semibold me-2">Next free slots for this doctor:</span>
+                {% for slot_t in free_slots %}
+                  <button type="button" class="btn btn-sm btn-outline-primary me-1 mb-1 js-pick-slot" data-time="{{ slot_t }}">{{ slot_t }}</button>
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
+
             <div class="col-12">
               <div id="scheduleHint" class="alert alert-warning py-2 px-3 small d-none mb-0" role="alert">
                 <i class="bi bi-exclamation-triangle me-1"></i>
@@ -66,15 +95,49 @@
               </div>
             </div>
 
+            <div class="col-12 d-none" id="slotPickerBox">
+              <label class="form-label">Available Time Slots</label>
+              <div id="slotPickerGrid" class="d-flex flex-wrap gap-2"></div>
+              <div class="form-text small">Click a free slot to fill the time field, or type any custom time above.</div>
+            </div>
+
+            <div class="col-12 d-none" id="recommendationsPanel">
+              <div class="rounded-4 p-3 p-md-4 border" style="background-color: #F4FAF5; border-color: #BCE0CC !important;">
+                <div class="d-flex align-items-start gap-2 mb-3">
+                  <i class="bi bi-lightbulb-fill text-success fs-5"></i>
+                  <div>
+                    <h6 class="fw-bold mb-1" style="color: #145C3D;" id="recHeading">Doctor Unavailable — Recommended Alternatives</h6>
+                    <p class="small text-muted mb-0" id="recReason"></p>
+                  </div>
+                </div>
+                <div class="row g-3" id="recOptionsGrid"></div>
+              </div>
+            </div>
+
             <div class="col-12">
-              {{ form.reason.label(class="form-label") }}
-              {{ form.reason(class="form-control", rows=2, placeholder="Primary symptoms or reason for visit...") }}
+              {{ form.reason.label(class="form-label required") }}
+              {{ form.reason(class="form-control" + (" is-invalid" if form.reason.errors else ""), rows=2, placeholder="Primary symptoms or reason for visit...") }}
+              {% for err in form.reason.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
             </div>
 
             <div class="col-12">
               {{ form.notes.label(class="form-label") }}
               {{ form.notes(class="form-control", rows=2, placeholder="Special instructions, cage requirements, etc...") }}
             </div>
+
+            {% if current_user.has_role('Admin') or current_user.has_role('Doctor') %}
+            <div class="col-12 border-top pt-3">
+              <div class="form-check form-switch mb-2">
+                {{ form.is_override(class="form-check-input", id="overrideSwitch") }}
+                {{ form.is_override.label(class="form-check-label fw-semibold text-danger", for="overrideSwitch") }}
+              </div>
+              <div id="overrideReasonWrap" class="{% if not form.is_override.data %}d-none{% endif %}">
+                {{ form.override_reason.label(class="form-label required") }}
+                {{ form.override_reason(class="form-control" + (" is-invalid" if form.override_reason.errors else ""), placeholder="Reason for emergency double-booking...") }}
+                {% for err in form.override_reason.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+              </div>
+            </div>
+            {% endif %}
           </div>
         </div>
       </div>
@@ -92,19 +155,186 @@
 <script>
 document.addEventListener('DOMContentLoaded', function() {
   const doctorEl = document.getElementById('doctor_id');
+  const typeEl = document.getElementById('appointment_type_id');
   const dateEl = document.getElementById('appointment_date');
   const timeEl = document.getElementById('appointment_time');
   const hintBox = document.getElementById('scheduleHint');
   const hintText = document.getElementById('scheduleHintText');
+  const slotBox = document.getElementById('slotPickerBox');
+  const slotGrid = document.getElementById('slotPickerGrid');
+  const overrideSwitch = document.getElementById('overrideSwitch');
+  const overrideWrap = document.getElementById('overrideReasonWrap');
+  const excludeId = "{{ appointment.id if appointment else '' }}";
 
-  if (!doctorEl || !dateEl || !hintBox || !hintText) return;
+  if (overrideSwitch && overrideWrap) {
+    overrideSwitch.addEventListener('change', function() {
+      overrideWrap.classList.toggle('d-none', !overrideSwitch.checked);
+    });
+  }
+
+  document.querySelectorAll('.js-pick-slot').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      if (timeEl) timeEl.value = btn.getAttribute('data-time');
+      checkSchedule();
+    });
+  });
+
+  const recPanel = document.getElementById('recommendationsPanel');
+  const recReason = document.getElementById('recReason');
+  const recGrid = document.getElementById('recOptionsGrid');
+
+  function setFieldValue(el, val) {
+    if (!el) return;
+    if (el.tomselect) {
+      el.tomselect.setValue(String(val));
+    } else {
+      el.value = String(val);
+      el.dispatchEvent(new Event('change'));
+    }
+  }
+
+  function loadRecommendations() {
+    if (!doctorEl || !dateEl || !recPanel || !recGrid) return;
+    const doctorId = doctorEl.value;
+    const dateVal = dateEl.value;
+    const typeVal = typeEl ? typeEl.value : '';
+    const timeVal = timeEl ? timeEl.value : '';
+    if (!doctorId || !dateVal) {
+      recPanel.classList.add('d-none');
+      return;
+    }
+    const params = new URLSearchParams({ doctor_id: doctorId, date: dateVal, type_id: typeVal, time: timeVal });
+    if (excludeId) params.set('exclude_id', excludeId);
+
+    fetch("{{ url_for('appointments.api_recommendations') }}?" + params.toString())
+      .then(r => r.json())
+      .then(data => {
+        if (!data || !data.unavailable_reason) {
+          recPanel.classList.add('d-none');
+          return;
+        }
+        recReason.textContent = data.unavailable_reason;
+        recGrid.innerHTML = '';
+
+        // Option C: Same-day other slots
+        if (data.same_day_slots && data.same_day_slots.length) {
+          const col = document.createElement('div');
+          col.className = 'col-12';
+          const card = document.createElement('div');
+          card.className = 'bg-white border rounded-3 p-3';
+          card.innerHTML = '<div class="fw-semibold small text-success mb-2"><i class="bi bi-clock me-1"></i>Keep Same Doctor — Other Times Today</div>';
+          const wrap = document.createElement('div');
+          wrap.className = 'd-flex flex-wrap gap-2';
+          data.same_day_slots.slice(0, 8).forEach(t => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn btn-sm btn-outline-primary';
+            b.textContent = t;
+            b.addEventListener('click', () => {
+              if (timeEl) timeEl.value = t;
+              checkSchedule();
+            });
+            wrap.appendChild(b);
+          });
+          card.appendChild(wrap);
+          col.appendChild(card);
+          recGrid.appendChild(col);
+        }
+
+        // Option A: Alternative Doctors
+        const docCol = document.createElement('div');
+        docCol.className = 'col-md-6';
+        const docCard = document.createElement('div');
+        docCard.className = 'bg-white border rounded-3 p-3 h-100';
+        docCard.innerHTML = '<div class="fw-semibold small text-success mb-2"><i class="bi bi-person-check me-1"></i>Choose Another Available Doctor</div>';
+        if (data.alternative_doctors && data.alternative_doctors.length) {
+          data.alternative_doctors.slice(0, 3).forEach(d => {
+            const item = document.createElement('div');
+            item.className = 'border-top pt-2 mt-2';
+            const title = document.createElement('div');
+            title.className = 'fw-semibold small';
+            title.textContent = d.name + (d.specialization ? (' · ' + d.specialization) : '');
+            item.appendChild(title);
+            const btnRow = document.createElement('div');
+            btnRow.className = 'd-flex flex-wrap gap-1 mt-1';
+            d.slots.slice(0, 4).forEach(t => {
+              const b = document.createElement('button');
+              b.type = 'button';
+              b.className = 'btn btn-sm btn-outline-primary py-0 px-2';
+              b.textContent = t;
+              b.addEventListener('click', () => {
+                if (timeEl) timeEl.value = t;
+                setFieldValue(doctorEl, d.id);
+              });
+              btnRow.appendChild(b);
+            });
+            item.appendChild(btnRow);
+            docCard.appendChild(item);
+          });
+        } else {
+          const empty = document.createElement('div');
+          empty.className = 'small text-muted';
+          empty.textContent = 'No other eligible doctors available on this date.';
+          docCard.appendChild(empty);
+        }
+        docCol.appendChild(docCard);
+        recGrid.appendChild(docCol);
+
+        // Option B: Next Available Dates
+        const dateCol = document.createElement('div');
+        dateCol.className = 'col-md-6';
+        const dateCard = document.createElement('div');
+        dateCard.className = 'bg-white border rounded-3 p-3 h-100';
+        dateCard.innerHTML = '<div class="fw-semibold small text-success mb-2"><i class="bi bi-calendar-event me-1"></i>Next Available Dates (Same Doctor)</div>';
+        if (data.next_available_dates && data.next_available_dates.length) {
+          data.next_available_dates.slice(0, 3).forEach(nd => {
+            const item = document.createElement('div');
+            item.className = 'border-top pt-2 mt-2';
+            const title = document.createElement('div');
+            title.className = 'fw-semibold small';
+            title.textContent = nd.label;
+            item.appendChild(title);
+            const btnRow = document.createElement('div');
+            btnRow.className = 'd-flex flex-wrap gap-1 mt-1';
+            nd.slots.slice(0, 4).forEach(t => {
+              const b = document.createElement('button');
+              b.type = 'button';
+              b.className = 'btn btn-sm btn-outline-primary py-0 px-2';
+              b.textContent = t;
+              b.addEventListener('click', () => {
+                if (timeEl) timeEl.value = t;
+                if (dateEl) {
+                  dateEl.value = nd.date;
+                  dateEl.dispatchEvent(new Event('change'));
+                }
+              });
+              btnRow.appendChild(b);
+            });
+            item.appendChild(btnRow);
+            dateCard.appendChild(item);
+          });
+        } else {
+          const empty = document.createElement('div');
+          empty.className = 'small text-muted';
+          empty.textContent = 'No upcoming slots in the next 14 days.';
+          dateCard.appendChild(empty);
+        }
+        dateCol.appendChild(dateCard);
+        recGrid.appendChild(dateCol);
+
+        recPanel.classList.remove('d-none');
+      })
+      .catch(() => recPanel.classList.add('d-none'));
+  }
 
   function checkSchedule() {
+    if (!doctorEl || !dateEl || !hintBox || !hintText) return;
     const doctorId = doctorEl.value;
     const dateVal = dateEl.value;
     const timeVal = timeEl ? timeEl.value : '';
     if (!doctorId || !dateVal) {
       hintBox.classList.add('d-none');
+      if (recPanel) recPanel.classList.add('d-none');
       return;
     }
     const params = new URLSearchParams({ doctor_id: doctorId, date: dateVal, time: timeVal });
@@ -114,17 +344,67 @@ document.addEventListener('DOMContentLoaded', function() {
         if (data && data.warning) {
           hintText.textContent = data.warning;
           hintBox.classList.remove('d-none');
+          loadRecommendations();
         } else {
           hintBox.classList.add('d-none');
+          if (recPanel) recPanel.classList.add('d-none');
         }
       })
       .catch(() => hintBox.classList.add('d-none'));
   }
 
-  doctorEl.addEventListener('change', checkSchedule);
-  dateEl.addEventListener('change', checkSchedule);
+  function loadSlots() {
+    if (!doctorEl || !dateEl || !slotBox || !slotGrid) return;
+    const doctorId = doctorEl.value;
+    const dateVal = dateEl.value;
+    const typeVal = typeEl ? typeEl.value : '';
+    if (!doctorId || !dateVal) {
+      slotBox.classList.add('d-none');
+      return;
+    }
+    const params = new URLSearchParams({ doctor_id: doctorId, date: dateVal, type_id: typeVal });
+    if (excludeId) params.set('exclude_id', excludeId);
+
+    fetch("{{ url_for('appointments.slots') }}?" + params.toString())
+      .then(r => r.json())
+      .then(data => {
+        slotGrid.innerHTML = '';
+        if (!data || !data.slots || !data.slots.length) {
+          slotBox.classList.add('d-none');
+          return;
+        }
+        data.slots.forEach(function(s) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = s.time;
+          if (s.available) {
+            btn.className = 'btn btn-sm ' + (timeEl && timeEl.value === s.time ? 'btn-primary' : 'btn-outline-primary');
+            btn.addEventListener('click', function() {
+              if (timeEl) timeEl.value = s.time;
+              slotGrid.querySelectorAll('button:not(:disabled)').forEach(b => {
+                b.className = 'btn btn-sm btn-outline-primary';
+              });
+              btn.className = 'btn btn-sm btn-primary';
+              checkSchedule();
+            });
+          } else {
+            btn.className = 'btn btn-sm btn-outline-secondary';
+            btn.disabled = true;
+            btn.title = s.reason || 'Booked';
+          }
+          slotGrid.appendChild(btn);
+        });
+        slotBox.classList.remove('d-none');
+      })
+      .catch(() => slotBox.classList.add('d-none'));
+  }
+
+  if (doctorEl) doctorEl.addEventListener('change', function() { checkSchedule(); loadSlots(); });
+  if (dateEl) dateEl.addEventListener('change', function() { checkSchedule(); loadSlots(); });
+  if (typeEl) typeEl.addEventListener('change', loadSlots);
   if (timeEl) timeEl.addEventListener('change', checkSchedule);
   checkSchedule();
+  loadSlots();
 });
 </script>
 {% endblock %}

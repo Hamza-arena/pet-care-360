@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from app.extensions import db
 from app.models import Clinic, Owner, Pet, Role, Species, User, UserRole
 
@@ -215,7 +217,7 @@ def test_csrf_enforced_and_e2e_appointment_with_quick_created_pet(app, client):
         'doctor_id': str(ids['doc']),
         'clinic_id': str(ids['c']),
         'appointment_type_id': str(ids['apt_type']),
-        'appointment_date': date.today().isoformat(),
+        'appointment_date': (date.today() + timedelta(days=1)).isoformat(),
         'appointment_time': '14:30',
         'reason': 'Walk-in checkup',
     }, follow_redirects=False)

@@ -18,6 +18,7 @@ from wtforms import (
 from wtforms.validators import DataRequired, Email, EqualTo, Length, NumberRange, Optional
 from wtforms.widgets import CheckboxInput, ListWidget
 
+from app.models.clinic import EXCEPTION_TYPE_CHOICES
 from app.utils.staff import WEEKDAY_CHOICES
 
 
@@ -105,6 +106,7 @@ class ClinicSettingsForm(FlaskForm):
     tax_rate = FloatField('Default Tax Rate %', validators=[NumberRange(min=0, max=100)], default=0.0)
     invoice_prefix = StringField('Invoice Prefix', validators=[DataRequired(), Length(max=15)], default='INV-')
     appointment_slot_length = IntegerField('Default Appointment Slot (Minutes)', validators=[DataRequired(), NumberRange(min=5, max=180)], default=30)
+    cancellation_notice_hours = IntegerField('Minimum Cancellation Notice (Hours)', validators=[Optional(), NumberRange(min=0, max=168)], default=0)
     working_hours_start = TimeField('Clinic Opening Time', validators=[Optional()])
     working_hours_end = TimeField('Clinic Closing Time', validators=[Optional()])
     receipt_footer = TextAreaField('Receipt Footer Notice / Instructions', validators=[Optional()])
@@ -201,3 +203,27 @@ class DoctorScheduleForm(FlaskForm):
         validators=[Optional()],
     )
     submit = SubmitField('Save Schedule')
+
+
+class DoctorLeaveForm(FlaskForm):
+    doctor_id = SelectField('Doctor', coerce=int, validators=[DataRequired()])
+    start_date = DateField('Start Date', validators=[DataRequired()])
+    end_date = DateField('End Date', validators=[DataRequired()])
+    reason = StringField('Reason / Notes', validators=[Optional(), Length(max=255)])
+    submit = SubmitField('Save Leave')
+
+
+class ScheduleExceptionForm(FlaskForm):
+    doctor_id = SelectField('Doctor (or Clinic-Wide)', coerce=int, validators=[Optional()], default=0)
+    exception_type = SelectField('Exception Type', choices=EXCEPTION_TYPE_CHOICES, validators=[DataRequired()])
+    start_date = DateField('Start Date', validators=[DataRequired()])
+    end_date = DateField('End Date', validators=[DataRequired()])
+    start_time = TimeField('Start Time', validators=[Optional()])
+    end_time = TimeField('End Time', validators=[Optional()])
+    reason = StringField('Reason / Notes', validators=[Optional(), Length(max=255)])
+    submit = SubmitField('Save Exception')
+
+
+class ExceptionReviewForm(FlaskForm):
+    review_notes = StringField('Review Notes (Optional)', validators=[Optional(), Length(max=255)])
+    submit = SubmitField('Confirm')

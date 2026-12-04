@@ -1,22 +1,14 @@
 {% extends "base.html" %}
+{% from "macros/ui.html" import page_header, status_badge, empty_state %}
 {% block title %}Services & Price List{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-  <!-- Page Header -->
-  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-    <div>
-      <h3 class="fw-bold mb-1">
-        <i class="bi bi-tags-fill text-primary me-2"></i> Services & Master Price List
-      </h3>
-      <p class="text-muted small mb-0">
-        Manage clinic services, procedures, consultation fees, vaccinations, grooming, and diagnostics.
-      </p>
-    </div>
-    <a href="{{ url_for('admin.create_service') }}" class="btn btn-primary shadow-sm">
+<div class="container-fluid px-0">
+  {% call page_header('Services & Master Price List', 'Manage clinic services, procedures, consultation fees, vaccinations, grooming, and diagnostics.') %}
+    <a href="{{ url_for('admin.create_service') }}" class="btn btn-primary">
       <i class="bi bi-plus-circle-fill me-1"></i> Add New Service
     </a>
-  </div>
+  {% endcall %}
 
   <!-- Search & Filter Card -->
   <div class="card shadow-sm border-0 mb-4 rounded-3">
@@ -53,8 +45,8 @@
     <div class="card-body p-0">
       {% if services %}
       <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light">
+        <table class="table table-modern align-middle mb-0">
+          <thead>
             <tr>
               <th>Service Name</th>
               <th>Code</th>
@@ -67,33 +59,28 @@
           </thead>
           <tbody>
             {% for srv in services %}
-            <tr class="{% if not srv.is_active %}table-light opacity-75{% endif %}">
+            <tr class="{% if not srv.is_active %}opacity-75{% endif %}">
               <td>
                 <div class="fw-bold">{{ srv.name }}</div>
                 {% if srv.description %}
-                <small class="text-muted d-block text-truncate" style="max-width: 320px;">{{ srv.description }}</small>
+                <small class="text-muted d-block text-truncate desc-truncate">{{ srv.description }}</small>
                 {% endif %}
               </td>
               <td>
-                <span class="badge bg-light text-dark border font-monospace">{{ srv.code or '-' }}</span>
+                <span class="badge-soft tone-neutral font-monospace">{{ srv.code or '-' }}</span>
               </td>
               <td>
-                <span class="badge {% if srv.category == 'Consultation' %}bg-primary{% elif srv.category == 'Vaccination' %}bg-success{% elif srv.category == 'Surgery' %}bg-danger{% elif srv.category == 'Grooming' %}bg-info text-dark{% elif srv.category == 'Boarding' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
-                  {{ srv.category }}
-                </span>
+                {% set cat_tones = {'Consultation': 'primary', 'Vaccination': 'success', 'Surgery': 'danger', 'Grooming': 'info', 'Boarding': 'warning'} %}
+                <span class="badge-soft tone-{{ cat_tones.get(srv.category, 'neutral') }}">{{ srv.category }}</span>
               </td>
               <td>
                 <span class="text-muted small"><i class="bi bi-clock me-1"></i>{{ srv.duration_minutes }} mins</span>
               </td>
               <td>
-                <span class="fw-bold text-success">{{ currency }} {{ "%.2f"|format(srv.price) }}</span>
+                <span class="fw-bold text-success tabular-nums">{{ currency }} {{ "%.2f"|format(srv.price) }}</span>
               </td>
               <td>
-                {% if srv.is_active %}
-                <span class="badge bg-success">Active</span>
-                {% else %}
-                <span class="badge bg-secondary">Inactive</span>
-                {% endif %}
+                {{ status_badge('Active' if srv.is_active else 'Inactive') }}
               </td>
               <td class="text-end">
                 <a href="{{ url_for('admin.edit_service', id=srv.id) }}" class="btn btn-sm btn-outline-primary me-1" title="Edit Service">
@@ -118,14 +105,11 @@
         </table>
       </div>
       {% else %}
-      <div class="text-center py-5">
-        <i class="bi bi-tags fs-1 text-muted d-block mb-3"></i>
-        <h5 class="fw-bold text-muted">No services found in price list</h5>
-        <p class="text-muted small">Add clinical consultations, vaccinations, surgery procedures, grooming, or boarding services.</p>
-        <a href="{{ url_for('admin.create_service') }}" class="btn btn-primary mt-2">
+      {% call empty_state('tags', 'No services found in price list', 'Add clinical consultations, vaccinations, surgery procedures, grooming, or boarding services.') %}
+        <a href="{{ url_for('admin.create_service') }}" class="btn btn-primary">
           <i class="bi bi-plus-circle-fill me-1"></i> Add Service
         </a>
-      </div>
+      {% endcall %}
       {% endif %}
     </div>
   </div>

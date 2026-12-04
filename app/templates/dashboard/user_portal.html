@@ -4,9 +4,28 @@
 
 {% block content %}
 {% call page_header('Welcome back, ' ~ (current_user.first_name or current_user.username), clinic_name ~ ' · Your pets, appointments and invoices') %}
+  <a href="{{ url_for('appointments.notifications') }}" class="btn btn-outline-secondary">
+    <i class="bi bi-bell me-1"></i> Notifications {% if unread_notifications %}({{ unread_notifications|length }}){% endif %}
+  </a>
   <a href="{{ url_for('appointments.create') }}" class="btn btn-primary"><i class="bi bi-calendar-plus me-1"></i> New appointment</a>
   <a href="{{ url_for('auth.change_password') }}" class="btn btn-outline-secondary"><i class="bi bi-shield-lock me-1"></i> Change password</a>
 {% endcall %}
+
+{% if pending_reschedules %}
+<div class="alert alert-warning border mb-4">
+  <div class="fw-bold mb-2"><i class="bi bi-exclamation-triangle-fill me-2"></i>Action Required: Appointment Reschedule Needed</div>
+  {% for req in pending_reschedules %}
+  <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 border-top pt-2 mt-2">
+    <div class="small">
+      <strong>{{ req.appointment.pet.name }}</strong> ({{ req.appointment.appointment_date.strftime('%b %d, %Y') }} at {{ req.appointment.appointment_time.strftime('%I:%M %p') }}) — {{ req.reason }}
+    </div>
+    <a href="{{ url_for('appointments.reschedule_choice', id=req.appointment_id) }}" class="btn btn-sm btn-primary flex-shrink-0">
+      Choose Alternative
+    </a>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
 
 <div class="row g-3 mb-4">
   <div class="col-6 col-md-3">{{ stat_tile('heart-pulse', 'My pets', pets|length, 'primary', 'Registered pets', url_for('pets.index')) }}</div>

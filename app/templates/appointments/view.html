@@ -40,9 +40,11 @@
       <i class="bi bi-stethoscope"></i> Start Consultation
     </a>
     {% endif %}
+    {% if not current_user.has_role('User') %}
     <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteAptModal" title="Delete appointment" aria-label="Delete appointment">
       <i class="bi bi-trash3"></i> Delete
     </button>
+    {% endif %}
   </div>
 </div>
 
@@ -65,7 +67,11 @@
 
           <dt>Owner</dt>
           <dd>
-            <a href="{{ url_for('owners.view', id=appointment.pet.owner.id) }}" class="text-decoration-none">{{ appointment.pet.owner.full_name }}</a>
+            {% if current_user.has_role('User') %}
+              <span>{{ appointment.pet.owner.full_name }}</span>
+            {% else %}
+              <a href="{{ url_for('owners.view', id=appointment.pet.owner.id) }}" class="text-decoration-none">{{ appointment.pet.owner.full_name }}</a>
+            {% endif %}
             <span class="text-muted">({{ appointment.pet.owner.phone }})</span>
           </dd>
 
@@ -88,8 +94,19 @@
           <dt>Internal Notes</dt>
           <dd>{{ appointment.notes }}</dd>
           {% endif %}
+
+          {% if appointment.status == 'Cancelled' %}
+          <dt class="text-danger">Cancelled On</dt>
+          <dd class="text-danger">
+            {{ appointment.cancelled_at.strftime('%b %d, %Y %I:%M %p') if appointment.cancelled_at else '—' }}
+            {% if appointment.canceller %}by {{ appointment.canceller.first_name or appointment.canceller.username }}{% endif %}
+          </dd>
+          <dt class="text-danger">Cancellation Reason</dt>
+          <dd>{{ appointment.cancellation_reason or 'No reason provided' }}</dd>
+          {% endif %}
         </dl>
 
+        {% if not current_user.has_role('User') %}
         <div class="border rounded-3 p-3 bg-light-subtle">
           <h6 class="fw-bold mb-2"><i class="bi bi-arrow-repeat text-primary me-1"></i> Update Appointment &amp; Queue Status</h6>
           <form method="POST" action="{{ url_for('appointments.update_status', id=appointment.id) }}" class="row g-2 align-items-end">
@@ -107,6 +124,19 @@
             </div>
           </form>
         </div>
+        {% elif appointment.status in ['Scheduled', 'Waiting', 'Checked-In'] %}
+        <div class="border rounded-3 p-3 d-flex flex-wrap justify-content-between align-items-center gap-2" style="background-color: #F4FAF5;">
+          <div class="small text-muted">Need to change your visit time or cancel?</div>
+          <div class="d-flex gap-2">
+            <a href="{{ url_for('appointments.reschedule_choice', id=appointment.id) }}" class="btn btn-sm btn-primary">
+              <i class="bi bi-calendar2-week me-1"></i> Reschedule Instead
+            </a>
+            <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancelAptModal">
+              Cancel Appointment
+            </button>
+          </div>
+        </div>
+        {% endif %}
       </div>
     </div>
   </div>
@@ -168,3 +198,50 @@
   </div>
 </div>
 {% endblock %}
+
+
+<!-- Cancel Appointment Confirmation Modal -->
+<div class="modal fade" id="cancelAptModal" tabindex="-1" aria-labelledby="cancelAptTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="POST" action="{{ url_for('appointments.cancel', id=appointment.id) }}" class="modal-content border-0 rounded-4 shadow">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header border-bottom" style="background-color: #F4FAF5;">
+        <h5 class="modal-title fw-bold" id="cancelAptTitle" style="color: #145C3D;">
+          <i class="bi bi-calendar-x me-2"></i>Confirm Appointment Cancellation
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-2">
+          Are you sure you want to cancel <strong>{{ appointment.pet.name }}</strong>'s appointment with
+          <strong>Dr. {{ appointment.doctor.first_name }} {{ appointment.doctor.last_name }}</strong> on
+          <strong>{{ appointment.appointment_date.strftime('%b %d, %Y') }}</strong> at
+          <strong>{{ appointment.appointment_time.strftime('%I:%M %p') }}</strong>?
+        </p>
+
+        <div class="alert alert-light border small mb-3">
+          <strong>Cancellation Policy:</strong>
+          {% if clinic and clinic.cancellation_notice_hours and clinic.cancellation_notice_hours > 0 %}
+            Self-cancellations require at least <strong>{{ clinic.cancellation_notice_hours }} hour(s)</strong> notice before the scheduled time.
+          {% else %}
+            Upcoming appointments may be cancelled anytime prior to the scheduled start time.
+          {% endif %}
+        </div>
+
+        <div class="mb-2">
+          <label for="cancelReasonInput" class="form-label small fw-semibold">Cancellation Reason (Optional)</label>
+          <textarea name="reason" id="cancelReasonInput" class="form-control" rows="2" maxlength="255" placeholder="e.g. Schedule conflict, pet recovered, need a different time..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer justify-content-between border-top">
+        <a href="{{ url_for('appointments.reschedule_choice', id=appointment.id) }}" class="btn btn-sm btn-outline-primary">
+          Reschedule Instead
+        </a>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Keep Appointment</button>
+          <button type="submit" class="btn btn-sm btn-danger">Confirm Cancellation</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import page_header, status_badge %}
+{% block title %}Handle Upcoming Appointments{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    {% call page_header('Upcoming Appointments for Dr. ' ~ staff_user.first_name ~ ' ' ~ staff_user.last_name, 'Choose how to handle upcoming visits before ' ~ ('recording leave for' if action_mode == 'leave' else ('removing' if action_mode == 'remove' else 'deactivating')) ~ ' this doctor.') %}
+      <a href="{{ url_for('admin.staff') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Back to Staff
+      </a>
+    {% endcall %}
+
+    <div class="alert alert-warning d-flex align-items-start gap-2 mb-4" role="alert">
+      <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+      <div>
+        <strong>{{ upcoming_appointments|length }} upcoming appointment(s)</strong> are scheduled for this doctor. You must either reassign them to another active doctor or flag them as <strong>Needs reassignment</strong> before proceeding.
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-header">
+        <i class="bi bi-calendar-event text-primary me-1"></i> Affected Upcoming Appointments
+      </div>
+      <div class="table-responsive">
+        <table class="table table-modern mb-0">
+          <thead>
+            <tr>
+              <th>Date &amp; Time</th>
+              <th>Patient</th>
+              <th>Owner</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for apt in upcoming_appointments %}
+            <tr>
+              <td class="tabular fw-semibold">{{ apt.appointment_date.strftime('%b %d, %Y') }} &bull; {{ apt.appointment_time.strftime('%I:%M %p') }}</td>
+              <td>{{ apt.pet.name if apt.pet else 'Pet #' ~ apt.pet_id }}</td>
+              <td>{{ apt.pet.owner.full_name if apt.pet and apt.pet.owner else '—' }}</td>
+              <td>{{ status_badge(apt.status) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <form method="POST" action="{{ url_for('admin.create_leave') if action_mode == 'leave' else url_for('admin.remove_staff' if action_mode == 'remove' else 'admin.deactivate_staff', id=staff_user.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% for k, v in (extra_hidden or {}).items() %}
+        <input type="hidden" name="{{ k }}" value="{{ v }}">
+      {% endfor %}
+
+      <div class="card mb-4">
+        <div class="card-header">
+          <i class="bi bi-arrow-left-right text-primary me-1"></i> Reassignment Choice
+        </div>
+        <div class="card-body">
+          {% if other_doctors %}
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="radio" name="reassignment_action" id="actionReassign" value="reassign" checked>
+            <label class="form-check-label fw-semibold" for="actionReassign">
+              Reassign all non-conflicting appointments to another active doctor
+            </label>
+            <div class="mt-2 ms-4">
+              <select name="target_doctor_id" class="form-select form-select-sm w-auto">
+                {% for d in other_doctors %}
+                  <option value="{{ d.id }}">Dr. {{ d.first_name }} {{ d.last_name }}{% if d.staff_profile and d.staff_profile.specialization %} - {{ d.staff_profile.specialization }}{% endif %}</option>
+                {% endfor %}
+              </select>
+              <div class="form-text small">Any slot that conflicts with the target doctor's schedule will be left flagged as Needs reassignment for manual handling.</div>
+            </div>
+          </div>
+          {% endif %}
+
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="reassignment_action" id="actionFlag" value="flag" {% if not other_doctors %}checked{% endif %}>
+            <label class="form-check-label fw-semibold" for="actionFlag">
+              Mark all {{ upcoming_appointments|length }} appointment(s) as "Needs reassignment" and continue
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <a href="{{ url_for('admin.staff') }}" class="btn btn-outline-secondary">Cancel</a>
+        <button type="submit" class="btn btn-danger px-4">
+          Confirm &amp; {{ 'Save Leave' if action_mode == 'leave' else ('Remove Staff' if action_mode == 'remove' else 'Deactivate Staff') }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

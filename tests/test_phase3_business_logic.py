@@ -315,7 +315,7 @@ def test_appointment_doctor_conflict_rejected(client, app):
         assert conflict is not None
         assert "Doctor schedule conflict" in conflict
 
-    # Route POST check: overlapping at 10:15 (overlaps 10:00 - 10:30) -> must abort 400
+    # Route POST check: overlapping at 10:15 (overlaps 10:00 - 10:30) -> friendly form error (HTTP 200)
     res = client.post('/appointments/new', data={
         'pet_id': pet_id,
         'doctor_id': doc_id,
@@ -325,4 +325,5 @@ def test_appointment_doctor_conflict_rejected(client, app):
         'appointment_time': '10:15',
         'reason': 'Overlapping visit',
     })
-    assert res.status_code == 400
+    assert res.status_code == 200
+    assert b"Doctor schedule conflict" in res.data

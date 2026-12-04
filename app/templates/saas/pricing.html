@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Pricing &amp; Plans - PetCare 360{% endblock %}
 
-{% block content %}
+{% macro pricing_body(plans) %}
 <div class="container py-5">
   <div class="text-center mb-5">
     <h1 class="page-title mb-2">Simple, Transparent Pricing</h1>
@@ -25,7 +25,7 @@
           </div>
           <ul class="list-unstyled text-start my-4">
             <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i> Up to <strong>{{ "{:,}".format(spec.max_pets) }}</strong> Patient Pets</li>
-            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i> Up to <strong>{{ spec.max_users }}</strong> Staff Accounts</li>
+            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i> Up to <strong>{{ spec.max_users }}</strong> Staff Users</li>
             <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i> Automated Invoicing &amp; Reminders</li>
             <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i> Multi-user RBAC &amp; Audit Trails</li>
             <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i> Daily Database Backups</li>
@@ -39,4 +39,6 @@
     {% endfor %}
   </div>
 </div>
-{% endblock %}
+{% endmacro %}
+{% block content %}{{ pricing_body(plans) }}{% endblock %}
+{% block unauthenticated_content %}{{ pricing_body(plans) }}{% endblock %}

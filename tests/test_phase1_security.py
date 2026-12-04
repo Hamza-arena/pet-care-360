@@ -140,7 +140,7 @@ def test_rate_limiter_blocks_brute_force():
 def test_rbac_unauthenticated_access(client):
     """Unauthenticated users must be redirected to login for protected pages."""
     protected_urls = [
-        '/',
+        '/dashboard',
         '/admin/recycle-bin',
         '/admin/audit-logs',
         '/admin/clinics',

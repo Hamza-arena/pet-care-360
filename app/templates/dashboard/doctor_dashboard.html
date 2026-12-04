@@ -4,6 +4,8 @@
 
 {% block content %}
 {% call page_header('Welcome, Dr. ' ~ (current_user.first_name or current_user.username), today_date.strftime('%A, %B %d, %Y') ~ ' · ' ~ clinic_name) %}
+  <a href="{{ url_for('appointments.notifications') }}" class="btn btn-outline-secondary"><i class="bi bi-bell me-1"></i> Notifications</a>
+  <a href="{{ url_for('admin.create_schedule_exception') }}" class="btn btn-outline-secondary"><i class="bi bi-calendar-range me-1"></i> Request Leave / Exception</a>
   <a href="{{ url_for('medical.create') }}" class="btn btn-primary"><i class="bi bi-file-earmark-plus me-1"></i> New medical record</a>
   <a href="{{ url_for('laboratory.create_order') }}" class="btn btn-outline-primary"><i class="bi bi-eyedropper me-1"></i> Order lab test</a>
 {% endcall %}

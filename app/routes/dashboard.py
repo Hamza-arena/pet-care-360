@@ -1,32 +1,134 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
-from flask import Blueprint, render_template, request
+from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import func
 
 from app.extensions import db
+from app.forms.public import ContactForm
 from app.models import (
     Appointment,
+    AppointmentRescheduleRequest,
+    AppointmentType,
+    Clinic,
+    ClinicService,
     Invoice,
     LabOrder,
     MedicalRecord,
     Medicine,
     MedicineBatch,
     Owner,
+    PatientNotification,
     Payment,
     Pet,
     QueueToken,
+    User,
     VaccinationRecord,
+    log_activity,
 )
-from app.utils.tenant import tenant_filter
+from app.utils.tenant import get_current_clinic, tenant_filter
 
 dashboard_bp = Blueprint('dashboard', __name__)
 
 
+def _render_public_landing(contact_form=None):
+    """Render the public clinic landing page using real database clinic, service, and team data."""
+    clinic = get_current_clinic() or Clinic.query.filter_by(is_active=True, deleted_at=None).first()
+    services = []
+    appointment_types = []
+    team_members = []
+
+    if clinic:
+        services = (
+            ClinicService.query_active()
+            .filter(
+                ClinicService.clinic_id == clinic.id,
+                ClinicService.is_active.is_(True),
+            )
+            .order_by(ClinicService.category.asc(), ClinicService.name.asc())
+            .all()
+        )
+        appointment_types = (
+            AppointmentType.query.filter(
+                AppointmentType.deleted_at.is_(None),
+            )
+            .order_by(AppointmentType.name.asc())
+            .all()
+        )
+        users = (
+            User.query.options(db.joinedload(User.staff_profile))
+            .filter(
+                User.clinic_id == clinic.id,
+                User.is_active.is_(True),
+                User.deleted_at.is_(None),
+            )
+            .order_by(User.first_name.asc(), User.last_name.asc())
+            .all()
+        )
+        for u in users:
+            role_names = [r.name for r in u.roles]
+            if any(r in ('Doctor', 'Staff', 'Receptionist', 'Nurse', 'Pharmacist') for r in role_names):
+                category = 'doctor' if 'Doctor' in role_names else 'staff'
+                display_role = 'Veterinary Doctor' if category == 'doctor' else next(
+                    (r for r in role_names if r in ('Nurse', 'Pharmacist', 'Receptionist', 'Staff')),
+                    'Clinic Staff',
+                )
+                team_members.append({
+                    'user': u,
+                    'profile': u.staff_profile,
+                    'category': category,
+                    'display_role': display_role,
+                    'full_name': f"{u.first_name or ''} {u.last_name or ''}".strip() or u.username,
+                })
+
+    if contact_form is None:
+        contact_form = ContactForm()
+
+    return render_template(
+        'landing/index.html',
+        clinic=clinic,
+        services=services,
+        appointment_types=appointment_types,
+        team_members=team_members,
+        contact_form=contact_form,
+    )
+
+
 @dashboard_bp.route('/')
-@login_required
 def index():
+    if not current_user.is_authenticated:
+        return _render_public_landing()
+    return _render_authenticated_dashboard()
+
+
+@dashboard_bp.route('/dashboard')
+@login_required
+def dashboard_home():
+    return _render_authenticated_dashboard()
+
+
+@dashboard_bp.route('/contact', methods=['POST'])
+def contact_submit():
+    form = ContactForm()
+    if form.validate_on_submit():
+        clinic = get_current_clinic() or Clinic.query.filter_by(is_active=True, deleted_at=None).first()
+        detail = (
+            f"Public contact inquiry from {form.name.data.strip()} "
+            f"({form.email.data.strip()}"
+            f"{', ' + form.phone.data.strip() if form.phone.data and form.phone.data.strip() else ''}): "
+            f"[{form.subject.data.strip()}] {form.message.data.strip()[:300]}"
+        )
+        log_activity('CONTACT_INQUIRY', 'Clinic', clinic.id if clinic else None, detail)
+        db.session.commit()
+        flash('Thank you for contacting us! Our clinic team will reply to you shortly.', 'success')
+        return redirect(url_for('dashboard.index') + '#contact')
+
+    flash('Please check the highlighted fields in the contact form and try again.', 'danger')
+    return _render_public_landing(contact_form=form), 400
+
+
+def _render_authenticated_dashboard():
     today = date.today()
 
     # Persona 1: User / Pet Owner Client Portal
@@ -72,6 +174,27 @@ def index():
                 .all()
             )
 
+        unread_notifications = (
+            PatientNotification.query
+            .filter(
+                PatientNotification.channel == 'in_app',
+                PatientNotification.status != 'read',
+                (PatientNotification.user_id == current_user.id)
+                | (PatientNotification.owner_id == (owner.id if owner else -1)),
+            )
+            .order_by(PatientNotification.created_at.desc())
+            .limit(5)
+            .all()
+        )
+        pending_reschedules = (
+            AppointmentRescheduleRequest.query
+            .filter(
+                AppointmentRescheduleRequest.appointment_id.in_([a.id for a in upcoming_appointments]),
+                AppointmentRescheduleRequest.status == 'Pending_Patient',
+            )
+            .all()
+        ) if upcoming_appointments else []
+
         return render_template(
             'dashboard/user_portal.html',
             owner=owner,
@@ -79,6 +202,8 @@ def index():
             upcoming_appointments=upcoming_appointments,
             medical_records=medical_records,
             invoices=invoices,
+            unread_notifications=unread_notifications,
+            pending_reschedules=pending_reschedules,
         )
 
     # Core Metric Counters (tenant-scoped)
@@ -181,9 +306,14 @@ def index():
 
     # Persona 2: Doctor Cockpit
     if current_user.has_role('Doctor'):
-        doc_today_appointments = [a for a in today_appointments if a.doctor_id == current_user.id]
-        if not doc_today_appointments:
-            doc_today_appointments = today_appointments
+        doc_today_appointments = [
+            a for a in today_appointments
+            if a.doctor_id == current_user.id and a.status not in ('Cancelled', 'No-Show')
+        ]
+        doc_queue_tokens = [
+            qt for qt in queue_tokens
+            if qt.appointment and qt.appointment.doctor_id == current_user.id
+        ]
 
         doc_recent_records = (
             tenant_filter(MedicalRecord.query_active(), MedicalRecord)
@@ -196,14 +326,12 @@ def index():
             .limit(6)
             .all()
         )
-        if not doc_recent_records:
-            doc_recent_records = recent_records
 
         return render_template(
             'dashboard/doctor_dashboard.html',
             today_date=today,
             today_appointments=doc_today_appointments,
-            queue_tokens=queue_tokens,
+            queue_tokens=doc_queue_tokens,
             pending_labs=pending_labs,
             recent_records=doc_recent_records,
             upcoming_vaccinations=upcoming_vaccinations,
@@ -211,15 +339,23 @@ def index():
 
     # Persona 3: Staff / Receptionist Cockpit
     if current_user.has_role('Staff') or current_user.has_role('Receptionist'):
+        active_today = [a for a in today_appointments if a.status not in ('Cancelled', 'No-Show')]
+        unresolved_reschedules_count = tenant_filter(
+            AppointmentRescheduleRequest.query.filter(
+                AppointmentRescheduleRequest.status.in_(['Pending_Patient', 'Declined'])
+            ),
+            AppointmentRescheduleRequest,
+        ).count()
         return render_template(
             'dashboard/staff_dashboard.html',
             today_date=today,
-            today_appointments=today_appointments,
-            today_appointments_count=len(today_appointments),
+            today_appointments=active_today,
+            today_appointments_count=len(active_today),
             queue_tokens=queue_tokens,
             unpaid_invoices_count=unpaid_invoices_count,
             alert_medicines=alert_medicines,
             upcoming_vaccinations=upcoming_vaccinations,
+            unresolved_reschedules_count=unresolved_reschedules_count,
         )
 
     # Persona 4: Admin Executive Overview (Default)

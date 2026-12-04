@@ -29,9 +29,10 @@
     <div class="card h-100">
       <div class="card-body">
         <div class="small text-muted text-uppercase fw-semibold">Pet Patients Quota</div>
-        <h3 class="fw-bold mt-1 mb-2">{{ pet_count }} / {{ clinic.max_pets }}</h3>
+        {% set pet_lim = clinic.effective_max_pets or 1 %}
+        <h3 class="fw-bold mt-1 mb-2">{{ pet_count }} / {{ clinic.effective_max_pets }}</h3>
         <div class="progress progress-thin">
-          <div class="progress-bar bg-primary" style="width: {{ (pet_count / clinic.max_pets * 100)|int }}%;"></div>
+          <div class="progress-bar bg-primary" style="width: {{ [100, (pet_count / pet_lim * 100)|int]|min }}%;"></div>
         </div>
       </div>
     </div>
@@ -40,10 +41,11 @@
   <div class="col-md-4">
     <div class="card h-100">
       <div class="card-body">
-        <div class="small text-muted text-uppercase fw-semibold">Staff Accounts Quota</div>
-        <h3 class="fw-bold mt-1 mb-2">{{ user_count }} / {{ clinic.max_users }}</h3>
+        <div class="small text-muted text-uppercase fw-semibold">Staff Users Quota</div>
+        {% set user_lim = clinic.effective_max_users or 1 %}
+        <h3 class="fw-bold mt-1 mb-2">{{ user_count }} / {{ clinic.effective_max_users }}</h3>
         <div class="progress progress-thin">
-          <div class="progress-bar bg-warning" style="width: {{ (user_count / clinic.max_users * 100)|int }}%;"></div>
+          <div class="progress-bar bg-warning" style="width: {{ [100, (user_count / user_lim * 100)|int]|min }}%;"></div>
         </div>
       </div>
     </div>

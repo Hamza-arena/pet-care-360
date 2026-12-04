@@ -43,8 +43,22 @@
                 —
               {% endif %}
             </td>
-            <td>{{ c.max_pets }} pets / {{ c.max_users }} users</td>
+            <td>
+              {{ c.effective_max_pets }} pets / {{ c.effective_max_users }} staff
+              {% if c.max_pets is not none or c.max_users is not none %}
+                <span class="badge-soft tone-warning ms-1">Override</span>
+              {% endif %}
+            </td>
             <td class="text-end">
+              <form method="POST" action="{{ url_for('saas.superadmin_change_plan', id=c.id) }}" class="d-inline-flex gap-1 align-items-center me-1">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select name="plan_name" class="form-select form-select-sm w-auto">
+                  {% for pname in plans.keys() %}
+                    <option value="{{ pname }}" {% if c.subscription_plan == pname %}selected{% endif %}>{{ pname }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline-primary">Set Plan</button>
+              </form>
               <form method="POST" action="{{ url_for('saas.superadmin_toggle_status', id=c.id) }}" class="d-inline">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 {% if c.subscription_status == 'suspended' %}

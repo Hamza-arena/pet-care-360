@@ -1,18 +1,13 @@
 {% extends "base.html" %}
+{% from "macros/ui.html" import page_header %}
 {% block title %}Checkout - {{ owner.full_name }}{% endblock %}
 
 {% block content %}
 <div class="container-fluid px-0">
-  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-    <div>
-      <div class="dashboard-eyebrow mb-1">Clinical Checkout</div>
-      <h2 class="font-serif mb-0">
-        {{ owner.full_name }}
-        {% if appointment %}<small class="fs-6 text-muted fw-normal">• Appointment #{{ appointment.id }} ({{ appointment.pet.name }})</small>{% endif %}
-      </h2>
-    </div>
+  {% set co_sub = ('Appointment #' ~ appointment.id ~ ' (' ~ appointment.pet.name ~ ')') if appointment else 'Clinical Checkout' %}
+  {% call page_header(owner.full_name, co_sub) %}
     <a href="{{ url_for('billing.index') }}" class="btn btn-outline-secondary btn-sm">&larr; Billing</a>
-  </div>
+  {% endcall %}
 
   <form method="POST" id="checkoutForm" onsubmit="document.getElementById('checkoutSubmitBtn').disabled=true;">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -26,15 +21,15 @@
           <div class="card-body p-0">
             {% if pending_charges %}
             <div class="table-responsive">
-              <table class="table saas-table align-middle mb-0">
+              <table class="table table-modern align-middle mb-0">
                 <thead>
                   <tr>
-                    <th style="width: 36px;"><input type="checkbox" id="chkAll" checked></th>
+                    <th class="col-chk"><input type="checkbox" id="chkAll" checked></th>
                     <th>Description</th>
                     <th>Type</th>
-                    <th style="width: 90px;">Qty</th>
+                    <th class="col-qty">Qty</th>
                     <th>Unit Price</th>
-                    <th style="width: 110px;">Line Disc.</th>
+                    <th class="col-disc">Line Disc.</th>
                     <th class="text-end">Line Total</th>
                   </tr>
                 </thead>
@@ -43,7 +38,7 @@
                   <tr class="charge-row" data-price="{{ ch.unit_price }}">
                     <td><input type="checkbox" class="form-check-input charge-chk" name="charge_ids" value="{{ ch.id }}" checked></td>
                     <td class="fw-semibold">{{ ch.description }}</td>
-                    <td><span class="badge bg-light text-dark border">{{ ch.item_type }}</span></td>
+                    <td><span class="badge-soft tone-neutral">{{ ch.item_type }}</span></td>
                     <td><input type="number" name="qty_{{ ch.id }}" value="{{ ch.quantity }}" min="1" class="form-control form-control-sm charge-qty"></td>
                     <td class="tabular-nums">{{ currency }} {{ "%.2f"|format(ch.unit_price) }}</td>
                     <td><input type="number" name="disc_{{ ch.id }}" value="0.00" min="0" step="0.01" class="form-control form-control-sm charge-disc"></td>

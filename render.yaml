@@ -1,10 +1,15 @@
+databases:
+  - name: petcare360-db
+    plan: free
+
 services:
   - type: web
     name: petcare360
     runtime: python
     plan: free
     buildCommand: bash build.sh
-    startCommand: flask db upgrade && gunicorn --bind 0.0.0.0:$PORT wsgi:app
+    startCommand: flask db upgrade && gunicorn --workers 2 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT wsgi:app
+    healthCheckPath: /healthz
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.0
@@ -12,7 +17,13 @@ services:
         value: wsgi:app
       - key: FLASK_ENV
         value: production
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: RATELIMIT_ENABLED
+        value: "true"
       - key: SECRET_KEY
         generateValue: true
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: petcare360-db
+          property: connectionString

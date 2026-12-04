@@ -236,7 +236,7 @@ def test_duplicate_email_username_and_plan_limit(client, app, staff_env):
         follow_redirects=True,
     )
     assert resp_limit.status_code == 200
-    assert b'Plan limit reached' in resp_limit.data
+    assert b'Staff limit reached' in resp_limit.data
     with app.app_context():
         assert User.query.filter_by(email='blocked.limit@test.com').first() is None
         clinic = db.session.get(Clinic, staff_env['clinic_id'])
@@ -300,12 +300,23 @@ def test_deactivate_reset_guards_and_cross_clinic(client, app, staff_env):
     assert client.post(f'/admin/staff/{staff_env["other_user_id"]}/deactivate').status_code == 404
     assert client.post(f'/admin/staff/{staff_env["other_user_id"]}/reset-password').status_code == 404
 
-    # Deactivate doctor + verify old appointment keeps doctor
-    client.post(f'/admin/staff/{staff_env["doctor_id"]}/deactivate', follow_redirects=True)
+    # Deactivate doctor with upcoming appointment -> prompts for reassignment first
+    resp_prompt = client.post(f'/admin/staff/{staff_env["doctor_id"]}/deactivate', follow_redirects=True)
+    assert resp_prompt.status_code == 200
+    assert b'Upcoming Appointments for Dr.' in resp_prompt.data
+
+    # Flag upcoming appointments and deactivate
+    client.post(
+        f'/admin/staff/{staff_env["doctor_id"]}/deactivate',
+        data={'reassignment_action': 'flag'},
+        follow_redirects=True,
+    )
     with app.app_context():
         doc = db.session.get(User, staff_env['doctor_id'])
         assert doc.is_active is False
-        assert db.session.get(Appointment, apt_id).doctor_id == staff_env['doctor_id']
+        apt_row = db.session.get(Appointment, apt_id)
+        assert apt_row.doctor_id == staff_env['doctor_id']
+        assert apt_row.needs_reassignment is True
         assert AuditLog.query.filter_by(entity_type='User', entity_id=doc.id, action='DEACTIVATE').first() is not None
 
     # Deactivated doctor cannot log in
@@ -509,3 +520,282 @@ def test_staff_ui_filters_and_weekday_names(client, app, staff_env):
     assert resp_docs.status_code == 200
     assert b'p12_doc' in resp_docs.data
     assert b'p12_staff' not in resp_docs.data
+
+
+def test_remove_staff_recycle_bin_and_reassign_conflicts(client, app, staff_env):
+    with app.app_context():
+        clinic = db.session.get(Clinic, staff_env['clinic_id'])
+        doc_role = Role.query.filter_by(name='Doctor').first()
+        doc2 = User.query.filter_by(email='p12_doc2@test.com').first()
+        if not doc2:
+            doc2 = User(
+                clinic_id=clinic.id,
+                email='p12_doc2@test.com',
+                username='p12_doc2',
+                first_name='Second',
+                last_name='Doc',
+                phone='03002223344',
+                is_active=True,
+            )
+            doc2.set_password('Pass1234!')
+            db.session.add(doc2)
+            db.session.flush()
+            db.session.add(UserRole(user_id=doc2.id, role_id=doc_role.id))
+
+        sp = Species.query.first() or Species(name='Canine')
+        db.session.add(sp)
+        db.session.flush()
+        apt_type = AppointmentType.query.first() or AppointmentType(name='Consult', base_fee=500, duration_minutes=30)
+        db.session.add(apt_type)
+        db.session.flush()
+        owner = Owner(clinic_id=clinic.id, first_name='Zara', last_name='Khan', phone='03005556677')
+        db.session.add(owner)
+        db.session.flush()
+        pet = Pet(owner_id=owner.id, species_id=sp.id, name='Milo', gender='Male')
+        db.session.add(pet)
+        db.session.flush()
+
+        # Book doc2 at 11:00 today (creates a conflict for reassigning 11:00 from doc1)
+        apt_doc2 = Appointment(
+            clinic_id=clinic.id,
+            pet_id=pet.id,
+            doctor_id=doc2.id,
+            appointment_type_id=apt_type.id,
+            appointment_date=date.today(),
+            appointment_time=time(11, 0),
+            status='Scheduled',
+        )
+        # Book doc1 at 11:00 (will conflict) and 14:00 (will succeed)
+        apt_conflict = Appointment(
+            clinic_id=clinic.id,
+            pet_id=pet.id,
+            doctor_id=staff_env['doctor_id'],
+            appointment_type_id=apt_type.id,
+            appointment_date=date.today(),
+            appointment_time=time(11, 0),
+            status='Scheduled',
+        )
+        apt_ok = Appointment(
+            clinic_id=clinic.id,
+            pet_id=pet.id,
+            doctor_id=staff_env['doctor_id'],
+            appointment_type_id=apt_type.id,
+            appointment_date=date.today(),
+            appointment_time=time(14, 0),
+            status='Scheduled',
+        )
+        db.session.add_all([apt_doc2, apt_conflict, apt_ok])
+        db.session.commit()
+        doc2_id = doc2.id
+        apt_conflict_id = apt_conflict.id
+        apt_ok_id = apt_ok.id
+
+    _login(client, 'p12_admin@test.com')
+
+    # Remove doc1 -> reassign to doc2
+    resp_rm = client.post(
+        f'/admin/staff/{staff_env["doctor_id"]}/remove',
+        data={'reassignment_action': 'reassign', 'target_doctor_id': doc2_id},
+        follow_redirects=True,
+    )
+    assert resp_rm.status_code == 200
+
+    with app.app_context():
+        doc1 = db.session.get(User, staff_env['doctor_id'])
+        assert doc1.is_deleted is True
+        assert doc1.is_active is False
+        assert db.session.get(Appointment, apt_ok_id).doctor_id == doc2_id
+        assert db.session.get(Appointment, apt_ok_id).needs_reassignment is False
+        assert db.session.get(Appointment, apt_conflict_id).doctor_id == staff_env['doctor_id']
+        assert db.session.get(Appointment, apt_conflict_id).needs_reassignment is True
+
+    # Appears in Recycle Bin (users tab)
+    resp_bin = client.get('/admin/recycle-bin?tab=users')
+    assert resp_bin.status_code == 200
+    assert b'p12_doc' in resp_bin.data
+
+    # Purge blocked because doc1 has appointment history
+    resp_purge = client.post(f'/admin/recycle-bin/purge/user/{staff_env["doctor_id"]}', follow_redirects=True)
+    assert b'Cannot permanently purge a user with clinical, billing, or audit history' in resp_purge.data
+
+    # Restore from Recycle Bin
+    client.post(f'/admin/recycle-bin/restore/user/{staff_env["doctor_id"]}', follow_redirects=True)
+    with app.app_context():
+        doc1 = db.session.get(User, staff_env['doctor_id'])
+        assert doc1.is_deleted is False
+        assert doc1.is_active is True
+
+
+def test_doctor_leave_crud_slots_and_reassignment(client, app, staff_env):
+    from datetime import timedelta
+    from app.models.clinic import DoctorLeave, DoctorSchedule
+    from app.utils.appointments import get_doctor_day_slots
+
+    doc_id = staff_env['doctor_id']
+    clinic_id = staff_env['clinic_id']
+    leave_day = date.today() + timedelta(days=3)
+
+    # Non-admin (Doctor) gets 403 on leave routes
+    _login(client, 'p12_doc@test.com')
+    assert client.get('/admin/leaves/new').status_code == 403
+    assert client.post('/admin/leaves/new', data={'doctor_id': doc_id}).status_code == 403
+    client.post('/auth/logout')
+
+    _login(client, 'p12_admin@test.com')
+
+    # Invalid range: end_date < start_date
+    resp_bad = client.post(
+        '/admin/leaves/new',
+        data={
+            'doctor_id': doc_id,
+            'start_date': leave_day.isoformat(),
+            'end_date': (leave_day - timedelta(days=1)).isoformat(),
+            'reason': 'Invalid',
+        },
+        follow_redirects=True,
+    )
+    assert b'End date must be on or after start date.' in resp_bad.data
+
+    # Give doc a DoctorSchedule on leave_day's weekday so slots exist before leave
+    with app.app_context():
+        sched = DoctorSchedule(
+            clinic_id=clinic_id,
+            doctor_id=doc_id,
+            day_of_week=leave_day.weekday(),
+            start_time=time(9, 0),
+            end_time=time(12, 0),
+            max_appointments=5,
+            is_available=True,
+        )
+        db.session.add(sched)
+        db.session.commit()
+        assert len(get_doctor_day_slots(clinic_id, doc_id, leave_day)) > 0
+
+    # Create valid leave
+    resp_ok = client.post(
+        '/admin/leaves/new',
+        data={
+            'doctor_id': doc_id,
+            'start_date': leave_day.isoformat(),
+            'end_date': (leave_day + timedelta(days=1)).isoformat(),
+            'reason': 'Annual Conference',
+        },
+        follow_redirects=True,
+    )
+    assert resp_ok.status_code == 200
+    assert b'Leave recorded for Dr.' in resp_ok.data
+    assert b'Annual Conference' in resp_ok.data
+
+    # Duplicate overlapping leave rejected
+    resp_dup = client.post(
+        '/admin/leaves/new',
+        data={
+            'doctor_id': doc_id,
+            'start_date': leave_day.isoformat(),
+            'end_date': leave_day.isoformat(),
+            'reason': 'Overlap',
+        },
+        follow_redirects=True,
+    )
+    assert b'already has leave recorded overlapping those dates' in resp_dup.data
+
+    # Slots endpoint & helper return empty on leave day; schedule-check warns
+    with app.app_context():
+        assert get_doctor_day_slots(clinic_id, doc_id, leave_day) == []
+        leave_row = DoctorLeave.query_active().filter_by(doctor_id=doc_id).first()
+        assert leave_row is not None
+        leave_id = leave_row.id
+
+    r_slots = client.get(f'/appointments/slots?doctor_id={doc_id}&date={leave_day.isoformat()}')
+    assert r_slots.status_code == 200
+    assert r_slots.get_json()['slots'] == []
+
+    r_chk = client.get(f'/appointments/api/schedule-check?doctor_id={doc_id}&date={leave_day.isoformat()}&time=10:00')
+    assert r_chk.status_code == 200
+    assert 'leave' in (r_chk.get_json()['warning'] or '').lower()
+
+    # strict_schedule_mode blocks booking on leave day
+    with app.app_context():
+        c1 = db.session.get(Clinic, clinic_id)
+        c1.strict_schedule_mode = True
+        sp = Species(name='Cat_L')
+        at = AppointmentType(name='Checkup_L', duration_minutes=30, base_fee=30.0)
+        db.session.add_all([sp, at])
+        db.session.flush()
+        owner = Owner(clinic_id=c1.id, first_name='Sara', last_name='Ali', phone='03007778899')
+        db.session.add(owner)
+        db.session.flush()
+        pet = Pet(owner_id=owner.id, species_id=sp.id, name='Luna', gender='Female')
+        db.session.add(pet)
+        db.session.commit()
+        pet_id, at_id = pet.id, at.id
+
+    resp_strict = client.post(
+        '/appointments/new',
+        data={
+            'pet_id': pet_id,
+            'doctor_id': doc_id,
+            'clinic_id': clinic_id,
+            'room_id': 0,
+            'appointment_type_id': at_id,
+            'appointment_date': leave_day.isoformat(),
+            'appointment_time': '10:00',
+            'reason': 'Should block',
+            'notes': '',
+        },
+        follow_redirects=True,
+    )
+    assert resp_strict.status_code == 200
+    assert b'leave' in resp_strict.data.lower()
+
+    # Delete leave -> slots return
+    resp_del = client.post(f'/admin/leaves/{leave_id}/delete', follow_redirects=True)
+    assert resp_del.status_code == 200
+    with app.app_context():
+        assert db.session.get(DoctorLeave, leave_id).is_deleted is True
+        assert len(get_doctor_day_slots(clinic_id, doc_id, leave_day)) > 0
+
+    # Create an active appointment on future_day, then add leave -> reassignment prompt + flag
+    future_day = date.today() + timedelta(days=5)
+    with app.app_context():
+        apt = Appointment(
+            clinic_id=clinic_id,
+            pet_id=pet_id,
+            doctor_id=doc_id,
+            appointment_type_id=at_id,
+            appointment_date=future_day,
+            appointment_time=time(10, 0),
+            status='Scheduled',
+        )
+        db.session.add(apt)
+        db.session.commit()
+        apt_id = apt.id
+
+    resp_prompt = client.post(
+        '/admin/leaves/new',
+        data={
+            'doctor_id': doc_id,
+            'start_date': future_day.isoformat(),
+            'end_date': future_day.isoformat(),
+            'reason': 'Sick Day',
+        },
+    )
+    assert resp_prompt.status_code == 200
+    assert b'needs_reassignment' in resp_prompt.data or b'Reassign' in resp_prompt.data
+
+    resp_flag = client.post(
+        '/admin/leaves/new',
+        data={
+            'doctor_id': doc_id,
+            'start_date': future_day.isoformat(),
+            'end_date': future_day.isoformat(),
+            'reason': 'Sick Day',
+            'reassignment_action': 'flag',
+        },
+        follow_redirects=True,
+    )
+    assert resp_flag.status_code == 200
+    assert b'Leave recorded for Dr.' in resp_flag.data
+    with app.app_context():
+        assert db.session.get(Appointment, apt_id).needs_reassignment is True
+

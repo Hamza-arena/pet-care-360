@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import page_header %}
+{% block title %}Reschedule Appointment #{{ appointment.id }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-10">
+    {% call page_header('Reschedule Appointment #' ~ appointment.id, appointment.pet.name ~ ' · Currently scheduled for ' ~ appointment.appointment_date.strftime('%b %d, %Y') ~ ' at ' ~ appointment.appointment_time.strftime('%I:%M %p')) %}
+      <a href="{{ url_for('appointments.view', id=appointment.id) }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i> Back to Appointment
+      </a>
+    {% endcall %}
+
+    <div class="alert alert-success border mb-4" style="background-color: #EAF5EE; border-color: #BCE0CC; color: #145C3D;">
+      <div class="d-flex align-items-start gap-2">
+        <i class="bi bi-info-circle-fill fs-5"></i>
+        <div>
+          <strong>{{ alternatives.doctor_name or 'Your selected doctor' }} is unavailable</strong>
+          {% if alternatives.unavailable_reason %}
+            <div class="small mt-1">{{ alternatives.unavailable_reason }}</div>
+          {% endif %}
+          <div class="small mt-1">Please choose one of the three alternatives below, or decline to request a clinic callback.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- Option A: Another Available Doctor -->
+      <div class="col-lg-6">
+        <div class="card h-100 border-success-subtle">
+          <div class="card-header fw-bold" style="background-color: #F4FAF5; color: #145C3D;">
+            <i class="bi bi-person-check me-2"></i>Option 1: Choose Another Available Doctor ({{ alternatives.date_label }})
+          </div>
+          <div class="card-body">
+            {% if alternatives.alternative_doctors %}
+              <div class="d-grid gap-3">
+                {% for doc in alternatives.alternative_doctors %}
+                <div class="border rounded-3 p-3 bg-white">
+                  <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                      <div class="fw-bold">{{ doc.name }}</div>
+                      {% if doc.specialization %}<div class="small text-success">{{ doc.specialization }}</div>{% endif %}
+                      {% if doc.qualification %}<div class="small text-muted">{{ doc.qualification }}</div>{% endif %}
+                    </div>
+                  </div>
+                  <div class="d-flex flex-wrap gap-2">
+                    {% for slot_t in doc.slots[:8] %}
+                    <form method="POST" class="d-inline">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="action" value="reschedule">
+                      <input type="hidden" name="doctor_id" value="{{ doc.id }}">
+                      <input type="hidden" name="appointment_date" value="{{ appointment.appointment_date.isoformat() }}">
+                      <input type="hidden" name="appointment_time" value="{{ slot_t }}">
+                      <button type="submit" class="btn btn-sm btn-outline-primary">{{ slot_t }}</button>
+                    </form>
+                    {% endfor %}
+                  </div>
+                </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p class="small text-muted mb-0">No other eligible doctors have open slots on {{ alternatives.date_label }}.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Option B & C: Next Available Date or Other Time Today -->
+      <div class="col-lg-6 d-flex flex-column gap-4">
+        {% if alternatives.same_day_slots %}
+        <div class="card border-success-subtle">
+          <div class="card-header fw-bold" style="background-color: #F4FAF5; color: #145C3D;">
+            <i class="bi bi-clock me-2"></i>Option 2: Keep {{ alternatives.doctor_name }} — Another Time Today
+          </div>
+          <div class="card-body d-flex flex-wrap gap-2">
+            {% for slot_t in alternatives.same_day_slots[:10] %}
+            <form method="POST" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="reschedule">
+              <input type="hidden" name="doctor_id" value="{{ appointment.doctor_id }}">
+              <input type="hidden" name="appointment_date" value="{{ appointment.appointment_date.isoformat() }}">
+              <input type="hidden" name="appointment_time" value="{{ slot_t }}">
+              <button type="submit" class="btn btn-sm btn-outline-primary">{{ slot_t }}</button>
+            </form>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="card border-success-subtle flex-grow-1">
+          <div class="card-header fw-bold" style="background-color: #F4FAF5; color: #145C3D;">
+            <i class="bi bi-calendar-event me-2"></i>Option 3: Keep {{ alternatives.doctor_name }} — Next Available Dates
+          </div>
+          <div class="card-body">
+            {% if alternatives.next_available_dates %}
+              <div class="d-grid gap-3">
+                {% for d_item in alternatives.next_available_dates %}
+                <div class="border rounded-3 p-3 bg-white">
+                  <div class="fw-semibold mb-2">{{ d_item.label }}</div>
+                  <div class="d-flex flex-wrap gap-2">
+                    {% for slot_t in d_item.slots[:6] %}
+                    <form method="POST" class="d-inline">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="action" value="reschedule">
+                      <input type="hidden" name="doctor_id" value="{{ appointment.doctor_id }}">
+                      <input type="hidden" name="appointment_date" value="{{ d_item.date }}">
+                      <input type="hidden" name="appointment_time" value="{{ slot_t }}">
+                      <button type="submit" class="btn btn-sm btn-outline-primary">{{ slot_t }}</button>
+                    </form>
+                    {% endfor %}
+                  </div>
+                </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p class="small text-muted mb-0">No upcoming dates available within the next 14 days.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Decline / Request Clinic Callback -->
+    <form method="POST" class="card mt-4">
+      <div class="card-body d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="decline">
+        <div class="flex-grow-1">
+          <div class="fw-semibold">None of these options work?</div>
+          <input type="text" name="response_note" class="form-control form-control-sm mt-2" placeholder="Optional note for reception (e.g. Prefer morning next week)">
+        </div>
+        <button type="submit" class="btn btn-outline-danger flex-shrink-0">
+          Decline &amp; Request Clinic Callback
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

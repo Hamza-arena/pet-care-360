@@ -3,18 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0d9488">
+  <meta name="theme-color" content="#145C3D">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>{% block title %}PetCare360{% endblock %} | Veterinary Hospital Management</title>
+  <title>{% block title %}{{ clinic_name }}{% endblock %} | Veterinary Care &amp; Pet Health</title>
 
-  <!-- Google Fonts (Inter) & Bootstrap 5.3 -->
+  <!-- Google Fonts (Inter & Fraunces) & Bootstrap 5.3 -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
   {% block styles %}{% endblock %}
 </head>
 <body>
@@ -71,6 +72,9 @@
       <a href="{{ url_for('patients.index') }}" class="nav-link {% if request.blueprint in ['patients', 'pets', 'owners'] %}active{% endif %}">
         <i class="bi bi-people-fill"></i> Patients
       </a>
+      <a href="{{ url_for('admin.schedule_exceptions_list') }}" class="nav-link {% if request.endpoint in ['admin.schedule_exceptions_list', 'admin.create_schedule_exception', 'admin.edit_schedule_exception'] %}active{% endif %}">
+        <i class="bi bi-calendar-range"></i> My Leave &amp; Exceptions
+      </a>
 
       {% elif current_user.has_role('Staff') or current_user.has_role('Receptionist') %}
       <!-- Staff Front Desk Navigation -->
@@ -84,6 +88,9 @@
       <a href="{{ url_for('patients.index') }}" class="nav-link {% if request.blueprint in ['patients', 'pets', 'owners'] %}active{% endif %}">
         <i class="bi bi-people-fill"></i> Patients
       </a>
+      <a href="{{ url_for('admin.schedule_exceptions_list') }}" class="nav-link {% if request.endpoint in ['admin.schedule_exceptions_list', 'admin.create_schedule_exception', 'admin.edit_schedule_exception'] %}active{% endif %}">
+        <i class="bi bi-calendar-range"></i> My Leave &amp; Exceptions
+      </a>
       <a href="{{ url_for('billing.index') }}" class="nav-link {% if request.blueprint == 'billing' %}active{% endif %}">
         <i class="bi bi-receipt-cutoff"></i> Billing & Payments
       </a>
@@ -96,61 +103,85 @@
 
       {% else %}
       <!-- Administrator Executive Navigation -->
-      <div class="nav-header">Executive Overview</div>
-      <a href="{{ url_for('dashboard.index') }}" class="nav-link {% if request.endpoint == 'dashboard.index' %}active{% endif %}">
-        <i class="bi bi-grid-1x2-fill"></i> Hospital Dashboard
-      </a>
+      {% set sec_overview_active = request.endpoint == 'dashboard.index' %}
+      <button type="button" class="nav-header nav-section-toggle" data-bs-toggle="collapse" data-bs-target="#navSecOverview" aria-expanded="true" aria-controls="navSecOverview">
+        <span>Executive Overview</span>
+        <i class="bi bi-chevron-down nav-chevron" aria-hidden="true"></i>
+      </button>
+      <div class="collapse show sidebar-section" id="navSecOverview" data-section-key="overview" data-has-active="{{ 'true' if sec_overview_active else 'false' }}">
+        <a href="{{ url_for('dashboard.index') }}" class="nav-link {% if sec_overview_active %}active{% endif %}">
+          <i class="bi bi-grid-1x2-fill"></i> Hospital Dashboard
+        </a>
+      </div>
 
-      <div class="nav-header">Clinical Care</div>
-      <a href="{{ url_for('patients.index') }}" class="nav-link {% if request.blueprint in ['patients', 'pets', 'owners'] %}active{% endif %}">
-        <i class="bi bi-people-fill"></i> Patients
-      </a>
-      <a href="{{ url_for('appointments.index') }}" class="nav-link {% if request.blueprint == 'appointments' %}active{% endif %}">
-        <i class="bi bi-calendar2-check-fill"></i> Appointments
-      </a>
-      <a href="{{ url_for('medical.index') }}" class="nav-link {% if request.blueprint == 'medical' %}active{% endif %}">
-        <i class="bi bi-file-earmark-medical-fill"></i> Medical Records
-      </a>
-      <a href="{{ url_for('vaccination.index') }}" class="nav-link {% if request.blueprint == 'vaccination' %}active{% endif %}">
-        <i class="bi bi-shield-check"></i> Vaccines & Deworming
-      </a>
+      {% set sec_admin_active = request.endpoint in ['admin.staff', 'admin.create_staff', 'admin.edit_staff', 'admin.vets_list', 'admin.create_vet', 'admin.edit_vet', 'admin.create_schedule', 'admin.edit_schedule', 'admin.create_leave', 'admin.schedule_exceptions_list', 'admin.create_schedule_exception', 'admin.edit_schedule_exception', 'admin.services_list', 'admin.create_service', 'admin.edit_service', 'admin.settings', 'admin.audit_logs', 'admin.recycle_bin'] %}
+      <button type="button" class="nav-header nav-section-toggle" data-bs-toggle="collapse" data-bs-target="#navSecAdmin" aria-expanded="true" aria-controls="navSecAdmin">
+        <span>Clinic Administration</span>
+        <i class="bi bi-chevron-down nav-chevron" aria-hidden="true"></i>
+      </button>
+      <div class="collapse show sidebar-section" id="navSecAdmin" data-section-key="admin" data-always-open="true" data-has-active="{{ 'true' if sec_admin_active else 'false' }}">
+        <a href="{{ url_for('admin.staff') }}" class="nav-link {% if request.endpoint in ['admin.staff', 'admin.create_staff', 'admin.edit_staff', 'admin.vets_list', 'admin.create_vet', 'admin.edit_vet', 'admin.create_schedule', 'admin.edit_schedule', 'admin.create_leave'] %}active{% endif %}">
+          <i class="bi bi-person-badge-fill"></i> Staff &amp; Doctors
+        </a>
+        <a href="{{ url_for('admin.schedule_exceptions_list') }}" class="nav-link {% if request.endpoint in ['admin.schedule_exceptions_list', 'admin.create_schedule_exception', 'admin.edit_schedule_exception'] %}active{% endif %}">
+          <i class="bi bi-calendar-range"></i> Schedule Exceptions
+        </a>
+        <a href="{{ url_for('admin.services_list') }}" class="nav-link {% if request.endpoint in ['admin.services_list', 'admin.create_service', 'admin.edit_service'] %}active{% endif %}">
+          <i class="bi bi-tags-fill"></i> Services &amp; Price List
+        </a>
+        <a href="{{ url_for('admin.settings') }}" class="nav-link {% if request.endpoint == 'admin.settings' %}active{% endif %}">
+          <i class="bi bi-gear-fill"></i> Clinic Settings
+        </a>
+        <a href="{{ url_for('admin.audit_logs') }}" class="nav-link {% if request.endpoint == 'admin.audit_logs' %}active{% endif %}">
+          <i class="bi bi-journal-text"></i> Audit Trails
+        </a>
+        <a href="{{ url_for('admin.recycle_bin') }}" class="nav-link {% if request.endpoint == 'admin.recycle_bin' %}active{% endif %}">
+          <i class="bi bi-trash3-fill"></i> Recycle Bin
+          {% if recycle_bin_count > 0 %}
+            <span class="badge bg-danger ms-auto">{{ recycle_bin_count }}</span>
+          {% endif %}
+        </a>
+      </div>
 
-      <div class="nav-header">Operations & Ancillary</div>
-      <a href="{{ url_for('pharmacy.index') }}" class="nav-link {% if request.blueprint == 'pharmacy' %}active{% endif %}">
-        <i class="bi bi-capsule-pill"></i> Pharmacy & Stock
-      </a>
-      <a href="{{ url_for('laboratory.index') }}" class="nav-link {% if request.blueprint == 'laboratory' %}active{% endif %}">
-        <i class="bi bi-moisture"></i> Diagnostics & Surgery
-      </a>
-      <a href="{{ url_for('billing.index') }}" class="nav-link {% if request.blueprint == 'billing' %}active{% endif %}">
-        <i class="bi bi-receipt-cutoff"></i> Billing & Invoices
-      </a>
-      <a href="{{ url_for('reports.index') }}" class="nav-link {% if request.blueprint == 'reports' %}active{% endif %}">
-        <i class="bi bi-graph-up-arrow"></i> Reports & Analytics
-      </a>
+      {% set sec_clinical_active = request.blueprint in ['patients', 'pets', 'owners', 'appointments', 'medical', 'vaccination'] %}
+      <button type="button" class="nav-header nav-section-toggle" data-bs-toggle="collapse" data-bs-target="#navSecClinical" aria-expanded="true" aria-controls="navSecClinical">
+        <span>Clinical Care</span>
+        <i class="bi bi-chevron-down nav-chevron" aria-hidden="true"></i>
+      </button>
+      <div class="collapse show sidebar-section" id="navSecClinical" data-section-key="clinical" data-has-active="{{ 'true' if sec_clinical_active else 'false' }}">
+        <a href="{{ url_for('patients.index') }}" class="nav-link {% if request.blueprint in ['patients', 'pets', 'owners'] %}active{% endif %}">
+          <i class="bi bi-people-fill"></i> Patients
+        </a>
+        <a href="{{ url_for('appointments.index') }}" class="nav-link {% if request.blueprint == 'appointments' %}active{% endif %}">
+          <i class="bi bi-calendar2-check-fill"></i> Appointments
+        </a>
+        <a href="{{ url_for('medical.index') }}" class="nav-link {% if request.blueprint == 'medical' %}active{% endif %}">
+          <i class="bi bi-file-earmark-medical-fill"></i> Medical Records
+        </a>
+        <a href="{{ url_for('vaccination.index') }}" class="nav-link {% if request.blueprint == 'vaccination' %}active{% endif %}">
+          <i class="bi bi-shield-check"></i> Vaccines &amp; Deworming
+        </a>
+      </div>
 
-      <div class="nav-header">Clinic Administration</div>
-      <a href="{{ url_for('admin.vets_list') }}" class="nav-link {% if request.endpoint in ['admin.vets_list', 'admin.create_vet', 'admin.edit_vet'] %}active{% endif %}">
-        <i class="bi bi-heart-pulse-fill"></i> Veterinarians (Vets)
-      </a>
-      <a href="{{ url_for('admin.staff') }}" class="nav-link {% if request.endpoint in ['admin.staff', 'admin.create_staff', 'admin.edit_staff'] %}active{% endif %}">
-        <i class="bi bi-person-badge-fill"></i> Clinic Staff
-      </a>
-      <a href="{{ url_for('admin.services_list') }}" class="nav-link {% if request.endpoint in ['admin.services_list', 'admin.create_service', 'admin.edit_service'] %}active{% endif %}">
-        <i class="bi bi-tags-fill"></i> Services & Price List
-      </a>
-      <a href="{{ url_for('admin.settings') }}" class="nav-link {% if request.endpoint == 'admin.settings' %}active{% endif %}">
-        <i class="bi bi-gear-fill"></i> Clinic Settings
-      </a>
-      <a href="{{ url_for('admin.audit_logs') }}" class="nav-link {% if request.endpoint == 'admin.audit_logs' %}active{% endif %}">
-        <i class="bi bi-journal-text"></i> Audit Trails
-      </a>
-      <a href="{{ url_for('admin.recycle_bin') }}" class="nav-link {% if request.endpoint == 'admin.recycle_bin' %}active{% endif %}">
-        <i class="bi bi-trash3-fill"></i> Recycle Bin
-        {% if recycle_bin_count > 0 %}
-          <span class="badge bg-danger ms-auto">{{ recycle_bin_count }}</span>
-        {% endif %}
-      </a>
+      {% set sec_ops_active = request.blueprint in ['pharmacy', 'laboratory', 'billing', 'reports'] %}
+      <button type="button" class="nav-header nav-section-toggle" data-bs-toggle="collapse" data-bs-target="#navSecOps" aria-expanded="true" aria-controls="navSecOps">
+        <span>Operations &amp; Ancillary</span>
+        <i class="bi bi-chevron-down nav-chevron" aria-hidden="true"></i>
+      </button>
+      <div class="collapse show sidebar-section" id="navSecOps" data-section-key="operations" data-has-active="{{ 'true' if sec_ops_active else 'false' }}">
+        <a href="{{ url_for('pharmacy.index') }}" class="nav-link {% if request.blueprint == 'pharmacy' %}active{% endif %}">
+          <i class="bi bi-capsule-pill"></i> Pharmacy &amp; Stock
+        </a>
+        <a href="{{ url_for('laboratory.index') }}" class="nav-link {% if request.blueprint == 'laboratory' %}active{% endif %}">
+          <i class="bi bi-moisture"></i> Diagnostics &amp; Surgery
+        </a>
+        <a href="{{ url_for('billing.index') }}" class="nav-link {% if request.blueprint == 'billing' %}active{% endif %}">
+          <i class="bi bi-receipt-cutoff"></i> Billing &amp; Invoices
+        </a>
+        <a href="{{ url_for('reports.index') }}" class="nav-link {% if request.blueprint == 'reports' %}active{% endif %}">
+          <i class="bi bi-graph-up-arrow"></i> Reports &amp; Analytics
+        </a>
+      </div>
       {% endif %}
     </div>
   </nav>
@@ -170,12 +201,14 @@
         </button>
         <span class="text-secondary small d-none d-xl-inline"><i class="bi bi-hospital me-1"></i>{{ clinic_name }}</span>
 
+        {% if not current_user.has_role('User') %}
         <!-- Patient & Owner Search -->
         <form action="{{ url_for('dashboard.search') }}" method="GET" class="topbar-search d-none d-md-block ms-xl-3" id="topbarSearchForm">
           <i class="bi bi-search search-icon"></i>
           <input type="search" name="q" id="topbarSearchInput" value="{{ request.args.get('q', '') }}" class="form-control" placeholder="Search patients, owners, phone... (Ctrl+K)" aria-label="Search patients" autocomplete="off">
           <div id="topbarSearchResults" class="dropdown-menu w-100 shadow-sm p-1 mt-1 topbar-search-menu"></div>
         </form>
+        {% endif %}
       </div>
 
       <div class="d-flex align-items-center gap-2 gap-md-3">
@@ -200,6 +233,7 @@
           <ul class="dropdown-menu dropdown-menu-end shadow-sm p-2">
             <li><a class="dropdown-item rounded-2" href="{{ url_for('auth.profile') }}"><i class="bi bi-person me-2"></i> My Profile</a></li>
             {% if current_user.has_role('Admin') %}
+            <li><a class="dropdown-item rounded-2" href="{{ url_for('admin.staff') }}"><i class="bi bi-person-badge me-2"></i> Manage staff</a></li>
             <li><a class="dropdown-item rounded-2" href="{{ url_for('admin.recycle_bin') }}"><i class="bi bi-trash3 me-2"></i> Recycle Bin ({{ recycle_bin_count }})</a></li>
             {% endif %}
             <li><hr class="dropdown-divider"></li>
@@ -243,11 +277,111 @@
     <footer class="mt-5 pt-4 text-center text-muted small border-top">PetCare360 &copy; {{ now.year }}</footer>
   </main>
 {% else %}
-  <!-- Unauthenticated (Login page) Content -->
-  <main class="min-vh-100 d-flex flex-column justify-content-center py-5">
+  <!-- Public Clinic Top Utility Bar -->
+  <div class="public-topbar d-none d-md-block">
+    <div class="container d-flex justify-content-between align-items-center">
+      <div class="d-flex align-items-center gap-4">
+        {% if current_clinic and current_clinic.phone %}
+        <span><i class="bi bi-telephone-fill me-1"></i> <a href="tel:{{ current_clinic.phone }}">{{ current_clinic.phone }}</a></span>
+        {% endif %}
+        {% if current_clinic and current_clinic.email %}
+        <span><i class="bi bi-envelope-fill me-1"></i> <a href="mailto:{{ current_clinic.email }}">{{ current_clinic.email }}</a></span>
+        {% endif %}
+      </div>
+      <div class="d-flex align-items-center gap-3">
+        {% if current_clinic and current_clinic.address %}
+        <span><i class="bi bi-geo-alt-fill me-1"></i> {{ current_clinic.address }}{% if current_clinic.city %}, {{ current_clinic.city }}{% endif %}</span>
+        {% endif %}
+        <span class="opacity-50">|</span>
+        <a href="{{ url_for('auth.login') }}"><i class="bi bi-box-arrow-in-right me-1"></i> Staff &amp; Client Sign In</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Public Clinic Navigation Header -->
+  <header class="sticky-top">
+    <nav class="navbar navbar-expand-lg public-navbar" aria-label="Main clinic navigation">
+      <div class="container">
+        <a href="{{ url_for('dashboard.index') }}" class="public-brand">
+          <span class="public-brand-mark"><i class="bi bi-heart-pulse-fill"></i></span>
+          <div>
+            <div class="public-brand-title">{{ clinic_name }}</div>
+            <div class="public-brand-sub">Veterinary Care &amp; Pet Health</div>
+          </div>
+        </a>
+
+        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#publicNavbarNav" aria-controls="publicNavbarNav" aria-expanded="false" aria-label="Toggle navigation">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="publicNavbarNav">
+          <ul class="navbar-nav mx-auto mb-2 mb-lg-0 gap-lg-1">
+            <li class="nav-item">
+              <a class="nav-link {% if request.endpoint == 'dashboard.index' %}active{% endif %}" href="{{ url_for('dashboard.index') }}">Home</a>
+            </li>
+
+            <li class="nav-item dropdown">
+              <a class="nav-link dropdown-toggle" href="#about" id="navAboutDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                About
+              </a>
+              <ul class="dropdown-menu" aria-labelledby="navAboutDropdown">
+                <li><a class="dropdown-item" href="{{ url_for('dashboard.index') }}#about"><i class="bi bi-hospital"></i> About Our Clinic</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('dashboard.index') }}#mission"><i class="bi bi-compass"></i> Mission, Vision &amp; Values</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('dashboard.index') }}#why-us"><i class="bi bi-patch-check"></i> Why Choose Us</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('dashboard.index') }}#team"><i class="bi bi-people"></i> Our Veterinary Team</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('dashboard.index') }}#gallery"><i class="bi bi-images"></i> Clinic Facilities</a></li>
+              </ul>
+            </li>
+
+            <li class="nav-item dropdown">
+              <a class="nav-link dropdown-toggle" href="#services" id="navServicesDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                Services
+              </a>
+              <ul class="dropdown-menu" aria-labelledby="navServicesDropdown">
+                <li><a class="dropdown-item" href="{{ url_for('dashboard.index') }}#services"><i class="bi bi-grid"></i> All Clinical Services</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('dashboard.index') }}#services"><i class="bi bi-clipboard2-pulse"></i> Routine &amp; Specialist Consults</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('dashboard.index') }}#services"><i class="bi bi-shield-check"></i> Vaccinations &amp; Preventive Care</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('dashboard.index') }}#services"><i class="bi bi-moisture"></i> Diagnostics &amp; Laboratory</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('dashboard.index') }}#services"><i class="bi bi-capsule"></i> Pharmacy &amp; Prescriptions</a></li>
+              </ul>
+            </li>
+
+            <li class="nav-item">
+              <a class="nav-link {% if request.endpoint == 'saas.pricing' %}active{% endif %}" href="{{ url_for('saas.pricing') }}">Pricing</a>
+            </li>
+
+            <li class="nav-item">
+              <a class="nav-link" href="{{ url_for('dashboard.index') }}#contact">Contact</a>
+            </li>
+
+            <li class="nav-item dropdown">
+              <a class="nav-link dropdown-toggle {% if request.blueprint == 'auth' %}active{% endif %}" href="#" id="navPortalDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                Client Portal
+              </a>
+              <ul class="dropdown-menu" aria-labelledby="navPortalDropdown">
+                <li><a class="dropdown-item" href="{{ url_for('auth.login') }}"><i class="bi bi-box-arrow-in-right"></i> Sign In (Owner / Staff)</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('auth.register') }}"><i class="bi bi-person-plus"></i> Register as Pet Owner</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('saas.register_clinic') }}"><i class="bi bi-building-add"></i> Register a Clinic</a></li>
+              </ul>
+            </li>
+          </ul>
+
+          <div class="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2">
+            <a href="{{ url_for('auth.login') }}" class="btn btn-mint-outline btn-sm px-3">Sign In</a>
+            <a href="{{ url_for('appointments.create') }}" class="btn btn-forest btn-sm px-3">
+              <i class="bi bi-calendar2-check me-1"></i> Book Appointment
+            </a>
+          </div>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Unauthenticated Public / Auth Content -->
+  <main class="{% block public_main_class %}landing-body{% endblock %}">
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
-        <div class="container mb-3 auth-flash-wrap">
+        <div class="container pt-4 auth-flash-wrap">
           {% for category, message in messages %}
             <div class="alert alert-{{ category if category != 'error' else 'danger' }} alert-dismissible fade show shadow-sm" role="alert">
               {{ message }}
@@ -259,6 +393,72 @@
     {% endwith %}
     {% block unauthenticated_content %}{% endblock %}
   </main>
+
+  <!-- Public Footer -->
+  <footer class="public-footer">
+    <div class="container">
+      <div class="row g-4">
+        <div class="col-lg-4">
+          <div class="d-flex align-items-center gap-2 mb-3">
+            <span class="public-brand-mark bg-white text-success"><i class="bi bi-heart-pulse-fill"></i></span>
+            <div>
+              <h5 class="mb-0">{{ clinic_name }}</h5>
+              <small class="opacity-75">Compassionate Veterinary Care</small>
+            </div>
+          </div>
+          <p class="small opacity-75 mb-3">
+            Dedicated to calm, evidence-based veterinary medicine, preventive wellness, diagnostics, and lifelong care for your companion animals.
+          </p>
+        </div>
+
+        <div class="col-6 col-lg-2">
+          <h6 class="mb-3">Navigation</h6>
+          <ul class="list-unstyled small d-grid gap-2">
+            <li><a href="{{ url_for('dashboard.index') }}">Home</a></li>
+            <li><a href="{{ url_for('dashboard.index') }}#about">About Us</a></li>
+            <li><a href="{{ url_for('dashboard.index') }}#team">Our Team</a></li>
+            <li><a href="{{ url_for('dashboard.index') }}#gallery">Facilities</a></li>
+            <li><a href="{{ url_for('saas.pricing') }}">Pricing</a></li>
+          </ul>
+        </div>
+
+        <div class="col-6 col-lg-3">
+          <h6 class="mb-3">Clinic Services</h6>
+          <ul class="list-unstyled small d-grid gap-2">
+            <li><a href="{{ url_for('dashboard.index') }}#services">Clinical Consultations</a></li>
+            <li><a href="{{ url_for('dashboard.index') }}#services">Vaccinations &amp; Deworming</a></li>
+            <li><a href="{{ url_for('dashboard.index') }}#services">Diagnostics &amp; Laboratory</a></li>
+            <li><a href="{{ url_for('dashboard.index') }}#services">Pharmacy &amp; Prescriptions</a></li>
+            <li><a href="{{ url_for('appointments.create') }}">Book Appointment</a></li>
+          </ul>
+        </div>
+
+        <div class="col-lg-3">
+          <h6 class="mb-3">Contact Clinic</h6>
+          <ul class="list-unstyled small d-grid gap-2 opacity-90">
+            {% if current_clinic and current_clinic.address %}
+            <li><i class="bi bi-geo-alt me-2"></i>{{ current_clinic.address }}{% if current_clinic.city %}, {{ current_clinic.city }}{% endif %}</li>
+            {% endif %}
+            {% if current_clinic and current_clinic.phone %}
+            <li><i class="bi bi-telephone me-2"></i><a href="tel:{{ current_clinic.phone }}">{{ current_clinic.phone }}</a></li>
+            {% endif %}
+            {% if current_clinic and current_clinic.email %}
+            <li><i class="bi bi-envelope me-2"></i><a href="mailto:{{ current_clinic.email }}">{{ current_clinic.email }}</a></li>
+            {% endif %}
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-divider d-flex flex-column flex-md-row justify-content-between align-items-center gap-2 small opacity-75">
+        <div>&copy; {{ now.year }} {{ clinic_name }}. All rights reserved.</div>
+        <div class="d-flex gap-3">
+          <a href="{{ url_for('saas.privacy') }}">Privacy Policy</a>
+          <a href="{{ url_for('saas.terms') }}">Terms of Service</a>
+          <a href="{{ url_for('auth.login') }}">Staff &amp; Client Login</a>
+        </div>
+      </div>
+    </div>
+  </footer>
 {% endif %}
 
 <!-- Bootstrap 5 Bundle JS & Tom Select -->
@@ -270,6 +470,50 @@
   const sb = document.getElementById('sidebar');
   document.getElementById('sidebarToggle')?.addEventListener('click', () => sb?.classList.toggle('active'));
   document.getElementById('sidebarBackdrop')?.addEventListener('click', () => sb?.classList.remove('active'));
+
+  // Collapsible sidebar sections with localStorage persistence (active section always open)
+  (function () {
+    const STORAGE_KEY = 'pc360.sidebar.sections';
+    let saved = {};
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) saved = JSON.parse(raw) || {};
+    } catch (e) {
+      saved = {};
+    }
+
+    document.querySelectorAll('.sidebar-section').forEach(function (sec) {
+      const key = sec.dataset.sectionKey;
+      const alwaysOpen = sec.dataset.alwaysOpen === 'true';
+      const hasActive = sec.dataset.hasActive === 'true' || !!sec.querySelector('.nav-link.active');
+      const toggle = document.querySelector('[data-bs-target="#' + sec.id + '"]');
+
+      if (!alwaysOpen && !hasActive && key && saved[key] === false) {
+        sec.classList.remove('show');
+        if (toggle) toggle.setAttribute('aria-expanded', 'false');
+      } else {
+        sec.classList.add('show');
+        if (toggle) toggle.setAttribute('aria-expanded', 'true');
+      }
+
+      sec.addEventListener('shown.bs.collapse', function () {
+        if (!key || alwaysOpen) return;
+        try {
+          const cur = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '{}') || {};
+          cur[key] = true;
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cur));
+        } catch (e) {}
+      });
+      sec.addEventListener('hidden.bs.collapse', function () {
+        if (!key || alwaysOpen) return;
+        try {
+          const cur = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '{}') || {};
+          cur[key] = false;
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cur));
+        } catch (e) {}
+      });
+    });
+  })();
   // toasts
   document.querySelectorAll('.pc-toast').forEach(t => {
     const close = () => { t.classList.add('hiding'); setTimeout(() => t.remove(), 250); };

@@ -117,9 +117,43 @@ def check_inventory_alerts_command():
     click.echo(f"Low-stock alert digests dispatched: {alerts}")
 
 
+@click.command('sync-plan-limits')
+@click.option('--clinic-id', type=int, default=None, help='Sync only a specific clinic ID')
+@with_appcontext
+def sync_plan_limits_command(clinic_id):
+    """Clear stale quota overrides on clinics so limits match their subscription plan."""
+    from app.models.clinic import Clinic
+    from app.utils.plans import get_plan_spec
+
+    query = Clinic.query
+    if clinic_id is not None:
+        query = query.filter(Clinic.id == clinic_id)
+    clinics = query.all()
+    fixed = 0
+    for clinic in clinics:
+        spec = get_plan_spec(clinic.subscription_plan)
+        changed = False
+        if clinic.max_pets is not None and clinic.max_pets in (100, spec['max_pets']):
+            clinic.max_pets = None
+            changed = True
+        if clinic.max_users is not None and clinic.max_users in (3, spec['max_users']):
+            clinic.max_users = None
+            changed = True
+        if changed:
+            fixed += 1
+            click.echo(
+                f"Fixed Clinic #{clinic.id} ({clinic.name}): "
+                f"plan={clinic.subscription_plan} -> {clinic.effective_max_users} staff / {clinic.effective_max_pets} pets"
+            )
+    if fixed:
+        db.session.commit()
+    click.echo(f"Synced plan limits: {fixed} clinic(s) updated out of {len(clinics)} checked.")
+
+
 def register_commands(app):
     app.cli.add_command(create_admin_command)
     app.cli.add_command(seed_demo_command)
     app.cli.add_command(run_jobs_command)
     app.cli.add_command(send_reminders_command)
     app.cli.add_command(check_inventory_alerts_command)
+    app.cli.add_command(sync_plan_limits_command)

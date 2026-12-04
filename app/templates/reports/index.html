@@ -1,23 +1,18 @@
 {% extends "base.html" %}
+{% from "macros/ui.html" import page_header, stat_tile, status_badge %}
 {% block title %}Clinic Reports & Analytics{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-  <!-- Header & Actions -->
-  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-    <div>
-      <h3 class="fw-bold mb-1"><i class="bi bi-graph-up-arrow text-primary me-2"></i> Clinical & Financial Reports</h3>
-      <p class="text-muted small mb-0">Period: {{ start_date.strftime('%B %d, %Y') }} – {{ end_date.strftime('%B %d, %Y') }}</p>
-    </div>
-    <div class="d-flex gap-2 flex-wrap">
-      <a href="{{ url_for('reports.export_summary_pdf', start_date=start_date, end_date=end_date) }}" class="btn btn-outline-danger shadow-sm">
-        <i class="bi bi-file-earmark-pdf me-1"></i> Export Summary PDF
-      </a>
-      <a href="{{ url_for('reports.export_revenue_csv', start_date=start_date, end_date=end_date) }}" class="btn btn-outline-success shadow-sm">
-        <i class="bi bi-file-earmark-spreadsheet me-1"></i> Revenue CSV
-      </a>
-    </div>
-  </div>
+<div class="container-fluid px-0">
+  {% set rep_period = 'Period: ' ~ start_date.strftime('%B %d, %Y') ~ ' – ' ~ end_date.strftime('%B %d, %Y') %}
+  {% call page_header('Clinical & Financial Reports', rep_period) %}
+    <a href="{{ url_for('reports.export_summary_pdf', start_date=start_date, end_date=end_date) }}" class="btn btn-outline-danger">
+      <i class="bi bi-file-earmark-pdf me-1"></i> Export Summary PDF
+    </a>
+    <a href="{{ url_for('reports.export_revenue_csv', start_date=start_date, end_date=end_date) }}" class="btn btn-outline-success">
+      <i class="bi bi-file-earmark-spreadsheet me-1"></i> Revenue CSV
+    </a>
+  {% endcall %}
 
   <!-- Filter Card -->
   <div class="card shadow-sm mb-4">
@@ -46,63 +41,16 @@
   <!-- KPI Cards -->
   <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
-      <div class="stat-card">
-        <div class="d-flex justify-content-between align-items-center">
-          <div>
-            <div class="text-muted small fw-semibold text-uppercase">Revenue Collected</div>
-            <h3 class="fw-bold my-1 text-success">{{ currency }} {{ "%.2f"|format(period_revenue) }}</h3>
-            <small class="text-muted">Total payments received</small>
-          </div>
-          <div class="stat-icon bg-success bg-opacity-10 text-success">
-            <i class="bi bi-cash-stack"></i>
-          </div>
-        </div>
-      </div>
+      {{ stat_tile('cash-stack', 'Revenue Collected', currency ~ ' ' ~ ("%.2f"|format(period_revenue)), 'success', 'Total payments received') }}
     </div>
-
     <div class="col-sm-6 col-xl-3">
-      <div class="stat-card">
-        <div class="d-flex justify-content-between align-items-center">
-          <div>
-            <div class="text-muted small fw-semibold text-uppercase">Total Invoiced</div>
-            <h3 class="fw-bold my-1 text-primary">{{ currency }} {{ "%.2f"|format(period_invoiced) }}</h3>
-            <small class="text-muted">Clinical charges issued</small>
-          </div>
-          <div class="stat-icon bg-primary bg-opacity-10 text-primary">
-            <i class="bi bi-receipt"></i>
-          </div>
-        </div>
-      </div>
+      {{ stat_tile('receipt', 'Total Invoiced', currency ~ ' ' ~ ("%.2f"|format(period_invoiced)), 'primary', 'Clinical charges issued') }}
     </div>
-
     <div class="col-sm-6 col-xl-3">
-      <div class="stat-card">
-        <div class="d-flex justify-content-between align-items-center">
-          <div>
-            <div class="text-muted small fw-semibold text-uppercase">Outstanding Balance</div>
-            <h3 class="fw-bold my-1 text-danger">{{ currency }} {{ "%.2f"|format(total_outstanding) }}</h3>
-            <small class="text-danger">Accounts receivable</small>
-          </div>
-          <div class="stat-icon bg-danger bg-opacity-10 text-danger">
-            <i class="bi bi-exclamation-circle"></i>
-          </div>
-        </div>
-      </div>
+      {{ stat_tile('exclamation-circle', 'Outstanding Balance', currency ~ ' ' ~ ("%.2f"|format(total_outstanding)), 'danger', 'Accounts receivable') }}
     </div>
-
     <div class="col-sm-6 col-xl-3">
-      <div class="stat-card">
-        <div class="d-flex justify-content-between align-items-center">
-          <div>
-            <div class="text-muted small fw-semibold text-uppercase">Consultations</div>
-            <h3 class="fw-bold my-1 text-info">{{ consultations_count }}</h3>
-            <small class="text-muted">Appointments conducted</small>
-          </div>
-          <div class="stat-icon bg-info bg-opacity-10 text-info">
-            <i class="bi bi-calendar2-check"></i>
-          </div>
-        </div>
-      </div>
+      {{ stat_tile('calendar2-check', 'Consultations', consultations_count, 'info', 'Appointments conducted') }}
     </div>
   </div>
 
@@ -148,8 +96,8 @@
         </div>
         <div class="card-body p-0">
           <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-              <thead class="table-light">
+            <table class="table table-modern align-middle mb-0">
+              <thead>
                 <tr>
                   <th>Date</th>
                   <th class="text-center">Transactions</th>
@@ -160,7 +108,7 @@
                 {% for row in daily_revenue_rows %}
                 <tr>
                   <td class="fw-semibold">{{ row.pay_date }}</td>
-                  <td class="text-center"><span class="badge bg-light text-dark border">{{ row.payment_count }}</span></td>
+                  <td class="text-center"><span class="badge-soft tone-neutral">{{ row.payment_count }}</span></td>
                   <td class="text-end fw-bold text-success">{{ currency }} {{ "%.2f"|format(row.total_collected) }}</td>
                 </tr>
                 {% else %}
@@ -186,8 +134,8 @@
         </div>
         <div class="card-body p-0">
           <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-              <thead class="table-light">
+            <table class="table table-modern align-middle mb-0">
+              <thead>
                 <tr>
                   <th>Veterinarian</th>
                   <th>Specialization / License</th>
@@ -207,7 +155,7 @@
                       <small class="text-muted d-block">Lic: {{ r.vet.staff_profile.license_number }}</small>
                     {% endif %}
                   </td>
-                  <td class="text-center"><span class="badge bg-primary rounded-pill">{{ r.appointments_count }}</span></td>
+                  <td class="text-center"><span class="badge-soft tone-primary">{{ r.appointments_count }}</span></td>
                   <td class="text-end fw-bold text-primary">{{ currency }} {{ "%.2f"|format(r.total_billed) }}</td>
                 </tr>
                 {% else %}
@@ -243,7 +191,7 @@
                 {% for s in top_services %}
                 <tr>
                   <td class="fw-semibold">{{ s.description }}</td>
-                  <td><span class="badge bg-light text-dark border">{{ s.item_type }}</span></td>
+                  <td><span class="badge-soft tone-neutral">{{ s.item_type }}</span></td>
                   <td class="text-center">{{ s.total_qty }}</td>
                   <td class="text-end fw-bold text-success">{{ currency }} {{ "%.2f"|format(s.total_revenue) }}</td>
                 </tr>
@@ -339,16 +287,16 @@
                 {% for item in stock_items %}
                 <tr>
                   <td class="fw-semibold">{{ item.medicine.name }}</td>
-                  <td><span class="badge bg-light text-dark border">{{ item.medicine.category or 'General' }}</span></td>
+                  <td><span class="badge-soft tone-neutral">{{ item.medicine.category or 'General' }}</span></td>
                   <td class="text-center fw-bold">{{ item.qty }} {{ item.medicine.unit or 'pcs' }}</td>
                   <td class="text-center text-muted">{{ item.medicine.minimum_stock or 0 }}</td>
                   <td class="text-end font-monospace">{{ currency }} {{ "%.2f"|format(item.medicine.base_price or 0.0) }}</td>
                   <td class="text-end font-monospace fw-bold text-primary">{{ currency }} {{ "%.2f"|format(item.value) }}</td>
                   <td>
                     {% if item.is_low %}
-                      <span class="badge bg-danger"><i class="bi bi-exclamation-triangle-fill me-1"></i> Low Stock</span>
+                      {{ status_badge('Low Stock') }}
                     {% else %}
-                      <span class="badge bg-success">In Stock</span>
+                      {{ status_badge('In Stock') }}
                     {% endif %}
                   </td>
                 </tr>

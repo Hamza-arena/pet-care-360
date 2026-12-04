@@ -1,7 +1,9 @@
 from app.models.appointments import (
     Appointment,
+    AppointmentRescheduleRequest,
     AppointmentStatusHistory,
     AppointmentType,
+    PatientNotification,
     QueueToken,
 )
 from app.models.audit import AuditLog, log_activity
@@ -14,7 +16,15 @@ from app.models.auth import (
     UserRole,
 )
 from app.models.base import SoftDeleteMixin, TenantMixin, TimestampMixin
-from app.models.clinic import Clinic, ClinicService, Department, DoctorSchedule, Room
+from app.models.clinic import (
+    Clinic,
+    ClinicService,
+    Department,
+    DoctorLeave,
+    DoctorSchedule,
+    DoctorScheduleException,
+    Room,
+)
 from app.models.finance import Charge, Invoice, InvoiceItem, OwnerCredit, Payment, PaymentMethod
 from app.models.laboratory import LabOrder, LabOrderItem, LabResult, LabTest, Surgery
 from app.models.medical import (
@@ -40,8 +50,10 @@ from app.models.vaccination import (
 __all__ = [
     'Allergy',
     'Appointment',
+    'AppointmentRescheduleRequest',
     'AppointmentStatusHistory',
     'AppointmentType',
+    'PatientNotification',
     'AuditLog',
     'Breed',
     'Charge',
@@ -50,7 +62,9 @@ __all__ = [
     'Department',
     'DewormingRecord',
     'Diagnosis',
+    'DoctorLeave',
     'DoctorSchedule',
+    'DoctorScheduleException',
     'Invoice',
     'InvoiceItem',
     'LabOrder',

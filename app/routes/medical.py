@@ -25,7 +25,14 @@ from app.models import (
 )
 from app.services.charges import create_charge_from_appointment
 from app.utils.decorators import doctor_required
-from app.utils.tenant import assert_tenant_access, get_current_clinic, get_current_tenant_id, tenant_filter
+from app.utils.tenant import (
+    assert_pet_owner_access,
+    assert_tenant_access,
+    get_current_clinic,
+    get_current_tenant_id,
+    scope_pet_related_query,
+    tenant_filter,
+)
 from app.utils.uploads import validate_and_save_upload
 
 medical_bp = Blueprint('medical', __name__, url_prefix='/medical')
@@ -38,6 +45,7 @@ def index():
     search_q = request.args.get('q', '').strip()
 
     query = tenant_filter(MedicalRecord.query_active(), MedicalRecord)
+    query = scope_pet_related_query(query, MedicalRecord.pet_id)
     if search_q:
         search_filter = f"%{search_q}%"
         query = query.join(Pet).filter(
@@ -136,6 +144,7 @@ def create():
 def view(id):
     record = MedicalRecord.query_active().filter_by(id=id).first_or_404()
     assert_tenant_access(record)
+    assert_pet_owner_access(record)
     rx_form = PrescriptionItemForm()
     attachment_form = MedicalAttachmentForm()
     
@@ -165,6 +174,7 @@ def view(id):
 def upload_attachment(id):
     record = MedicalRecord.query_active().filter_by(id=id).first_or_404()
     assert_tenant_access(record)
+    assert_pet_owner_access(record)
     form = MedicalAttachmentForm()
     if form.validate_on_submit():
         from pathlib import Path
@@ -212,6 +222,7 @@ def delete_attachment(id):
 def print_prescription(id):
     record = MedicalRecord.query_active().filter_by(id=id).first_or_404()
     assert_tenant_access(record)
+    assert_pet_owner_access(record)
     active_rx = record.prescriptions.filter_by(deleted_at=None).first()
     clinic = record.clinic or get_current_clinic()
     return render_template(
@@ -229,6 +240,7 @@ def print_prescription(id):
 def add_prescription_item(id):
     record = MedicalRecord.query_active().filter_by(id=id).first_or_404()
     assert_tenant_access(record)
+    assert_pet_owner_access(record)
     form = PrescriptionItemForm()
 
     if form.validate_on_submit():
@@ -275,6 +287,7 @@ def add_prescription_item(id):
 def delete(id):
     record = MedicalRecord.query_active().filter_by(id=id).first_or_404()
     assert_tenant_access(record)
+    assert_pet_owner_access(record)
     record.soft_delete(user_id=current_user.id)
     log_activity('DELETE', 'MedicalRecord', record.id, f'Soft-deleted medical record #{record.id}')
     db.session.commit()
