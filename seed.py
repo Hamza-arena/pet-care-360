@@ -359,6 +359,9 @@ def seed_database():
             appointment_type_id=apt_type_objs[0].id,
             appointment_date=today,
             appointment_time=time(9, 30),
+            duration_minutes=30,
+            start_at=datetime.combine(today, time(9, 30)),
+            end_at=datetime.combine(today, time(9, 30)) + timedelta(minutes=30),
             status='In-Consultation',
             reason='Routine wellness check and skin irritation evaluation',
             created_by=staff.id
@@ -370,6 +373,9 @@ def seed_database():
             appointment_type_id=apt_type_objs[1].id,
             appointment_date=today,
             appointment_time=time(10, 30),
+            duration_minutes=30,
+            start_at=datetime.combine(today, time(10, 30)),
+            end_at=datetime.combine(today, time(10, 30)) + timedelta(minutes=30),
             status='Scheduled',
             reason='Annual FVRCP booster vaccination',
             created_by=staff.id
@@ -381,6 +387,9 @@ def seed_database():
             appointment_type_id=apt_type_objs[2].id,
             appointment_date=today,
             appointment_time=time(11, 30),
+            duration_minutes=30,
+            start_at=datetime.combine(today, time(11, 30)),
+            end_at=datetime.combine(today, time(11, 30)) + timedelta(minutes=30),
             status='Scheduled',
             reason='Left hind leg lameness after park run',
             created_by=staff.id
@@ -389,9 +398,9 @@ def seed_database():
         db.session.flush()
 
         # Queue Tokens
-        db.session.add(QueueToken(appointment_id=apt1.id, token_number='Q-001', status='Serving', called_at=now))
-        db.session.add(QueueToken(appointment_id=apt2.id, token_number='Q-002', status='Waiting'))
-        db.session.add(QueueToken(appointment_id=apt3.id, token_number='Q-003', status='Waiting'))
+        db.session.add(QueueToken(clinic_id=clinic.id, token_date=today, appointment_id=apt1.id, token_number='Q-001', status='Serving', called_at=now))
+        db.session.add(QueueToken(clinic_id=clinic.id, token_date=today, appointment_id=apt2.id, token_number='Q-002', status='Waiting'))
+        db.session.add(QueueToken(clinic_id=clinic.id, token_date=today, appointment_id=apt3.id, token_number='Q-003', status='Waiting'))
 
         # Status History
         db.session.add(AppointmentStatusHistory(appointment_id=apt1.id, old_status='Scheduled', new_status='Checked-In', changed_by=staff.id))
@@ -684,6 +693,9 @@ def seed_database():
             appointment_type_id=apt_type_objs[0].id,
             appointment_date=today - timedelta(days=2),
             appointment_time=time(14, 0),
+            duration_minutes=30,
+            start_at=datetime.combine(today - timedelta(days=2), time(14, 0)),
+            end_at=datetime.combine(today - timedelta(days=2), time(14, 0)) + timedelta(minutes=30),
             reason='Cancelled dental scaling consultation',
             status='Cancelled',
             created_by=admin.id
