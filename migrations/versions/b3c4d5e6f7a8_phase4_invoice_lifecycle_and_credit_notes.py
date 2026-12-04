@@ -30,8 +30,8 @@ def upgrade():
         )
 
     # Data migration for existing invoices
-    op.execute("UPDATE invoices SET status = 'Void' WHERE is_void = 1")
-    op.execute("UPDATE invoices SET status = 'Issued' WHERE status = 'Unpaid' AND (is_void = 0 OR is_void IS NULL)")
+    op.execute("UPDATE invoices SET status = 'Void' WHERE is_void = TRUE")
+    op.execute("UPDATE invoices SET status = 'Issued' WHERE status = 'Unpaid' AND (is_void = FALSE OR is_void IS NULL)")
 
 
 def downgrade():

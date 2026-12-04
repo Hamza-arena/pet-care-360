@@ -102,7 +102,7 @@ def run_migrations_online():
         if db_schema and connectable.dialect.name == 'postgresql':
             from sqlalchemy import text
             connection.execute(text(f'CREATE SCHEMA IF NOT EXISTS "{db_schema}"'))
-            connection.execute(text(f'SET search_path TO "{db_schema}"'))
+            connection.execute(text(f'SET search_path TO "{db_schema}", public'))
             connection.commit()
             conf_args['version_table_schema'] = db_schema
         context.configure(
