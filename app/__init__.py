@@ -60,6 +60,24 @@ def create_app(config_name=None):
     csrf.init_app(app)
     limiter.init_app(app)
 
+    # Optional PostgreSQL schema isolation (e.g. DB_SCHEMA=petcare360 when sharing a Postgres instance)
+    db_schema = (os.environ.get('DB_SCHEMA') or '').strip()
+    if db_schema:
+        import re
+        if not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', db_schema):
+            raise RuntimeError(f'Invalid DB_SCHEMA name: {db_schema}')
+        with app.app_context():
+            if db.engine.dialect.name == 'postgresql':
+                from sqlalchemy import event
+                with db.engine.begin() as conn:
+                    conn.execute(db.text(f'CREATE SCHEMA IF NOT EXISTS "{db_schema}"'))
+
+                @event.listens_for(db.engine, 'connect')
+                def _set_pg_search_path(dbapi_conn, connection_record):
+                    cur = dbapi_conn.cursor()
+                    cur.execute(f'SET search_path TO "{db_schema}"')
+                    cur.close()
+
     # Register custom CLI commands
     register_commands(app)
 
