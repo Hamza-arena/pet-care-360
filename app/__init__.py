@@ -53,6 +53,20 @@ def create_app(config_name=None):
     if hasattr(config_class, 'init_app'):
         config_class.init_app(app)
 
+    # Optional PostgreSQL schema isolation (e.g. DB_SCHEMA=petcare360 when sharing a Postgres instance)
+    db_schema = (os.environ.get('DB_SCHEMA') or '').strip()
+    if db_schema:
+        import re
+        if not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', db_schema):
+            raise RuntimeError(f'Invalid DB_SCHEMA name: {db_schema}')
+        db_uri = app.config.get('SQLALCHEMY_DATABASE_URI') or ''
+        if db_uri.startswith('postgresql'):
+            eng_opts = dict(app.config.get('SQLALCHEMY_ENGINE_OPTIONS') or {})
+            c_args = dict(eng_opts.get('connect_args') or {})
+            c_args['options'] = f'-csearch_path={db_schema},public'
+            eng_opts['connect_args'] = c_args
+            app.config['SQLALCHEMY_ENGINE_OPTIONS'] = eng_opts
+
     # Initialize extensions
     db.init_app(app)
     migrate.init_app(app, db)
@@ -60,23 +74,11 @@ def create_app(config_name=None):
     csrf.init_app(app)
     limiter.init_app(app)
 
-    # Optional PostgreSQL schema isolation (e.g. DB_SCHEMA=petcare360 when sharing a Postgres instance)
-    db_schema = (os.environ.get('DB_SCHEMA') or '').strip()
     if db_schema:
-        import re
-        if not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', db_schema):
-            raise RuntimeError(f'Invalid DB_SCHEMA name: {db_schema}')
         with app.app_context():
             if db.engine.dialect.name == 'postgresql':
-                from sqlalchemy import event
                 with db.engine.begin() as conn:
                     conn.execute(db.text(f'CREATE SCHEMA IF NOT EXISTS "{db_schema}"'))
-
-                @event.listens_for(db.engine, 'connect')
-                def _set_pg_search_path(dbapi_conn, connection_record):
-                    cur = dbapi_conn.cursor()
-                    cur.execute(f'SET search_path TO "{db_schema}", public')
-                    cur.close()
 
     # Register custom CLI commands
     register_commands(app)
