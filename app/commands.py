@@ -78,6 +78,18 @@ def seed_demo_command():
     click.echo("Demo data seeding completed.")
 
 
+@click.command('seed-if-empty')
+@with_appcontext
+def seed_if_empty_command():
+    """Seed initial clinic, doctors, services, and accounts only when the database has 0 users."""
+    if db.session.query(User.id).filter(User.deleted_at.is_(None)).first():
+        click.echo("Database already initialized; skipping seed-if-empty.")
+        return
+    from seed import seed_database
+    seed_database()
+    click.echo("Initial clinic data seeded successfully.")
+
+
 @click.command('run-jobs')
 @with_appcontext
 def run_jobs_command():
@@ -153,6 +165,7 @@ def sync_plan_limits_command(clinic_id):
 def register_commands(app):
     app.cli.add_command(create_admin_command)
     app.cli.add_command(seed_demo_command)
+    app.cli.add_command(seed_if_empty_command)
     app.cli.add_command(run_jobs_command)
     app.cli.add_command(send_reminders_command)
     app.cli.add_command(check_inventory_alerts_command)

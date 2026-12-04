@@ -182,7 +182,16 @@ def create_app(config_name=None):
             return None
         from flask import redirect, request, url_for
         endpoint = request.endpoint or ''
-        if endpoint in ('auth.setup', 'health_check') or endpoint.startswith('static') or '/auth/demo-login' in request.path:
+        public_endpoints = (
+            'auth.setup',
+            'health_check',
+            'dashboard.index',
+            'dashboard.contact_submit',
+            'saas.pricing',
+            'saas.privacy',
+            'saas.terms',
+        )
+        if endpoint in public_endpoints or endpoint.startswith('static') or '/auth/demo-login' in request.path:
             return None
         try:
             from app.models.auth import User
