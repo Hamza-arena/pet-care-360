@@ -1,3 +1,4 @@
+import os
 import click
 from flask.cli import with_appcontext
 
@@ -90,6 +91,67 @@ def seed_if_empty_command():
     click.echo("Initial clinic data seeded successfully.")
 
 
+@click.command('ensure-superadmin')
+@with_appcontext
+def ensure_superadmin_command():
+    """Idempotently create or update a SuperAdmin user from SUPERADMIN_EMAIL / SUPERADMIN_PASSWORD env vars."""
+    email = (os.environ.get('SUPERADMIN_EMAIL') or '').strip().lower()
+    password = (os.environ.get('SUPERADMIN_PASSWORD') or '').strip()
+    if not email or not password:
+        click.echo("SUPERADMIN_EMAIL / SUPERADMIN_PASSWORD not set; skipping ensure-superadmin.")
+        return
+
+    from app.models.clinic import Clinic
+    clinic = Clinic.query.filter_by(deleted_at=None).first()
+    if not clinic:
+        clinic = Clinic(name="PetCare360 HQ", currency="PKR", is_active=True, subscription_status='active', subscription_plan='Enterprise')
+        db.session.add(clinic)
+        db.session.flush()
+
+    role_objs = {}
+    for rname, rdesc in (
+        ('SuperAdmin', 'Global platform SuperAdmin'),
+        ('Admin', 'Clinic administrator'),
+    ):
+        r = Role.query.filter(Role.name.ilike(rname)).first()
+        if not r:
+            r = Role(name=rname, description=rdesc)
+            db.session.add(r)
+            db.session.flush()
+        role_objs[rname] = r
+
+    user = User.query.filter(User.email == email).first()
+    if not user:
+        base_uname = email.split('@')[0][:40] or 'superadmin'
+        uname = base_uname
+        if User.query.filter_by(username=uname).first():
+            uname = f"{base_uname}_sa"
+        user = User(
+            clinic_id=clinic.id,
+            email=email,
+            username=uname,
+            first_name='Super',
+            last_name='Admin',
+            is_active=True,
+            must_change_password=False,
+        )
+        user.set_password(password)
+        db.session.add(user)
+        db.session.flush()
+    else:
+        user.is_active = True
+        user.deleted_at = None
+        user.must_change_password = False
+        user.set_password(password)
+
+    for rname, r in role_objs.items():
+        if not UserRole.query.filter_by(user_id=user.id, role_id=r.id).first():
+            db.session.add(UserRole(user_id=user.id, role_id=r.id))
+
+    db.session.commit()
+    click.echo(f"SuperAdmin '{email}' ensured successfully.")
+
+
 @click.command('run-jobs')
 @with_appcontext
 def run_jobs_command():
@@ -166,6 +228,7 @@ def register_commands(app):
     app.cli.add_command(create_admin_command)
     app.cli.add_command(seed_demo_command)
     app.cli.add_command(seed_if_empty_command)
+    app.cli.add_command(ensure_superadmin_command)
     app.cli.add_command(run_jobs_command)
     app.cli.add_command(send_reminders_command)
     app.cli.add_command(check_inventory_alerts_command)
