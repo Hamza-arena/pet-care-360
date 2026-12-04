@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from app.extensions import db
 from app.models import Clinic, Medicine, Owner, Pet, Role, Species, User, UserRole
@@ -240,7 +240,7 @@ def test_foreign_tenant_post_rejected_and_e2e_form_submits(app, client):
         'doctor_id': str(ids['doc']),
         'clinic_id': str(ids['c1']),
         'appointment_type_id': str(ids['apt_type']),
-        'appointment_date': date.today().isoformat(),
+        'appointment_date': (date.today() + timedelta(days=1)).isoformat(),
         'appointment_time': '10:00',
         'reason': 'Checkup',
     })
@@ -265,7 +265,7 @@ def test_foreign_tenant_post_rejected_and_e2e_form_submits(app, client):
         'doctor_id': str(ids['doc']),
         'clinic_id': str(ids['c1']),
         'appointment_type_id': str(ids['apt_type']),
-        'appointment_date': date.today().isoformat(),
+        'appointment_date': (date.today() + timedelta(days=1)).isoformat(),
         'appointment_time': '11:00',
         'reason': 'Annual checkup',
     }, follow_redirects=False)

@@ -92,8 +92,15 @@ def test_public_auth_and_saas_ui(client, ui_users):
                 "/vaccination/",
                 "/pharmacy/",
                 "/lab/",
+                "/lab/tests",
                 "/billing/",
+                "/billing/charges",
+                "/billing/reports/daily-closing",
+                "/reports/",
                 "/admin/staff",
+                "/admin/services",
+                "/admin/vets",
+                "/admin/settings",
                 "/admin/audit-logs",
                 "/admin/recycle-bin",
                 "/auth/profile",
@@ -182,3 +189,104 @@ def test_appointment_button_consistency(client, app, ui_users):
     assert f'/appointments/new?pet_id={pet_id}'.encode() in resp_pet.data
     assert b"Book visit" in resp_pet.data
     client.post("/auth/logout")
+
+
+def test_billing_checkout_and_error_403_ui(client, app, ui_users):
+    from datetime import date, time
+    from app.models import Appointment, AppointmentType
+
+    with app.app_context():
+        clinic = Clinic.query.first()
+        species = Species.query.first() or Species(name="Canine")
+        db.session.add(species)
+        db.session.flush()
+        owner = Owner.query.filter_by(email="ui_user@petcare360.com").first()
+        pet = Pet.query.filter_by(owner_id=owner.id).first()
+        if not pet:
+            pet = Pet(owner_id=owner.id, species_id=species.id, name="CheckoutBuddy", gender="Male")
+            db.session.add(pet)
+            db.session.flush()
+        doc = User.query.filter_by(email="ui_doctor@petcare360.com").first()
+        apt_type = AppointmentType.query.first() or AppointmentType(name="Consult", duration_minutes=30, base_fee=500)
+        db.session.add(apt_type)
+        db.session.flush()
+        apt = Appointment(
+            clinic_id=clinic.id,
+            pet_id=pet.id,
+            doctor_id=doc.id,
+            appointment_type_id=apt_type.id,
+            appointment_date=date.today(),
+            appointment_time=time(10, 0),
+            status="Checked-In",
+        )
+        db.session.add(apt)
+        db.session.commit()
+        apt_id = apt.id
+
+    _login(client, "ui_user@petcare360.com")
+    resp_403 = client.get("/admin/staff")
+    assert resp_403.status_code == 403
+    assert b"error-card" in resp_403.data
+    client.post("/auth/logout")
+
+    _login(client, "ui_admin@petcare360.com")
+    resp_checkout = client.get(f"/billing/checkout/{apt_id}", follow_redirects=True)
+    assert resp_checkout.status_code == 200
+    assert b"page-title" in resp_checkout.data
+    client.post("/auth/logout")
+
+
+def test_admin_sidebar_order_vets_redirect_and_staff_shortcuts(client, app, ui_users):
+    with app.app_context():
+        doc = User.query.filter_by(email="ui_doctor@petcare360.com").first()
+        doc_role = Role.query.filter_by(name="Doctor").first()
+        doc_id = doc.id
+        doc_role_id = doc_role.id
+
+    # Admin sees "Staff & Doctors" before "Clinical Care", no "Veterinarians (Vets)",
+    # and sees "Manage staff" in topbar dropdown + "Add staff" on dashboard.
+    _login(client, "ui_admin@petcare360.com")
+    resp_dash = client.get("/", follow_redirects=True)
+    assert resp_dash.status_code == 200
+    html = resp_dash.data.decode("utf-8")
+    sidebar_html = html.split("</nav>", 1)[0]
+    assert "Staff &amp; Doctors" in sidebar_html
+    assert "Veterinarians (Vets)" not in sidebar_html
+    assert sidebar_html.index("Staff &amp; Doctors") < sidebar_html.index("Clinical Care")
+    assert "Manage staff" in html
+    assert "Add staff" in html
+    assert 'href="/admin/staff/new"' in html
+    assert 'href="/patients/"' in html
+    assert "&#34;/patients/&#34;" not in html
+
+    # /admin/vets redirects to /admin/staff?role=Doctor
+    r_vets = client.get("/admin/vets", follow_redirects=False)
+    assert r_vets.status_code == 302
+    assert "/admin/staff?role=Doctor" in r_vets.headers["Location"]
+    r_vets_follow = client.get("/admin/vets", follow_redirects=True)
+    assert r_vets_follow.status_code == 200
+    assert b"page-title" in r_vets_follow.data
+
+    # /admin/vets/new redirects to /admin/staff/new?role=Doctor with Doctor preselected
+    r_vnew = client.get("/admin/vets/new", follow_redirects=False)
+    assert r_vnew.status_code == 302
+    assert "/admin/staff/new?role=Doctor" in r_vnew.headers["Location"]
+    r_vnew_follow = client.get("/admin/vets/new", follow_redirects=True)
+    assert r_vnew_follow.status_code == 200
+    assert f'<option selected value="{doc_role_id}">Doctor</option>'.encode() in r_vnew_follow.data or f'value="{doc_role_id}"'.encode() in r_vnew_follow.data
+
+    # /admin/vets/<id>/edit redirects to /admin/staff/<id>/edit
+    r_vedit = client.get(f"/admin/vets/{doc_id}/edit", follow_redirects=False)
+    assert r_vedit.status_code == 302
+    assert f"/admin/staff/{doc_id}/edit" in r_vedit.headers["Location"]
+    client.post("/auth/logout")
+
+    # Doctor, Staff, and User do not see Admin sidebar or staff shortcuts
+    for email in ("ui_doctor@petcare360.com", "ui_staff@petcare360.com", "ui_user@petcare360.com"):
+        _login(client, email)
+        resp = client.get("/", follow_redirects=True)
+        assert resp.status_code == 200
+        assert b"Staff &amp; Doctors" not in resp.data
+        assert b"Manage staff" not in resp.data
+        assert b"Add staff" not in resp.data
+        client.post("/auth/logout")

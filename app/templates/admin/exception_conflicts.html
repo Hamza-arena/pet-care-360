@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import page_header %}
+{% block title %}Resolve Conflicting Appointments{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-10">
+    {% call page_header(heading, 'The schedule exception overlaps active booked appointments. Choose how to handle them before continuing.') %}
+      <a href="{{ url_for('admin.schedule_exceptions_list') }}" class="btn btn-outline-secondary">Back</a>
+    {% endcall %}
+
+    <div class="card mb-4">
+      <div class="card-header bg-warning-subtle text-warning-emphasis fw-bold">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        {{ affected_appointments|length }} Conflicting Appointment(s) Detected
+      </div>
+      <div class="table-responsive">
+        <table class="table table-modern align-middle">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Date &amp; Time</th>
+              <th>Patient</th>
+              <th>Owner</th>
+              <th>Current Doctor</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for apt in affected_appointments %}
+            <tr>
+              <td class="fw-semibold">#{{ apt.id }}</td>
+              <td class="tabular">{{ apt.appointment_date.strftime('%b %d, %Y') }} &bull; {{ apt.appointment_time.strftime('%I:%M %p') }}</td>
+              <td>{{ apt.pet.name }}</td>
+              <td>{{ apt.pet.owner.full_name }} ({{ apt.pet.owner.phone }})</td>
+              <td>Dr. {{ apt.doctor.first_name }} {{ apt.doctor.last_name }}</td>
+              <td>{{ apt.status }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <form method="POST" action="{{ action_url }}" class="card">
+      <div class="card-body">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% for k, v in form_fields.items() %}
+          <input type="hidden" name="{{ k }}" value="{{ v }}">
+        {% endfor %}
+
+        <h5 class="fw-bold mb-3">Select Resolution Action</h5>
+
+        <div class="d-grid gap-3 mb-4">
+          <label class="border border-success-subtle rounded-3 p-3 d-flex align-items-start gap-3" style="background-color: #F4FAF5;">
+            <input type="radio" name="conflict_action" value="notify_reschedule" class="form-check-input mt-1" checked>
+            <div>
+              <div class="fw-semibold text-success">Notify Patients &amp; Request Reschedule (Recommended)</div>
+              <div class="small text-muted">Keeps appointments intact, sends In-App &amp; Email notifications, and lets each patient choose an alternative doctor or new date.</div>
+            </div>
+          </label>
+
+          <label class="border rounded-3 p-3 d-flex align-items-start gap-3">
+            <input type="radio" name="conflict_action" value="reassign" class="form-check-input mt-1" {% if not other_doctors %}disabled{% endif %}>
+            <div class="flex-grow-1">
+              <div class="fw-semibold">Reassign to another available doctor</div>
+              <div class="small text-muted mb-2">Appointments with conflicts on the target doctor will be flagged as Needs Reassignment.</div>
+              <select name="reassign_doctor_id" class="form-select form-select-sm" style="max-width: 340px;" {% if not other_doctors %}disabled{% endif %}>
+                {% for d in other_doctors %}
+                  <option value="{{ d.id }}">Dr. {{ d.first_name }} {{ d.last_name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </label>
+
+          <label class="border rounded-3 p-3 d-flex align-items-start gap-3">
+            <input type="radio" name="conflict_action" value="flag" class="form-check-input mt-1" {% if not other_doctors %}checked{% endif %}>
+            <div>
+              <div class="fw-semibold">Flag all affected appointments as "Needs reassignment"</div>
+              <div class="small text-muted">Keeps appointments active and alerts front-desk staff to reschedule with owners.</div>
+            </div>
+          </label>
+
+          <label class="border rounded-3 p-3 d-flex align-items-start gap-3">
+            <input type="radio" name="conflict_action" value="cancel" class="form-check-input mt-1">
+            <div class="flex-grow-1">
+              <div class="fw-semibold text-danger">Cancel affected appointments (preserves status history)</div>
+              <input type="text" name="cancel_reason" class="form-control form-control-sm mt-2" placeholder="Cancellation reason (e.g. Clinic closed for public holiday)">
+            </div>
+          </label>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2">
+          <a href="{{ url_for('admin.schedule_exceptions_list') }}" class="btn btn-outline-secondary">Abort</a>
+          <button type="submit" class="btn btn-primary px-4">Apply Resolution &amp; Confirm Exception</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import page_header, empty_state %}
+{% block title %}Unresolved Reschedules{% endblock %}
+
+{% block content %}
+{% call page_header('Unresolved Appointment Reschedules', 'Track appointments affected by doctor unavailability and monitor patient responses.') %}
+  <a href="{{ url_for('appointments.index') }}" class="btn btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i> Appointments
+  </a>
+{% endcall %}
+
+<div class="card">
+  {% if cases %}
+  <div class="table-responsive">
+    <table class="table table-modern table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Appointment</th>
+          <th>Patient &amp; Owner</th>
+          <th>Doctor</th>
+          <th>Reason</th>
+          <th>Patient Status</th>
+          <th>Email Notification</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for req in cases %}
+        {% set apt = req.appointment %}
+        {% set notif = email_status_map.get(apt.id) %}
+        <tr>
+          <td>
+            <a href="{{ url_for('appointments.view', id=apt.id) }}" class="cell-title">#{{ apt.id }}</a>
+            <div class="cell-sub tabular">{{ apt.appointment_date.strftime('%b %d, %Y') }} &bull; {{ apt.appointment_time.strftime('%I:%M %p') }}</div>
+          </td>
+          <td>
+            <div class="fw-semibold">{{ apt.pet.name }}</div>
+            <div class="cell-sub">{{ apt.pet.owner.full_name }} &bull; {{ apt.pet.owner.phone }}</div>
+          </td>
+          <td>Dr. {{ apt.doctor.first_name }} {{ apt.doctor.last_name }}</td>
+          <td class="small">{{ req.reason }}</td>
+          <td>
+            {% set tone = 'danger' if req.status == 'Declined' else 'warning' %}
+            <span class="badge-soft tone-{{ tone }}">{{ req.status.replace('_', ' ') }}</span>
+            {% if req.patient_response_note %}
+              <div class="cell-sub mt-1">{{ req.patient_response_note }}</div>
+            {% endif %}
+          </td>
+          <td>
+            {% if notif %}
+              <span class="badge-soft tone-{{ 'success' if notif.status == 'sent' else 'danger' }}">{{ notif.status|upper }}</span>
+              {% if notif.error_message %}<div class="cell-sub text-danger">{{ notif.error_message }}</div>{% endif %}
+            {% else %}
+              <span class="cell-sub">In-App Only</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <a href="{{ url_for('appointments.reschedule_choice', id=apt.id) }}" class="btn btn-sm btn-primary">Reschedule</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty_state('check-circle', 'All reschedule cases resolved', 'No appointments are currently waiting on patient or staff rescheduling.') }}
+  {% endif %}
+</div>
+{% endblock %}

@@ -11,14 +11,14 @@
 {% endmacro %}
 
 {% macro stat_tile(icon, label, value, tone='primary', hint='', href=None) %}
-<{{ 'a href="' ~ href ~ '"' if href else 'div' }} class="stat-tile tone-{{ tone }}">
+{% if href %}<a href="{{ href }}" class="stat-tile tone-{{ tone }}">{% else %}<div class="stat-tile tone-{{ tone }}">{% endif %}
   <span class="stat-icon"><i class="bi bi-{{ icon }}"></i></span>
   <div>
     <p class="stat-label">{{ label }}</p>
     <p class="stat-value">{{ value }}</p>
     {% if hint %}<p class="stat-hint">{{ hint }}</p>{% endif %}
   </div>
-</{{ 'a' if href else 'div' }}>
+{% if href %}</a>{% else %}</div>{% endif %}
 {% endmacro %}
 
 {% macro status_badge(status) %}

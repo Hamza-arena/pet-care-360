@@ -38,11 +38,25 @@ def subscription_required(fn):
 def check_pet_quota(clinic, current_count):
     """Raise HTTP 400 if clinic has reached its allowed pet limit."""
     if clinic and not clinic.can_add_pet(current_count):
-        abort(400, description=f"Plan limit reached: your {clinic.subscription_plan} plan permits up to {clinic.max_pets} pets.")
+        abort(
+            400,
+            description=f"Plan limit reached: your {clinic.subscription_plan} plan permits up to {clinic.effective_max_pets} pets.",
+        )
 
 
-def check_user_quota(clinic, current_count):
-    """Raise HTTP 400 if clinic has reached its allowed user limit."""
-    if clinic and not clinic.can_add_user(current_count):
-        abort(400, description=f"Plan limit reached: your {clinic.subscription_plan} plan permits up to {clinic.max_users} users.")
+def check_user_quota(clinic, current_count=None):
+    """Raise HTTP 400 if clinic has reached its allowed staff user limit."""
+    if not clinic:
+        return
+    if current_count is None:
+        from app.utils.plans import count_active_staff
+        current_count = count_active_staff(clinic.id)
+    if not clinic.can_add_user(current_count):
+        abort(
+            400,
+            description=(
+                f"Staff limit reached ({current_count} of {clinic.effective_max_users} "
+                f"on the {clinic.subscription_plan} plan). Upgrade to add more."
+            ),
+        )
 

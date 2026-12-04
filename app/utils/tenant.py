@@ -93,3 +93,56 @@ def assert_tenant_access(record, error_code=404):
 
     return record
 
+
+def is_pet_owner_only() -> bool:
+    """Return True when the logged-in user is strictly a Pet Owner (User role) without staff privileges."""
+    if not current_user or not current_user.is_authenticated:
+        return False
+    staff_roles = ('Admin', 'SuperAdmin', 'Doctor', 'Staff', 'Receptionist', 'Nurse', 'Pharmacist')
+    return current_user.has_role('User') and not any(current_user.has_role(r) for r in staff_roles)
+
+
+def is_doctor_only() -> bool:
+    """Return True when the logged-in user is a Doctor without Admin override."""
+    if not current_user or not current_user.is_authenticated:
+        return False
+    return current_user.has_role('Doctor') and not (
+        current_user.has_role('Admin') or current_user.has_role('SuperAdmin')
+    )
+
+
+def get_owner_pet_ids() -> list[int]:
+    """Return active pet IDs belonging to the current Pet Owner user."""
+    if not current_user or not current_user.is_authenticated:
+        return []
+    owner = getattr(current_user, 'owner_profile', None)
+    if not owner:
+        return []
+    return [p.id for p in owner.pets if not p.is_deleted]
+
+
+def scope_pet_related_query(query, pet_id_column):
+    """Restrict a query with a pet_id column to the current Pet Owner's pets when applicable."""
+    if not is_pet_owner_only():
+        return query
+    pet_ids = get_owner_pet_ids()
+    if not pet_ids:
+        return query.filter(pet_id_column == -1)
+    return query.filter(pet_id_column.in_(pet_ids))
+
+
+def assert_pet_owner_access(record):
+    """Abort with 403 if a Pet Owner attempts to access a record not tied to their own pets."""
+    if not is_pet_owner_only():
+        return record
+    owner = getattr(current_user, 'owner_profile', None)
+    pet = getattr(record, 'pet', None)
+    if pet is not None:
+        if not owner or pet.owner_id != owner.id:
+            abort(403)
+        return record
+    if hasattr(record, 'owner_id'):
+        if not owner or record.owner_id != owner.id:
+            abort(403)
+        return record
+    abort(403)

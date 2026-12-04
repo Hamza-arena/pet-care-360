@@ -53,16 +53,27 @@ jobs:
           FLASK_ENV: testing
         run: |
           flask db upgrade
+          flask db downgrade -1
+          flask db upgrade
           flask db downgrade base
           flask db upgrade head
 
-      - name: Run Test Suite with Coverage
+      - name: Run Test Suite on SQLite
         env:
           DATABASE_URL: sqlite:///:memory:
           SECRET_KEY: ci-temporary-secret-key-32charsmin!
           FLASK_ENV: testing
         run: |
           pytest -v --cov=app --cov-report=term-missing --cov-report=xml
+
+      - name: Run Test Suite on PostgreSQL 16
+        env:
+          DATABASE_URL: postgresql://petcare_user:petcare_pass@localhost:5432/petcare_test_db
+          TEST_DATABASE_URL: postgresql://petcare_user:petcare_pass@localhost:5432/petcare_test_db
+          SECRET_KEY: ci-temporary-secret-key-32charsmin!
+          FLASK_ENV: testing
+        run: |
+          pytest -v --db=postgres
 
       - name: Verify Health Endpoint
         env:

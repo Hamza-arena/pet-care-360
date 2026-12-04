@@ -4,6 +4,13 @@
 
 {% block content %}
 {% call page_header('Clinic Staff &amp; Schedules', 'Manage doctors, front-desk staff, roles, credentials, and weekly clinic shifts.') %}
+  {% if staff_limit %}
+  {% set near_limit = (staff_count / staff_limit) >= 0.8 %}
+  <a href="{{ url_for('saas.subscription_status') }}" class="badge-soft {{ 'tone-warning' if near_limit else 'tone-neutral' }} text-decoration-none align-self-center">
+    {{ staff_count }} / {{ staff_limit }} staff
+  </a>
+  {% endif %}
+  <a href="{{ url_for('admin.create_leave') }}" class="btn btn-outline-secondary"><i class="bi bi-calendar-x me-1"></i> Add leave</a>
   <a href="{{ url_for('admin.create_schedule') }}" class="btn btn-outline-primary"><i class="bi bi-calendar-week me-1"></i> Add schedule</a>
   <a href="{{ url_for('admin.create_staff') }}" class="btn btn-primary"><i class="bi bi-person-plus me-1"></i> Add staff</a>
 {% endcall %}
@@ -89,6 +96,12 @@
                     <button type="submit" class="btn btn-sm btn-outline-primary ms-1" data-no-busy>Activate</button>
                   </form>
                   {% endif %}
+                  <form method="POST" action="{{ url_for('admin.remove_staff', id=member.id) }}" class="d-inline" onsubmit="return confirm('Move {{ member.username }} to the Recycle Bin?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger ms-1" title="Remove to Recycle Bin" aria-label="Remove {{ member.username }}" data-no-busy>
+                      <i class="bi bi-trash3"></i> Remove
+                    </button>
+                  </form>
                 {% endif %}
               </td>
             </tr>
@@ -160,6 +173,41 @@
         {% else %}
         <div class="p-3 text-center cell-sub">
           No doctor schedules configured yet.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Upcoming Doctor Leave Card -->
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-calendar-x text-primary me-1"></i> Upcoming Leave ({{ leaves|length }})</span>
+        <a href="{{ url_for('admin.create_leave') }}" class="btn btn-sm btn-outline-primary">Add</a>
+      </div>
+      <div class="card-body p-0">
+        {% if leaves %}
+        <ul class="list-group list-group-flush">
+          {% for lv in leaves %}
+          <li class="list-group-item py-2 px-3">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <div>
+                <div class="fw-semibold small">Dr. {{ lv.doctor.first_name }} {{ lv.doctor.last_name }}</div>
+                <div class="cell-sub">
+                  {{ lv.start_date.strftime('%b %d') }}{% if lv.end_date != lv.start_date %} – {{ lv.end_date.strftime('%b %d, %Y') }}{% else %}, {{ lv.start_date.strftime('%Y') }}{% endif %}
+                  {% if lv.reason %}&bull; {{ lv.reason }}{% endif %}
+                </div>
+              </div>
+              <form method="POST" action="{{ url_for('admin.delete_leave', id=lv.id) }}" class="d-inline" onsubmit="return confirm('Remove this leave entry?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1" title="Remove leave" aria-label="Remove leave" data-no-busy><i class="bi bi-trash"></i></button>
+              </form>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="p-3 text-center cell-sub">
+          No upcoming doctor leave scheduled.
         </div>
         {% endif %}
       </div>

@@ -1,8 +1,19 @@
+import os
 import pytest
 
 from app import create_app
 from app.extensions import db
 from app.models.auth import Role, User, UserRole
+
+
+def pytest_addoption(parser):
+    parser.addoption(
+        '--db',
+        action='store',
+        default=None,
+        choices=['sqlite', 'postgres'],
+        help='Database backend for tests (sqlite or postgres).',
+    )
 
 
 class TestingConfig:
@@ -14,15 +25,41 @@ class TestingConfig:
     ITEMS_PER_PAGE = 10
 
 
+def _resolve_test_db_uri(request) -> str:
+    db_flag = request.config.getoption('--db')
+    env_url = os.environ.get('TEST_DATABASE_URL')
+    if db_flag == 'postgres':
+        return env_url or 'postgresql://petcare_user:petcare_pass@localhost:5432/petcare_db'
+    if env_url and db_flag != 'sqlite':
+        return env_url
+    return 'sqlite:///:memory:'
+
+
 @pytest.fixture
-def app():
-    app = create_app(TestingConfig)
+def app(request):
+    db_uri = _resolve_test_db_uri(request)
+
+    class DynamicTestingConfig(TestingConfig):
+        SQLALCHEMY_DATABASE_URI = db_uri
+
+    app = create_app(DynamicTestingConfig)
+    is_pg = db_uri.startswith('postgresql')
     with app.app_context():
-        db.create_all()
+        if is_pg:
+            from flask_migrate import upgrade as alembic_upgrade
+            from sqlalchemy import text
+
+            db.session.execute(text('DROP SCHEMA IF EXISTS public CASCADE'))
+            db.session.execute(text('CREATE SCHEMA public'))
+            db.session.commit()
+            alembic_upgrade()
+        else:
+            db.create_all()
     yield app
     with app.app_context():
         db.session.remove()
-        db.drop_all()
+        if not is_pg:
+            db.drop_all()
 
 
 @pytest.fixture

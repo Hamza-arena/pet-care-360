@@ -1,22 +1,14 @@
 {% extends "base.html" %}
+{% from "macros/ui.html" import page_header, status_badge, avatar, empty_state %}
 {% block title %}Veterinarians (Doctors){% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-  <!-- Page Header -->
-  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-    <div>
-      <h3 class="fw-bold mb-1">
-        <i class="bi bi-heart-pulse-fill text-primary me-2"></i> Veterinarians (Doctors)
-      </h3>
-      <p class="text-muted small mb-0">
-        Manage licensed clinical veterinarians, consultation fees, credentials, and availability.
-      </p>
-    </div>
-    <a href="{{ url_for('admin.create_vet') }}" class="btn btn-primary shadow-sm">
+<div class="container-fluid px-0">
+  {% call page_header('Veterinarians (Doctors)', 'Manage licensed clinical veterinarians, consultation fees, credentials, and availability.') %}
+    <a href="{{ url_for('admin.create_vet') }}" class="btn btn-primary">
       <i class="bi bi-person-plus-fill me-1"></i> Add New Veterinarian
     </a>
-  </div>
+  {% endcall %}
 
   <!-- Search & Filter Card -->
   <div class="card shadow-sm border-0 mb-4 rounded-3">
@@ -52,8 +44,8 @@
     <div class="card-body p-0">
       {% if vets %}
       <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light">
+        <table class="table table-modern align-middle mb-0">
+          <thead>
             <tr>
               <th>Doctor</th>
               <th>Specialization & Qualification</th>
@@ -67,15 +59,13 @@
           <tbody>
             {% for vet in vets %}
             {% set profile = vet.staff_profile %}
-            <tr class="{% if not vet.is_active %}table-light opacity-75{% endif %}">
+            <tr class="{% if not vet.is_active %}opacity-75{% endif %}">
               <td>
                 <div class="d-flex align-items-center gap-3">
                   {% if profile and profile.photo_filename %}
-                  <img src="{{ url_for('static', filename='uploads/staff/' + profile.photo_filename) }}" class="rounded-circle object-fit-cover border" style="width: 44px; height: 44px;" alt="Photo">
+                  <img src="{{ url_for('static', filename='uploads/staff/' + profile.photo_filename) }}" class="avatar-photo" alt="Photo">
                   {% else %}
-                  <div class="rounded-circle bg-primary-subtle text-primary fw-bold d-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
-                    <i class="bi bi-person-fill fs-5"></i>
-                  </div>
+                  {{ avatar(vet.first_name, 'primary') }}
                   {% endif %}
                   <div>
                     <div class="fw-bold">Dr. {{ vet.first_name }} {{ vet.last_name }}</div>
@@ -88,21 +78,17 @@
                 <small class="text-muted">{{ profile.qualification if profile and profile.qualification else 'DVM' }}</small>
               </td>
               <td>
-                <span class="badge bg-light text-dark border font-monospace">{{ profile.license_number if profile and profile.license_number else 'N/A' }}</span>
+                <span class="badge-soft tone-neutral font-monospace">{{ profile.license_number if profile and profile.license_number else 'N/A' }}</span>
               </td>
               <td>
                 <div>{{ vet.phone or 'N/A' }}</div>
                 <small class="text-muted">{{ vet.email }}</small>
               </td>
               <td>
-                <span class="fw-bold text-success">{{ currency }} {{ "%.2f"|format(profile.consultation_fee) if profile and profile.consultation_fee else "0.00" }}</span>
+                <span class="fw-bold text-success tabular-nums">{{ currency }} {{ "%.2f"|format(profile.consultation_fee) if profile and profile.consultation_fee else "0.00" }}</span>
               </td>
               <td>
-                {% if vet.is_active %}
-                <span class="badge bg-success">Active</span>
-                {% else %}
-                <span class="badge bg-secondary">Deactivated</span>
-                {% endif %}
+                {{ status_badge('Active' if vet.is_active else 'Inactive') }}
               </td>
               <td class="text-end">
                 <a href="{{ url_for('admin.edit_vet', id=vet.id) }}" class="btn btn-sm btn-outline-primary me-1" title="Edit Doctor Profile">
@@ -127,14 +113,11 @@
         </table>
       </div>
       {% else %}
-      <div class="text-center py-5">
-        <i class="bi bi-person-x fs-1 text-muted d-block mb-3"></i>
-        <h5 class="fw-bold text-muted">No veterinarians found</h5>
-        <p class="text-muted small">Add your first clinic veterinarian to begin taking consultations and booking appointments.</p>
-        <a href="{{ url_for('admin.create_vet') }}" class="btn btn-primary mt-2">
+      {% call empty_state('person-x', 'No veterinarians found', 'Add your first clinic veterinarian to begin taking consultations and booking appointments.') %}
+        <a href="{{ url_for('admin.create_vet') }}" class="btn btn-primary">
           <i class="bi bi-person-plus-fill me-1"></i> Add Veterinarian
         </a>
-      </div>
+      {% endcall %}
       {% endif %}
     </div>
   </div>

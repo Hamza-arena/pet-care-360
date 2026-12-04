@@ -1,0 +1,632 @@
+/* ==========================================================================
+   PetCare360 Public Landing & Green/White Editorial Design System
+   Inspired by The London Cat Clinic — Calm, Clinical, Welcoming
+   ========================================================================== */
+
+:root {
+  --pc-forest: #145C3D;
+  --pc-green: #218C5A;
+  --pc-green-dark: #104930;
+  --pc-soft-green: #EAF5EE;
+  --pc-mint: #F4FAF5;
+  --pc-white: #FFFFFF;
+  --pc-text: #26332C;
+  --pc-text-muted: #66756B;
+  --pc-border: #DCE8E1;
+  --pc-radius-lg: 20px;
+  --pc-radius-md: 14px;
+  --pc-radius-sm: 10px;
+  --pc-shadow-card: 0 4px 20px rgba(20, 92, 61, 0.06);
+  --pc-shadow-hover: 0 14px 34px rgba(20, 92, 61, 0.12);
+}
+
+.landing-body {
+  background-color: var(--pc-white);
+  color: var(--pc-text);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  line-height: 1.65;
+  overflow-x: hidden;
+}
+
+.font-editorial {
+  font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+  letter-spacing: -0.02em;
+}
+
+/* ---------- Top Utility Bar & Public Navbar ---------- */
+.public-topbar {
+  background-color: var(--pc-forest);
+  color: #EAF5EE;
+  font-size: 0.8125rem;
+  padding: 0.45rem 0;
+}
+
+.public-topbar a {
+  color: #FFFFFF;
+  text-decoration: none;
+  transition: opacity 0.15s ease;
+}
+
+.public-topbar a:hover {
+  opacity: 0.85;
+  text-decoration: underline;
+}
+
+.public-navbar {
+  background-color: rgba(255, 255, 255, 0.96);
+  backdrop-filter: saturate(180%) blur(12px);
+  border-bottom: 1px solid var(--pc-border);
+  padding: 0.85rem 0;
+  transition: box-shadow 0.2s ease;
+}
+
+.public-navbar.scrolled {
+  box-shadow: 0 6px 24px rgba(20, 92, 61, 0.08);
+}
+
+.public-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  text-decoration: none;
+  color: var(--pc-forest);
+}
+
+.public-brand-mark {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background-color: var(--pc-forest);
+  color: var(--pc-white);
+  display: grid;
+  place-items: center;
+  font-size: 1.25rem;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.public-brand:hover .public-brand-mark {
+  background-color: var(--pc-green);
+  transform: translateY(-1px);
+}
+
+.public-brand-title {
+  font-weight: 700;
+  font-size: 1.15rem;
+  line-height: 1.1;
+  color: var(--pc-forest);
+}
+
+.public-brand-sub {
+  font-size: 0.72rem;
+  color: var(--pc-text-muted);
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+
+.public-navbar .nav-link {
+  color: var(--pc-text);
+  font-weight: 500;
+  font-size: 0.9375rem;
+  padding: 0.5rem 0.9rem !important;
+  border-radius: 8px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.public-navbar .nav-link:hover,
+.public-navbar .nav-link:focus-visible,
+.public-navbar .nav-link.active {
+  color: var(--pc-forest);
+  background-color: var(--pc-mint);
+}
+
+.public-navbar .dropdown-menu {
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-radius-md);
+  box-shadow: var(--pc-shadow-hover);
+  padding: 0.5rem;
+  min-width: 240px;
+  margin-top: 0.5rem;
+}
+
+.public-navbar .dropdown-item {
+  border-radius: 8px;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.9rem;
+  color: var(--pc-text);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.public-navbar .dropdown-item:hover,
+.public-navbar .dropdown-item:focus {
+  background-color: var(--pc-soft-green);
+  color: var(--pc-forest);
+}
+
+.public-navbar .dropdown-item i {
+  color: var(--pc-green);
+  font-size: 1rem;
+}
+
+/* ---------- Buttons ---------- */
+.btn-forest {
+  background-color: var(--pc-forest);
+  border-color: var(--pc-forest);
+  color: var(--pc-white);
+  font-weight: 600;
+  border-radius: 10px;
+  padding: 0.65rem 1.35rem;
+  transition: background-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.btn-forest:hover,
+.btn-forest:focus-visible {
+  background-color: var(--pc-green-dark);
+  border-color: var(--pc-green-dark);
+  color: var(--pc-white);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(20, 92, 61, 0.22);
+}
+
+.btn-mint-outline {
+  background-color: var(--pc-white);
+  border: 1.5px solid var(--pc-forest);
+  color: var(--pc-forest);
+  font-weight: 600;
+  border-radius: 10px;
+  padding: 0.65rem 1.35rem;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.btn-mint-outline:hover,
+.btn-mint-outline:focus-visible {
+  background-color: var(--pc-soft-green);
+  color: var(--pc-forest);
+  transform: translateY(-1px);
+}
+
+/* ---------- Section System ---------- */
+.section-pad {
+  padding: clamp(3.5rem, 6vw, 5.5rem) 0;
+}
+
+.section-mint {
+  background-color: var(--pc-mint);
+}
+
+.section-soft-green {
+  background-color: var(--pc-soft-green);
+}
+
+.section-forest {
+  background-color: var(--pc-forest);
+  color: var(--pc-white);
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--pc-green);
+  background-color: var(--pc-soft-green);
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  margin-bottom: 1rem;
+}
+
+.section-heading {
+  font-size: clamp(1.85rem, 3.2vw, 2.65rem);
+  font-weight: 700;
+  color: var(--pc-forest);
+  line-height: 1.18;
+  margin-bottom: 1rem;
+}
+
+.section-lead {
+  font-size: 1.0625rem;
+  color: var(--pc-text-muted);
+  max-width: 660px;
+}
+
+/* ---------- Hero Section ---------- */
+.hero-section {
+  background: linear-gradient(180deg, var(--pc-mint) 0%, var(--pc-white) 100%);
+  padding: clamp(2.5rem, 5vw, 4.5rem) 0 clamp(3rem, 5vw, 5rem);
+  border-bottom: 1px solid var(--pc-border);
+}
+
+.hero-title {
+  font-size: clamp(2.25rem, 4.4vw, 3.5rem);
+  font-weight: 700;
+  color: var(--pc-forest);
+  line-height: 1.12;
+  margin-bottom: 1.25rem;
+}
+
+.hero-desc {
+  font-size: 1.125rem;
+  color: var(--pc-text-muted);
+  margin-bottom: 2rem;
+  max-width: 540px;
+}
+
+.hero-image-frame {
+  position: relative;
+  border-radius: var(--pc-radius-lg);
+  overflow: hidden;
+  box-shadow: var(--pc-shadow-hover);
+  border: 6px solid var(--pc-white);
+  background-color: var(--pc-soft-green);
+}
+
+.hero-image-frame img {
+  width: 100%;
+  height: clamp(320px, 42vw, 500px);
+  object-fit: cover;
+  display: block;
+}
+
+.hero-trust-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem 2rem;
+  margin-top: 2.25rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--pc-border);
+}
+
+.hero-trust-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.875rem;
+  color: var(--pc-text);
+  font-weight: 500;
+}
+
+.hero-trust-item i {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background-color: var(--pc-soft-green);
+  color: var(--pc-forest);
+  display: grid;
+  place-items: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+/* ---------- Welcome / About Editorial Split ---------- */
+.editorial-image-wrap {
+  border-radius: var(--pc-radius-lg);
+  overflow: hidden;
+  box-shadow: var(--pc-shadow-card);
+  border: 1px solid var(--pc-border);
+}
+
+.editorial-image-wrap img {
+  width: 100%;
+  height: 430px;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.5s ease;
+}
+
+.editorial-image-wrap:hover img {
+  transform: scale(1.025);
+}
+
+.about-pillar {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+  padding: 0.9rem 1rem;
+  border-radius: var(--pc-radius-sm);
+  background-color: var(--pc-mint);
+  border: 1px solid var(--pc-border);
+}
+
+.about-pillar i {
+  color: var(--pc-green);
+  font-size: 1.25rem;
+  margin-top: 0.1rem;
+}
+
+/* ---------- Service Cards ---------- */
+.service-card {
+  background-color: var(--pc-white);
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-radius-md);
+  padding: 1.75rem;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.service-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--pc-shadow-hover);
+  border-color: var(--pc-green);
+}
+
+.service-icon-box {
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  background-color: var(--pc-soft-green);
+  color: var(--pc-forest);
+  display: grid;
+  place-items: center;
+  font-size: 1.45rem;
+  margin-bottom: 1.25rem;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.service-card:hover .service-icon-box {
+  background-color: var(--pc-forest);
+  color: var(--pc-white);
+}
+
+.service-price-pill {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--pc-forest);
+  background-color: var(--pc-soft-green);
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+}
+
+/* ---------- Mission, Vision & Values ---------- */
+.mvv-card {
+  background-color: var(--pc-white);
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-radius-md);
+  padding: 2rem;
+  height: 100%;
+}
+
+.mvv-card.featured {
+  background-color: var(--pc-forest);
+  color: var(--pc-white);
+  border-color: var(--pc-forest);
+}
+
+.mvv-card.featured h3,
+.mvv-card.featured p {
+  color: var(--pc-white);
+}
+
+.mvv-card.featured .text-muted-clinic {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+.value-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem 1rem;
+  background-color: var(--pc-white);
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-radius-sm);
+  font-weight: 600;
+  color: var(--pc-forest);
+}
+
+.value-chip i {
+  color: var(--pc-green);
+  font-size: 1.15rem;
+}
+
+/* ---------- Team Section & Filter Pills ---------- */
+.team-filter-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.35rem;
+  background-color: var(--pc-mint);
+  border: 1px solid var(--pc-border);
+  border-radius: 999px;
+}
+
+.team-filter-btn {
+  border: 0;
+  background: transparent;
+  color: var(--pc-text-muted);
+  font-weight: 600;
+  font-size: 0.875rem;
+  padding: 0.45rem 1.15rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.team-filter-btn:hover {
+  color: var(--pc-forest);
+}
+
+.team-filter-btn.active {
+  background-color: var(--pc-forest);
+  color: var(--pc-white);
+}
+
+.team-card {
+  background-color: var(--pc-white);
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-radius-md);
+  overflow: hidden;
+  height: 100%;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.team-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--pc-shadow-hover);
+}
+
+.team-avatar-stage {
+  height: 180px;
+  background: linear-gradient(135deg, var(--pc-soft-green) 0%, var(--pc-mint) 100%);
+  display: grid;
+  place-items: center;
+  position: relative;
+  border-bottom: 1px solid var(--pc-border);
+}
+
+.team-avatar-circle {
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background-color: var(--pc-forest);
+  color: var(--pc-white);
+  display: grid;
+  place-items: center;
+  font-size: 2rem;
+  font-weight: 700;
+  border: 4px solid var(--pc-white);
+  box-shadow: var(--pc-shadow-card);
+  overflow: hidden;
+}
+
+.team-avatar-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.team-role-badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--pc-forest);
+  background-color: var(--pc-soft-green);
+  padding: 0.22rem 0.7rem;
+  border-radius: 999px;
+}
+
+/* ---------- Facilities Gallery ---------- */
+.gallery-tile {
+  position: relative;
+  border-radius: var(--pc-radius-md);
+  overflow: hidden;
+  border: 1px solid var(--pc-border);
+  cursor: pointer;
+  background-color: var(--pc-soft-green);
+  height: 100%;
+}
+
+.gallery-tile img {
+  width: 100%;
+  height: 280px;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.4s ease;
+}
+
+.gallery-tile.gallery-tile-tall img {
+  height: 100%;
+  min-height: 360px;
+}
+
+.gallery-tile:hover img {
+  transform: scale(1.04);
+}
+
+.gallery-caption {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 1.25rem;
+  background: linear-gradient(to top, rgba(16, 73, 48, 0.92) 0%, rgba(16, 73, 48, 0.55) 60%, transparent 100%);
+  color: var(--pc-white);
+}
+
+/* ---------- Contact & Hours ---------- */
+.contact-info-card {
+  background-color: var(--pc-forest);
+  color: var(--pc-white);
+  border-radius: var(--pc-radius-lg);
+  padding: 2.25rem;
+  height: 100%;
+}
+
+.contact-info-item {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+}
+
+.contact-info-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background-color: rgba(255, 255, 255, 0.14);
+  color: var(--pc-white);
+  display: grid;
+  place-items: center;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.contact-form-card {
+  background-color: var(--pc-white);
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-radius-lg);
+  padding: 2.25rem;
+  box-shadow: var(--pc-shadow-card);
+  height: 100%;
+}
+
+/* ---------- Public Footer ---------- */
+.public-footer {
+  background-color: var(--pc-forest);
+  color: rgba(255, 255, 255, 0.85);
+  padding: 4rem 0 2rem;
+}
+
+.public-footer h5,
+.public-footer h6 {
+  color: var(--pc-white);
+  font-weight: 700;
+}
+
+.public-footer a {
+  color: rgba(255, 255, 255, 0.8);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.public-footer a:hover {
+  color: var(--pc-white);
+  text-decoration: underline;
+}
+
+.footer-divider {
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  margin-top: 2.5rem;
+  padding-top: 1.5rem;
+}
+
+/* ---------- Responsive Tweaks ---------- */
+@media (max-width: 991.98px) {
+  .editorial-image-wrap img {
+    height: 300px;
+  }
+  .gallery-tile.gallery-tile-tall img {
+    min-height: 260px;
+    height: 260px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

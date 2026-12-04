@@ -12,7 +12,9 @@ def normalize_db_url(url: str | None) -> str | None:
         abs_default = os.path.join(BASE_DIR, 'petcare360.db')
         return 'sqlite:///' + abs_default.replace(os.sep, '/')
     if url.startswith('postgres://'):
-        return url.replace('postgres://', 'postgresql://', 1)
+        url = url.replace('postgres://', 'postgresql+psycopg://', 1)
+    elif url.startswith('postgresql://'):
+        url = url.replace('postgresql://', 'postgresql+psycopg://', 1)
     if url.startswith('sqlite:///') and not url.startswith('sqlite:////') and not (len(url) > 11 and url[10] == ':'):
         # Resolve relative SQLite URI into an absolute path based on project BASE_DIR
         rel_path = url[len('sqlite:///'):]

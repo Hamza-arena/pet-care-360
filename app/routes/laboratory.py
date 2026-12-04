@@ -32,7 +32,13 @@ from app.services.charges import cancel_pending_charge, create_charge_from_lab_o
 from app.utils.decorators import doctor_required, staff_required
 from app.utils.finance import to_decimal
 from app.utils.staff import get_doctor_choices
-from app.utils.tenant import assert_tenant_access, get_current_tenant_id, tenant_filter
+from app.utils.tenant import (
+    assert_pet_owner_access,
+    assert_tenant_access,
+    get_current_tenant_id,
+    scope_pet_related_query,
+    tenant_filter,
+)
 
 laboratory_bp = Blueprint('laboratory', __name__, url_prefix='/lab')
 
@@ -94,6 +100,7 @@ def index():
     status_filter = request.args.get('status', '')
 
     query = tenant_filter(LabOrder.query_active(), LabOrder)
+    query = scope_pet_related_query(query, LabOrder.pet_id)
     if status_filter:
         query = query.filter(LabOrder.status == status_filter)
 
@@ -160,6 +167,7 @@ def create_order():
 def view_order(id):
     order = LabOrder.query_active().filter_by(id=id).first_or_404()
     assert_tenant_access(order)
+    assert_pet_owner_access(order)
     result_form = LabResultForm()
     add_item_form = AddLabOrderItemForm()
     all_tests = LabTest.query_active().order_by(LabTest.category, LabTest.name).all()
@@ -181,6 +189,7 @@ def view_order(id):
 def add_order_item(id):
     order = LabOrder.query_active().filter_by(id=id).first_or_404()
     assert_tenant_access(order)
+    assert_pet_owner_access(order)
 
     all_tests = LabTest.query_active().order_by(LabTest.category, LabTest.name).all()
     form = AddLabOrderItemForm()

@@ -20,7 +20,7 @@ from app.models import (
     User,
     VaccineCatalog,
 )
-from app.utils.tenant import tenant_filter
+from app.utils.tenant import is_pet_owner_only, tenant_filter
 
 lookup_bp = Blueprint('lookup', __name__, url_prefix='/lookup')
 
@@ -59,6 +59,10 @@ def search(kind: str):
             joinedload(Pet.owner),
             joinedload(Pet.species),
         )
+        if is_pet_owner_only():
+            from flask_login import current_user
+            owner = getattr(current_user, 'owner_profile', None)
+            query = query.filter(Pet.owner_id == (owner.id if owner else -1))
         if ids:
             rows = query.filter(Pet.id.in_(ids)).order_by(Pet.name.asc()).all()
             has_more = False
@@ -96,6 +100,10 @@ def search(kind: str):
 
     if kind == 'owner':
         query = tenant_filter(Owner.query_active(), Owner)
+        if is_pet_owner_only():
+            from flask_login import current_user
+            owner = getattr(current_user, 'owner_profile', None)
+            query = query.filter(Owner.id == (owner.id if owner else -1))
         if ids:
             rows = query.filter(Owner.id.in_(ids)).order_by(Owner.first_name.asc(), Owner.last_name.asc()).all()
             has_more = False

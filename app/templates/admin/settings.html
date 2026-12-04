@@ -1,19 +1,10 @@
 {% extends "base.html" %}
+{% from "macros/ui.html" import page_header, status_badge %}
 {% block title %}Clinic Settings{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-  <!-- Page Header -->
-  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-    <div>
-      <h3 class="fw-bold mb-1">
-        <i class="bi bi-gear-fill text-primary me-2"></i> Veterinary Clinic Settings
-      </h3>
-      <p class="text-muted small mb-0">
-        Configure clinic branding, billing rules, invoice prefixes, working hours, and payment methods.
-      </p>
-    </div>
-  </div>
+<div class="container-fluid px-0">
+  {{ page_header('Veterinary Clinic Settings', 'Configure clinic branding, billing rules, invoice prefixes, working hours, and payment methods.') }}
 
   <div class="row g-4">
     <!-- Left Column: Core Clinic Settings Form -->
@@ -98,6 +89,14 @@
                 </div>
               </div>
               <div class="col-md-4">
+                <label class="form-label fw-semibold">{{ form.cancellation_notice_hours.label.text }}</label>
+                <div class="input-group">
+                  {{ form.cancellation_notice_hours(class="form-control", placeholder="0") }}
+                  <span class="input-group-text">hrs</span>
+                </div>
+                <small class="text-muted">0 = anytime before start</small>
+              </div>
+              <div class="col-md-4">
                 <label class="form-label fw-semibold">{{ form.working_hours_start.label.text }}</label>
                 {{ form.working_hours_start(class="form-control") }}
               </div>
@@ -120,7 +119,7 @@
                 {% if clinic.logo_filename %}
                 <div class="mt-2 d-flex align-items-center gap-2">
                   <span class="small text-muted">Current Logo:</span>
-                  <img src="{{ url_for('static', filename='uploads/clinic/' + clinic.logo_filename) }}" alt="Logo" class="img-thumbnail" style="height: 48px;">
+                  <img src="{{ url_for('static', filename='uploads/clinic/' + clinic.logo_filename) }}" alt="Logo" class="img-thumbnail clinic-logo-thumb">
                 </div>
                 {% endif %}
               </div>
@@ -176,15 +175,11 @@
               <div>
                 <div class="fw-bold small">{{ pm.name }}</div>
                 {% if pm.description %}
-                <div class="text-muted small" style="font-size: 0.75rem;">{{ pm.description }}</div>
+                <div class="text-muted text-xs">{{ pm.description }}</div>
                 {% endif %}
               </div>
               <div class="d-flex align-items-center gap-2">
-                {% if pm.is_active %}
-                <span class="badge bg-success-subtle text-success">Active</span>
-                {% else %}
-                <span class="badge bg-secondary-subtle text-secondary">Inactive</span>
-                {% endif %}
+                {{ status_badge('Active' if pm.is_active else 'Inactive') }}
                 <form method="POST" action="{{ url_for('admin.toggle_payment_method', id=pm.id) }}" class="d-inline">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button type="submit" class="btn btn-sm btn-light border py-0 px-2" title="Toggle active status">

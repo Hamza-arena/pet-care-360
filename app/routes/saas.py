@@ -28,19 +28,14 @@ from app.models.pharmacy import Medicine
 from app.utils.decorators import admin_required
 from app.utils.tenant import get_current_clinic, get_current_tenant_id, tenant_filter
 
+from app.utils.plans import PLAN_SPECS, PUBLIC_PLAN_SPECS, apply_clinic_plan, count_active_staff
+
 saas_bp = Blueprint('saas', __name__)
-
-
-PLAN_SPECS = {
-    'Starter': {'max_pets': 100, 'max_users': 3, 'price_pkr': 5000},
-    'Professional': {'max_pets': 1000, 'max_users': 10, 'price_pkr': 15000},
-    'Enterprise': {'max_pets': 100000, 'max_users': 100, 'price_pkr': 35000},
-}
 
 
 @saas_bp.route('/pricing')
 def pricing():
-    return render_template('saas/pricing.html', plans=PLAN_SPECS)
+    return render_template('saas/pricing.html', plans=PUBLIC_PLAN_SPECS)
 
 
 @saas_bp.route('/terms')
@@ -85,8 +80,8 @@ def register_clinic():
             subscription_plan='Trial',
             subscription_status='trialing',
             trial_ends_at=now + timedelta(days=14),
-            max_pets=100,
-            max_users=3,
+            max_pets=None,
+            max_users=None,
         )
         db.session.add(clinic)
         db.session.flush()
@@ -143,7 +138,7 @@ def subscription_status():
 
     tenant_id = get_current_tenant_id()
     pet_count = tenant_filter(Pet.query_active(), Pet).count()
-    user_count = User.query_active().filter(User.clinic_id == tenant_id).count()
+    user_count = count_active_staff(tenant_id)
 
     days_left = 0
     if clinic.subscription_status == 'trialing' and clinic.trial_ends_at:
@@ -169,15 +164,15 @@ def activate_subscription():
     clinic = get_current_clinic()
     plan_name = request.form.get('plan_name', 'Professional')
 
-    spec = PLAN_SPECS.get(plan_name, PLAN_SPECS['Professional'])
-    clinic.subscription_plan = plan_name
-    clinic.subscription_status = 'active'
-    clinic.max_pets = spec['max_pets']
-    clinic.max_users = spec['max_users']
-    clinic.subscription_ends_at = datetime.now(UTC) + timedelta(days=365)
+    apply_clinic_plan(
+        clinic,
+        plan_name,
+        status='active',
+        ends_at=datetime.now(UTC) + timedelta(days=365),
+    )
 
     db.session.commit()
-    flash(f'Successfully upgraded to {plan_name} plan! Your subscription is active for 1 year.', 'success')
+    flash(f'Successfully upgraded to {clinic.subscription_plan} plan! Your subscription is active for 1 year.', 'success')
     return redirect(url_for('saas.subscription_status'))
 
 
@@ -235,7 +230,29 @@ def superadmin_clinics():
         return render_template('errors/403.html'), 403
 
     clinics = Clinic.query.order_by(Clinic.created_at.desc()).all()
-    return render_template('saas/superadmin_clinics.html', clinics=clinics)
+    return render_template('saas/superadmin_clinics.html', clinics=clinics, plans=PLAN_SPECS)
+
+
+@saas_bp.route('/superadmin/clinics/<int:id>/change-plan', methods=['POST'])
+@login_required
+def superadmin_change_plan(id):
+    """Super-Admin action to change a clinic's subscription plan and reset overrides."""
+    if not current_user.has_role('SuperAdmin'):
+        return render_template('errors/403.html'), 403
+
+    clinic = db.session.get(Clinic, id)
+    if not clinic:
+        return jsonify({'error': 'Clinic not found'}), 404
+
+    plan_name = request.form.get('plan_name', '').strip()
+    if plan_name not in PLAN_SPECS:
+        flash('Invalid plan selected.', 'danger')
+        return redirect(url_for('saas.superadmin_clinics'))
+
+    apply_clinic_plan(clinic, plan_name)
+    db.session.commit()
+    flash(f"Clinic '{clinic.name}' plan updated to {clinic.subscription_plan}.", 'success')
+    return redirect(url_for('saas.superadmin_clinics'))
 
 
 @saas_bp.route('/superadmin/clinics/<int:id>/toggle-status', methods=['POST'])

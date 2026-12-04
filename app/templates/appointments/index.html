@@ -5,7 +5,9 @@
 
 {% block content %}
 {% call page_header('Appointments', 'Track daily visits, queue tokens, and consultation workflows.') %}
+  {% if not current_user.has_role('User') %}
   <a href="{{ url_for('appointments.walk_in') }}" class="btn btn-outline-primary"><i class="bi bi-door-open me-1"></i> Walk-in intake</a>
+  {% endif %}
   <a href="{{ url_for('appointments.create') }}" class="btn btn-primary"><i class="bi bi-calendar-plus me-1"></i> New appointment</a>
 {% endcall %}
 
@@ -66,7 +68,11 @@
           </td>
           <td>{{ apt.appointment_type.name }}</td>
           <td>Dr. {{ apt.doctor.last_name }}</td>
-          <td>{{ status_badge(apt.status) }}</td>
+          <td>
+            {{ status_badge(apt.status) }}
+            {% if apt.needs_reassignment %}<span class="badge-soft badge-soft-warning ms-1">Needs reassignment</span>{% endif %}
+            {% if apt.is_override %}<span class="badge-soft badge-soft-danger ms-1">Override</span>{% endif %}
+          </td>
           <td class="text-end text-nowrap">
             <a href="{{ url_for('appointments.view', id=apt.id) }}" class="btn btn-sm btn-outline-secondary">Details</a>
             {% if apt.status != 'Completed' and (current_user.has_role('Doctor') or current_user.has_role('Admin')) %}

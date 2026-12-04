@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from 'macros/ui.html' import page_header %}
 {% block title %}Terms of Service - PetCare 360{% endblock %}
-{% block content %}
+{% macro terms_body() %}
 <div class="container py-4">
   {% call page_header('Terms of Service', 'Last Updated: November 2026') %}{% endcall %}
   <div class="card">
@@ -17,4 +17,6 @@
     </div>
   </div>
 </div>
-{% endblock %}
+{% endmacro %}
+{% block content %}{{ terms_body() }}{% endblock %}
+{% block unauthenticated_content %}{{ terms_body() }}{% endblock %}
