@@ -1,0 +1,49 @@
+from pathlib import Path
+
+from dotenv import load_dotenv
+from flask import Flask, jsonify, render_template
+
+from .config import Config
+from .extensions import csrf, db, migrate
+
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
+
+
+def create_app(config_object=None):
+    app = Flask(__name__, instance_relative_config=True)
+    app.config.from_object(config_object or Config)
+    Path(app.instance_path).mkdir(parents=True, exist_ok=True)
+
+    db.init_app(app)
+    migrate.init_app(app, db)
+    csrf.init_app(app)
+
+    from . import models  # noqa: F401 - register models with SQLAlchemy
+    from .auth import auth_bp
+    from .admin import admin_bp
+    from .cli import register_cli
+
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(admin_bp)
+    register_cli(app)
+
+    @app.get("/healthz")
+    def healthz():
+        return jsonify(status="ok")
+
+    @app.context_processor
+    def inject_map_config():
+        return {
+            "map_style_url": app.config["MAP_STYLE_URL"],
+            "map_api_key": app.config.get("MAPTILER_API_KEY", ""),
+        }
+
+    @app.errorhandler(404)
+    def not_found(error):
+        if app.accept_mimetypes.best == "application/json":
+            return jsonify(error="not_found"), 404
+        return render_template("errors/404.html"), 404
+
+    return app

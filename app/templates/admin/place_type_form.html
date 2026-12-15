@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Create place type · PetCare 360 Map{% endblock %}
+{% block content %}
+<section class="form-card" aria-labelledby="type-title">
+  <p class="eyebrow">Database-backed taxonomy</p>
+  <h1 id="type-title">Create place type</h1>
+  <form method="post" class="stack-form narrow-form">
+    {{ form.hidden_tag() }}
+    <div class="field">
+      {{ form.key.label }}
+      {{ form.key(placeholder="vet_clinic", autocomplete="off") }}
+      <p class="field-help">Use lowercase letters, numbers, and underscores.</p>
+      {% for error in form.key.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}
+    </div>
+    <div class="field">
+      {{ form.label.label }}
+      {{ form.label(placeholder="Vet Clinic") }}
+      {% for error in form.label.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}
+    </div>
+    {{ form.submit(class="button button-primary") }}
+  </form>
+</section>
+{% endblock %}

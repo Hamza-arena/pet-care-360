@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Places · PetCare 360 Map{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Multi-place map registry</p>
+    <h1>Places</h1>
+    <p class="muted">Register your first clinic here. Additional clinics, stores, and services use the same registry.</p>
+  </div>
+  <a class="button button-primary" href="{{ url_for('admin.new_place') }}">Register a place</a>
+</div>
+
+<section class="panel" aria-labelledby="places-title">
+  <h2 id="places-title" class="sr-only">Registered places</h2>
+  {% if places %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Name</th><th>Type</th><th>Location</th><th>Visibility</th><th>Actions</th></tr></thead>
+        <tbody>
+          {% for place in places %}
+            <tr>
+              <td><strong>{{ place.name|e }}</strong><br><span class="muted">{{ place.city|e if place.city else 'No city' }}</span></td>
+              <td>{{ place.place_type.label|e }}</td>
+              <td>{{ '%.5f'|format(place.latitude) }}, {{ '%.5f'|format(place.longitude) }}</td>
+              <td>
+                {% if place.is_active and place.is_public %}<span class="status status-live">Public</span>
+                {% elif not place.is_active %}<span class="status status-muted">Inactive</span>
+                {% else %}<span class="status status-muted">Private</span>{% endif %}
+              </td>
+              <td class="actions">
+                <a class="button button-small" href="{{ url_for('admin.edit_place', place_id=place.id) }}">Edit</a>
+                {% if place.is_active %}
+                  <form method="post" action="{{ url_for('admin.deactivate_place', place_id=place.id) }}" onsubmit="return confirm('Deactivate this place?');">
+                    {{ csrf_token() }}
+                    <button class="button button-small button-danger" type="submit">Deactivate</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <h2>No places registered yet</h2>
+      <p class="muted">Register the first clinic/place to begin building the multi-clinic map.</p>
+      <a class="button button-primary" href="{{ url_for('admin.new_place') }}">Register the first place</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

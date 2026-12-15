@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if place else 'Register' }} place · PetCare 360 Map{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{{ 'Update registry record' if place else 'First clinic/place setup' }}</p>
+    <h1>{{ 'Edit place' if place else 'Register a place' }}</h1>
+    <p class="muted">The registry supports many places. A map pin is required for discovery.</p>
+  </div>
+  <a class="button button-quiet" href="{{ url_for('admin.places') }}">Back to places</a>
+</div>
+
+<form method="post" class="place-form" novalidate>
+  {{ form.hidden_tag() }}
+  <section class="panel form-panel">
+    <h2>Place details</h2>
+    <div class="form-grid">
+      <div class="field field-wide">
+        {{ form.name.label }}
+        {{ form.name(autofocus=true) }}
+        {% for error in form.name.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}
+      </div>
+      <div class="field">
+        {{ form.place_type_id.label }}
+        {{ form.place_type_id() }}
+        {% for error in form.place_type_id.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}
+      </div>
+      <div class="field"><span class="field-label">Address</span>{{ form.address() }}{% for error in form.address.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}</div>
+      <div class="field"><span class="field-label">City</span>{{ form.city() }}{% for error in form.city.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}</div>
+      <div class="field"><span class="field-label">Phone</span>{{ form.phone() }}{% for error in form.phone.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}</div>
+      <div class="field"><span class="field-label">WhatsApp</span>{{ form.whatsapp() }}{% for error in form.whatsapp.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}</div>
+      <div class="field field-wide"><span class="field-label">External booking URL (optional)</span>{{ form.booking_url(placeholder="https://example.com/book") }}<p class="field-help">Only HTTPS URLs are accepted. The booking flow stays outside this map project.</p>{% for error in form.booking_url.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}</div>
+      <div class="field field-wide"><span class="field-label">Opening hours (optional)</span>{{ form.opening_hours(rows=3, placeholder="Mon–Sat 09:00–18:00") }}{% for error in form.opening_hours.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}</div>
+    </div>
+    <div class="check-grid">
+      <label class="check">{{ form.is_active() }} <span>Active</span></label>
+      <label class="check">{{ form.is_public() }} <span>Show on public map</span></label>
+      <label class="check">{{ form.bookable() }} <span>Has external booking</span></label>
+    </div>
+  </section>
+
+  <section class="panel map-panel">
+    <div class="section-heading">
+      <div><h2>Map location</h2><p class="muted">Click the map or drag the pin. 2D is the default; 3D is optional and never required for saving.</p></div>
+      <div class="map-controls" role="group" aria-label="Map display mode">
+        <button class="button button-small mode-button is-selected" type="button" data-map-mode="2d">2D</button>
+        <button class="button button-small mode-button" type="button" data-map-mode="3d">3D</button>
+      </div>
+    </div>
+    <div id="place-map" class="place-map" data-style-url="{{ map_style_url|e }}" data-api-key="{{ map_api_key|e }}" data-lat="{{ form.latitude.data if form.latitude.data is not none else '' }}" data-lng="{{ form.longitude.data if form.longitude.data is not none else '' }}" data-default-lat="30.3753" data-default-lng="69.3451" aria-label="Map location picker"></div>
+    <p id="map-status" class="map-status" role="status">Choose the clinic/place location on the map.</p>
+    <div class="coordinates-grid">
+      <div class="field"><span class="field-label">Latitude</span>{{ form.latitude(step="any", id="latitude") }}{% for error in form.latitude.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}</div>
+      <div class="field"><span class="field-label">Longitude</span>{{ form.longitude(step="any", id="longitude") }}{% for error in form.longitude.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}</div>
+    </div>
+    <noscript><p class="field-error">JavaScript is required for the map pin picker. You can still enter valid latitude and longitude values manually.</p></noscript>
+  </section>
+  <div class="form-actions">{{ form.submit(class="button button-primary") }}</div>
+</form>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="{{ url_for('static', filename='js/place_picker.js') }}"></script>
+{% endblock %}

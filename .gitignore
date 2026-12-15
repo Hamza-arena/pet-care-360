@@ -1,0 +1,8 @@
+.env
+*.db
+__pycache__/
+.pytest_cache/
+.venv/
+instance/
+pytest-cache-files-*/
+_pytest_tmp*/

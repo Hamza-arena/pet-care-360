@@ -1,0 +1,55 @@
+from pathlib import Path
+
+import pytest
+
+from app import create_app
+from app.extensions import db
+from app.models import AdminUser, PlaceType
+
+
+@pytest.fixture
+def app():
+    test_db_path = Path.cwd() / "phase1_test.sqlite"
+    if test_db_path.exists():
+        test_db_path.unlink()
+
+    class TestConfig:
+        TESTING = True
+        SECRET_KEY = "test-secret-key-that-is-long-enough"
+        SQLALCHEMY_DATABASE_URI = f"sqlite:///{test_db_path}"
+        SQLALCHEMY_TRACK_MODIFICATIONS = False
+        WTF_CSRF_TIME_LIMIT = 3600
+        MAP_STYLE_URL = "https://demotiles.maplibre.org/style.json"
+        MAPTILER_API_KEY = ""
+        LOGIN_MAX_FAILURES = 3
+        LOGIN_WINDOW_SECONDS = 900
+
+    test_app = create_app(TestConfig)
+    with test_app.app_context():
+        db.create_all()
+    yield test_app
+    with test_app.app_context():
+        db.session.remove()
+        db.drop_all()
+        db.engine.dispose()
+    if test_db_path.exists():
+        test_db_path.unlink()
+
+
+@pytest.fixture
+def admin(app):
+    with app.app_context():
+        user = AdminUser(username="admin")
+        user.set_password("a-secure-password-123")
+        db.session.add(user)
+        db.session.commit()
+        return user.id
+
+
+@pytest.fixture
+def place_type(app):
+    with app.app_context():
+        value = PlaceType(key="vet_clinic", label="Vet Clinic")
+        db.session.add(value)
+        db.session.commit()
+        return value.id

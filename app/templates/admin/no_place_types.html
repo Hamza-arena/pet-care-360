@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Create a place type · PetCare 360 Map{% endblock %}
+{% block content %}
+<section class="empty-state panel">
+  <p class="eyebrow">One-time setup</p>
+  <h1>Create the first place type</h1>
+  <p class="muted">Place types are stored in the database. Nothing is seeded automatically, so add a type such as “Vet Clinic” before registering a place.</p>
+  <a class="button button-primary" href="{{ url_for('admin.new_place_type') }}">Create place type</a>
+  <a class="button button-quiet" href="{{ url_for('admin.places') }}">Back to places</a>
+</section>
+{% endblock %}

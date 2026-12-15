@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Admin sign in · PetCare 360 Map{% endblock %}
+{% block content %}
+<section class="auth-card" aria-labelledby="login-title">
+  <p class="eyebrow">Map administration</p>
+  <h1 id="login-title">Sign in</h1>
+  <p class="muted">Use an admin account created with <code>flask create-admin</code>.</p>
+  <form method="post" class="stack-form">
+    {{ form.hidden_tag() }}
+    <div class="field">
+      {{ form.username.label }}
+      {{ form.username(autocomplete="username", autofocus=true) }}
+      {% for error in form.username.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}
+    </div>
+    <div class="field">
+      {{ form.password.label }}
+      {{ form.password(autocomplete="current-password") }}
+      {% for error in form.password.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}
+    </div>
+    {{ form.submit(class="button button-primary") }}
+  </form>
+</section>
+{% endblock %}
