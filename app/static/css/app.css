@@ -57,4 +57,36 @@ th { color: var(--muted); font-size: .8rem; letter-spacing: .04em; text-transfor
 .form-actions { justify-content: flex-end; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 code { background: #edf2f5; border-radius: 4px; padding: .1rem .25rem; }
+.find-care-page { width: 100%; }
+.find-care-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+.find-care-layout { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.find-care-panel { display: grid; gap: 1.25rem; min-height: 680px; }
+.control-block { display: grid; gap: .65rem; }
+.control-heading { font-size: 1rem; margin: 0; }
+.type-chips, .radius-buttons { display: flex; flex-wrap: wrap; gap: .45rem; }
+.type-chip { border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); cursor: pointer; font: inherit; padding: .45rem .7rem; }
+.type-chip:hover, .type-chip.is-selected { border-color: #93c5aa; background: #dcefe2; color: var(--primary-dark); }
+.control-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.control-actions .button { flex: 1 1 140px; }
+.map-section { position: relative; min-height: 680px; padding: .75rem; overflow: hidden; }
+.care-map { min-height: 650px; border-radius: 12px; background: #e8eef0; overflow: hidden; }
+.map-message { position: absolute; top: 1.75rem; left: 1.75rem; right: 1.75rem; z-index: 5; border: 1px solid #f1b8b8; border-radius: 10px; background: #fff5f5; color: #7f1d1d; padding: .8rem 1rem; box-shadow: 0 5px 18px rgb(24 33 43 / 12%); }
+.map-attribution { position: absolute; right: 1.1rem; bottom: .95rem; max-width: calc(100% - 2.2rem); margin: 0; border-radius: 4px; background: rgb(255 255 255 / 88%); color: #4b5563; font-size: .72rem; padding: .2rem .35rem; }
+.radius-label { position: absolute; top: 1.75rem; left: 1.75rem; z-index: 4; border-radius: 999px; background: rgb(255 255 255 / 92%); color: var(--primary-dark); font-size: .8rem; font-weight: 700; padding: .35rem .65rem; box-shadow: 0 3px 12px rgb(24 33 43 / 12%); }
+.results-panel { display: grid; gap: .65rem; max-height: 420px; overflow-y: auto; padding-right: .2rem; }
+.results-summary { color: var(--muted); font-size: .9rem; font-weight: 650; margin: 0; }
+.compact-empty { border: 1px dashed var(--line); border-radius: 12px; padding: 1rem; }
+.compact-empty h2 { font-size: 1rem; }
+.compact-empty p { margin-bottom: 0; }
+.place-card { border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; padding: .8rem; }
+.place-card:hover, .place-card:focus-visible { border-color: #93c5aa; box-shadow: 0 4px 12px rgb(24 33 43 / 8%); outline: none; }
+.place-card-name { font-size: 1rem; margin: 0 0 .25rem; overflow-wrap: anywhere; }
+.place-card-meta, .place-card-address, .place-card-phone { color: var(--muted); font-size: .86rem; margin: .15rem 0 0; overflow-wrap: anywhere; }
+.place-marker, .user-marker { display: block; border: 0; border-radius: 50%; box-shadow: 0 2px 8px rgb(24 33 43 / 28%); }
+.place-marker { width: 25px; height: 25px; border: 3px solid #fff; background: #166534; cursor: pointer; }
+.marker-grooming { background: #7c3aed; }
+.marker-pet_store { background: #0369a1; }
+.marker-emergency_24x7 { background: #b91c1c; }
+.user-marker { width: 20px; height: 20px; border: 4px solid #fff; background: #111827; box-shadow: 0 0 0 5px rgb(17 24 39 / 22%), 0 2px 8px rgb(24 33 43 / 35%); }
 @media (max-width: 700px) { .page-shell { width: min(94vw, 1180px); margin-top: 1.4rem; } .page-heading, .section-heading { flex-direction: column; } .page-heading > .button { width: 100%; } .form-grid, .coordinates-grid { grid-template-columns: 1fr; } .field-wide { grid-column: auto; } .place-map { min-height: 360px; } th:nth-child(3), td:nth-child(3) { display: none; } }
+@media (max-width: 900px) { .find-care-layout { grid-template-columns: 1fr; } .find-care-panel { min-height: auto; order: 2; } .map-section { min-height: 56vh; order: 1; } .care-map { min-height: 56vh; } .results-panel { max-height: none; } }

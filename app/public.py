@@ -1,9 +1,14 @@
-from flask import Blueprint, abort, jsonify
+from flask import Blueprint, abort, jsonify, render_template
 
 from .models import Place
 
 
 public_bp = Blueprint("public", __name__)
+
+
+@public_bp.get("/find-care")
+def find_care():
+    return render_template("public/find_care.html")
 
 
 @public_bp.get("/places/<int:place_id>")

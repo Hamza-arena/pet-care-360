@@ -9,7 +9,7 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="{{ url_for('admin.places') if current_admin else url_for('auth.login') }}">PetCare 360 Map</a>
+    <a class="brand" href="{{ url_for('admin.places') if current_admin else url_for('public.find_care') }}">PetCare 360 Map</a>
     {% if current_admin %}
       <div class="topbar-actions">
         <span class="admin-label">{{ current_admin.username|e }}</span>
@@ -32,5 +32,6 @@
     {% endwith %}
     {% block content %}{% endblock %}
   </main>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

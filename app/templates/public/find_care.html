@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Find care nearby · PetCare 360 Map{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+{% endblock %}
+{% block content %}
+<section class="find-care-page" data-style-url="{{ map_style_url|e }}" data-api-key="{{ map_api_key|e }}" data-place-types-url="{{ url_for('api.place_types') }}" data-nearby-url="{{ url_for('api.nearby_places') }}">
+  <div class="find-care-heading">
+    <div>
+      <p class="eyebrow">PetCare 360</p>
+      <h1>Find care nearby</h1>
+      <p class="muted">Choose a point on the map or use your location to find public clinics and pet-care places.</p>
+    </div>
+    <div class="map-controls" role="group" aria-label="Map display mode">
+      <button class="button button-small mode-button is-selected" type="button" data-map-mode="2d" aria-pressed="true">2D</button>
+      <button class="button button-small mode-button" type="button" data-map-mode="3d" aria-pressed="false">3D</button>
+    </div>
+  </div>
+
+  <div class="find-care-layout">
+    <aside class="find-care-panel panel" aria-label="Map search controls">
+      <div class="control-block">
+        <h2 class="control-heading">What do you need?</h2>
+        <div id="type-chips" class="type-chips" role="group" aria-label="Place type"></div>
+        <p id="types-status" class="field-help" role="status">Loading place types…</p>
+      </div>
+      <div class="control-block">
+        <h2 class="control-heading">Search radius</h2>
+        <div class="radius-buttons" role="group" aria-label="Search radius">
+          <button class="button button-small radius-button is-selected" type="button" data-radius="5" aria-pressed="true">5 km</button>
+          <button class="button button-small radius-button" type="button" data-radius="10" aria-pressed="false">10 km</button>
+          <button class="button button-small radius-button" type="button" data-radius="20" aria-pressed="false">20 km</button>
+        </div>
+      </div>
+      <div class="control-actions">
+        <button id="use-location" class="button button-primary" type="button">Use my location</button>
+        <button id="clear-map" class="button button-quiet" type="button">Clear</button>
+      </div>
+      <p id="search-status" class="map-status" role="status">Choose a point on the map to search.</p>
+      <div id="results" class="results-panel" aria-live="polite">
+        <div id="results-empty" class="empty-state compact-empty">
+          <h2>No search yet</h2>
+          <p class="muted">Your results will appear here after you choose a location.</p>
+        </div>
+      </div>
+    </aside>
+
+    <section class="map-section panel" aria-label="Nearby care map">
+      <div id="care-map" class="care-map" data-default-lat="30.3753" data-default-lng="69.3451" aria-label="Nearby care map"></div>
+      <div id="map-message" class="map-message" role="status" hidden></div>
+      <p class="map-attribution">{{ map_attribution|e }}</p>
+      <div id="radius-label" class="radius-label" aria-live="polite">5 km radius</div>
+    </section>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script type="module" src="{{ url_for('static', filename='js/find_care.js') }}"></script>
+{% endblock %}

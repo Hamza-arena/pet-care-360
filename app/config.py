@@ -31,6 +31,10 @@ class Config:
     )
     MAPTILER_API_KEY = os.getenv("MAPTILER_API_KEY", "")
     MAP_STYLE_URL = MAPTILER_STYLE_URL
+    MAP_ATTRIBUTION = os.getenv(
+        "MAP_ATTRIBUTION",
+        "Map data © OpenStreetMap contributors · Map style © MapTiler",
+    )
 
     LOGIN_MAX_FAILURES = 5
     LOGIN_WINDOW_SECONDS = 900

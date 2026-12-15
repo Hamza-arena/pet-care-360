@@ -63,4 +63,12 @@ Replace every placeholder with the real connection values from Neon/PostgreSQL. 
 python -m pytest -q
 ```
 
-Phase 1 includes CSRF-protected session auth, a process-local login limiter, coordinate/HTTPS validation, the place registration/edit/deactivation UI, and the MapLibre pin picker with a default 2D mode and optional 3D pitch/building layer.
+For the browser-independent JavaScript state/XSS tests, use Node's single-process mode in this Windows sandbox:
+
+```powershell
+node --test --test-isolation=none tests_js/*.test.mjs
+```
+
+The Phase 3 browser smoke spec is in `tests/browser/find_care.spec.mjs`. If Playwright is installed, run `npm install`, `npx playwright install chromium`, start Flask, and then run `npm run test:browser`. The current environment does not have Playwright or a browser installed.
+
+Phase 1 includes CSRF-protected session auth, a process-local login limiter, coordinate/HTTPS validation, the place registration/edit/deactivation UI, and the MapLibre pin picker with a default 2D mode and optional 3D pitch/building layer. Phase 3 adds the public `/find-care` map UI, active type chips, URL state, privacy rounding, abort-safe nearby requests, and XSS-safe text rendering.

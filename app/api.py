@@ -11,6 +11,12 @@ def api_error(code, message, status=400):
     return jsonify(error={"code": code, "message": message}), status
 
 
+@api_bp.get("/place-types")
+def place_types():
+    values = PlaceType.query.filter_by(is_active=True).order_by(PlaceType.label.asc()).all()
+    return jsonify(place_types=[{"key": value.key, "label": value.label} for value in values])
+
+
 def _int_query_arg(name, default):
     value = request.args.get(name, default)
     try:

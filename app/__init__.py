@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, render_template
+from flask import Flask, jsonify, render_template, request
 
 from .config import Config
 from .extensions import csrf, db, migrate
@@ -42,11 +42,12 @@ def create_app(config_object=None):
         return {
             "map_style_url": app.config["MAP_STYLE_URL"],
             "map_api_key": app.config.get("MAPTILER_API_KEY", ""),
+            "map_attribution": app.config.get("MAP_ATTRIBUTION", ""),
         }
 
     @app.errorhandler(404)
     def not_found(error):
-        if app.accept_mimetypes.best == "application/json":
+        if request.accept_mimetypes.best == "application/json":
             return jsonify(error="not_found"), 404
         return render_template("errors/404.html"), 404
 

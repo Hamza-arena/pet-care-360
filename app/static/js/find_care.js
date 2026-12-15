@@ -1,0 +1,425 @@
+import {
+  ALLOWED_RADII_KM,
+  clearState,
+  createInitialState,
+  createRequestCoordinator,
+  nearbyQuery,
+  setOrigin,
+  setRadius,
+  setType,
+  stateFromUrl,
+  stateToUrl,
+} from "./find_care_state.js";
+import {
+  createPlaceCard,
+  createPlaceMarkerElement,
+  createTypeChip,
+  createUserMarkerElement,
+} from "./find_care_render.js";
+
+const page = document.querySelector(".find-care-page");
+if (page) {
+  const mapContainer = document.getElementById("care-map");
+  const mapMessage = document.getElementById("map-message");
+  const searchStatus = document.getElementById("search-status");
+  const resultsContainer = document.getElementById("results");
+  const typesContainer = document.getElementById("type-chips");
+  const typesStatus = document.getElementById("types-status");
+  const radiusLabel = document.getElementById("radius-label");
+  const defaultCenter = [Number(mapContainer.dataset.defaultLng), Number(mapContainer.dataset.defaultLat)];
+  const styleUrl = page.dataset.styleUrl || "";
+  const apiKey = page.dataset.apiKey || "";
+  const nearbyUrl = page.dataset.nearbyUrl;
+  const typesUrl = page.dataset.placeTypesUrl;
+
+  let state = stateFromUrl(window.location.href);
+  let map = null;
+  let mapReady = false;
+  let buildingsAdded = false;
+  let userMarker = null;
+  let placeMarkers = [];
+  let popup = null;
+  let debounceTimer = null;
+  let typesController = null;
+  const nearbyRequests = createRequestCoordinator();
+
+  function setSearchStatus(message, isError = false) {
+    searchStatus.textContent = message;
+    searchStatus.classList.toggle("status-error", isError);
+  }
+
+  function setMapMessage(message) {
+    mapMessage.textContent = message;
+    mapMessage.hidden = !message;
+  }
+
+  function syncUrl() {
+    const nextUrl = stateToUrl(state, window.location.href);
+    window.history.replaceState({}, "", nextUrl);
+  }
+
+  function renderControls() {
+    document.querySelectorAll("[data-radius]").forEach((button) => {
+      const selected = Number(button.dataset.radius) === Number(state.radius);
+      button.classList.toggle("is-selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+    document.querySelectorAll("[data-type]").forEach((button) => {
+      const selected = button.dataset.type === state.type;
+      button.classList.toggle("is-selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+    document.querySelectorAll("[data-map-mode]").forEach((button) => {
+      const selected = button.dataset.mapMode === state.mapMode;
+      button.classList.toggle("is-selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+    radiusLabel.textContent = `${state.radius} km radius`;
+  }
+
+  function createCircle(center, radiusKm, pointCount = 64) {
+    const [lng, lat] = center;
+    const coordinates = [];
+    const earthRadius = 6371.0088;
+    const angularDistance = radiusKm / earthRadius;
+    const latRadians = (lat * Math.PI) / 180;
+    const lngRadians = (lng * Math.PI) / 180;
+    for (let index = 0; index <= pointCount; index += 1) {
+      const bearing = (index / pointCount) * 2 * Math.PI;
+      const pointLat = Math.asin(
+        Math.sin(latRadians) * Math.cos(angularDistance) +
+          Math.cos(latRadians) * Math.sin(angularDistance) * Math.cos(bearing),
+      );
+      const pointLng =
+        lngRadians +
+        Math.atan2(
+          Math.sin(bearing) * Math.sin(angularDistance) * Math.cos(latRadians),
+          Math.cos(angularDistance) - Math.sin(latRadians) * Math.sin(pointLat),
+        );
+      coordinates.push([(pointLng * 180) / Math.PI, (pointLat * 180) / Math.PI]);
+    }
+    return { type: "Feature", geometry: { type: "Polygon", coordinates: [coordinates] }, properties: {} };
+  }
+
+  function updateRadiusCircle() {
+    if (!mapReady || state.lat == null || state.lng == null) return;
+    const data = createCircle([state.lng, state.lat], state.radius);
+    const source = map.getSource("search-radius");
+    if (source) {
+      source.setData(data);
+      return;
+    }
+    map.addSource("search-radius", { type: "geojson", data });
+    map.addLayer({
+      id: "search-radius-fill",
+      type: "fill",
+      source: "search-radius",
+      paint: { "fill-color": "#166534", "fill-opacity": 0.08 },
+    });
+    map.addLayer({
+      id: "search-radius-line",
+      type: "line",
+      source: "search-radius",
+      paint: { "line-color": "#166534", "line-width": 2, "line-opacity": 0.55 },
+    });
+  }
+
+  function removeMapObjects() {
+    placeMarkers.forEach(({ marker }) => marker.remove());
+    placeMarkers = [];
+    if (popup) {
+      popup.remove();
+      popup = null;
+    }
+    if (userMarker) {
+      userMarker.remove();
+      userMarker = null;
+    }
+    if (mapReady) {
+      ["search-radius-fill", "search-radius-line"].forEach((layer) => {
+        if (map.getLayer(layer)) map.removeLayer(layer);
+      });
+      if (map.getSource("search-radius")) map.removeSource("search-radius");
+    }
+  }
+
+  function updateUserMarker() {
+    if (!mapReady || state.lat == null || state.lng == null) return;
+    if (!userMarker) {
+      userMarker = new maplibregl.Marker({ element: createUserMarkerElement(document) })
+        .setLngLat([state.lng, state.lat])
+        .addTo(map);
+    } else {
+      userMarker.setLngLat([state.lng, state.lat]);
+    }
+    updateRadiusCircle();
+  }
+
+  function openPlace(place) {
+    if (!mapReady) return;
+    if (popup) popup.remove();
+    const popupContent = createPlaceCard(document, place);
+    popup = new maplibregl.Popup({ closeButton: true, closeOnClick: true })
+      .setLngLat([place.lng, place.lat])
+      .setDOMContent(popupContent)
+      .addTo(map);
+    map.easeTo({ center: [place.lng, place.lat], zoom: Math.max(map.getZoom(), 13), duration: 350 });
+  }
+
+  function renderMapResults(results) {
+    if (!mapReady) return;
+    placeMarkers.forEach(({ marker }) => marker.remove());
+    placeMarkers = [];
+    results.forEach((place) => {
+      const markerElement = createPlaceMarkerElement(document, place);
+      const marker = new maplibregl.Marker({ element: markerElement })
+        .setLngLat([place.lng, place.lat])
+        .addTo(map);
+      markerElement.addEventListener("click", (event) => {
+        event.stopPropagation();
+        openPlace(place);
+      });
+      placeMarkers.push({ marker, place });
+    });
+    if (results.length === 1) {
+      map.easeTo({ center: [results[0].lng, results[0].lat], zoom: 14, duration: 350 });
+    } else if (results.length > 1) {
+      const bounds = new maplibregl.LngLatBounds();
+      results.forEach((place) => bounds.extend([place.lng, place.lat]));
+      map.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: 450 });
+    }
+  }
+
+  function renderResults(results, totalCount) {
+    resultsContainer.replaceChildren();
+    if (!results.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty-state compact-empty";
+      const heading = document.createElement("h2");
+      heading.textContent = state.lat == null ? "No search yet" : "No places found nearby";
+      const message = document.createElement("p");
+      message.className = "muted";
+      message.textContent = state.lat == null
+        ? "Your results will appear here after you choose a location."
+        : "Try another radius or clear the filters to search again.";
+      empty.append(heading, message);
+      resultsContainer.append(empty);
+      return;
+    }
+    const summary = document.createElement("p");
+    summary.className = "results-summary";
+    summary.textContent = `${totalCount} place${totalCount === 1 ? "" : "s"} found`;
+    resultsContainer.append(summary);
+    results.forEach((place) => resultsContainer.append(createPlaceCard(document, place, openPlace)));
+  }
+
+  async function searchNearby() {
+    if (state.lat == null || state.lng == null) {
+      renderResults([], 0);
+      return;
+    }
+    const request = nearbyRequests.start();
+    state = { ...state, loading: true, error: "" };
+    syncUrl();
+    setSearchStatus("Searching nearby…");
+    try {
+      const response = await fetch(`${nearbyUrl}?${nearbyQuery(state).toString()}`, { signal: request.signal });
+      const payload = await response.json();
+      if (!request.isCurrent()) return;
+      if (!response.ok) throw new Error(payload?.error?.message || "Nearby search failed.");
+      state = { ...state, loading: false, results: Array.isArray(payload.results) ? payload.results : [] };
+      renderResults(state.results, Number(payload.total_count || 0));
+      renderMapResults(state.results);
+      setSearchStatus(state.results.length ? "Results updated." : "No places found nearby.");
+    } catch (error) {
+      if (error.name === "AbortError" || !request.isCurrent()) return;
+      state = { ...state, loading: false, error: error.message };
+      renderResults([], 0);
+      setSearchStatus(error.message || "Nearby search failed.", true);
+    } finally {
+      request.finish();
+    }
+  }
+
+  function scheduleSearch() {
+    window.clearTimeout(debounceTimer);
+    debounceTimer = window.setTimeout(() => searchNearby(), 250);
+  }
+
+  function selectOrigin(lat, lng) {
+    const next = setOrigin(state, lat, lng);
+    if (next.lat == null) {
+      setSearchStatus("That map point is not a valid coordinate.", true);
+      return;
+    }
+    state = next;
+    syncUrl();
+    updateUserMarker();
+    setSearchStatus("Location selected. Searching nearby…");
+    scheduleSearch();
+  }
+
+  function clearAll() {
+    nearbyRequests.cancel();
+    window.clearTimeout(debounceTimer);
+    state = clearState();
+    removeMapObjects();
+    renderControls();
+    renderResults([], 0);
+    window.history.replaceState({}, "", window.location.pathname);
+    setSearchStatus("Choose a point on the map to search.");
+    if (mapReady) map.easeTo({ center: defaultCenter, zoom: 5.2, pitch: 0, bearing: 0, duration: 350 });
+  }
+
+  function addBuildingsIfSupported() {
+    if (buildingsAdded || !map.getStyle()?.layers) return;
+    const sourceLayer = map.getStyle().layers.find((layer) => layer["source-layer"] === "building");
+    if (!sourceLayer?.source) return;
+    try {
+      map.addLayer({
+        id: "care-3d-buildings",
+        type: "fill-extrusion",
+        source: sourceLayer.source,
+        "source-layer": "building",
+        minzoom: 14,
+        paint: {
+          "fill-extrusion-color": "#b7c8bb",
+          "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6],
+          "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+          "fill-extrusion-opacity": 0.75,
+        },
+      });
+      buildingsAdded = true;
+    } catch (error) {
+      // A style without compatible building data is valid; 3D remains optional.
+    }
+  }
+
+  function setMapMode(mode) {
+    state = { ...state, mapMode: mode === "3d" ? "3d" : "2d" };
+    renderControls();
+    if (!mapReady) return;
+    map.easeTo({ pitch: state.mapMode === "3d" ? 50 : 0, bearing: state.mapMode === "3d" ? -15 : 0, duration: 450 });
+    if (state.mapMode === "3d") addBuildingsIfSupported();
+  }
+
+  function initializeMap() {
+    if (!window.maplibregl) {
+      setMapMessage("The map library could not load. You can still use the controls after the map is configured.");
+      return;
+    }
+    if (!styleUrl) {
+      setMapMessage("Map style is not configured. Set MAPTILER_STYLE_URL and reload the page.");
+      return;
+    }
+    let style;
+    try {
+      style = new URL(styleUrl, window.location.href);
+      if (apiKey && style.hostname.endsWith("maptiler.com") && !style.searchParams.has("key")) {
+        style.searchParams.set("key", apiKey);
+      }
+      if (style.hostname.endsWith("maptiler.com") && !apiKey && !style.searchParams.has("key")) {
+        setMapMessage("MapTiler API key is missing. Configure MAPTILER_API_KEY and reload the page.");
+        return;
+      }
+    } catch (error) {
+      setMapMessage("Map style URL is invalid. Configure MAPTILER_STYLE_URL and reload the page.");
+      return;
+    }
+    try {
+      map = new maplibregl.Map({
+        container: mapContainer,
+        style: style.toString(),
+        center: state.lat == null ? defaultCenter : [state.lng, state.lat],
+        zoom: state.lat == null ? 5.2 : 13,
+        pitch: 0,
+        attributionControl: true,
+      });
+      map.addControl(new maplibregl.NavigationControl(), "top-right");
+      map.on("load", () => {
+        mapReady = true;
+        setMapMessage("");
+        updateUserMarker();
+        renderMapResults(state.results);
+        if (state.mapMode === "3d") addBuildingsIfSupported();
+      });
+      map.on("click", (event) => selectOrigin(event.lngLat.lat, event.lngLat.lng));
+      map.on("error", () => setMapMessage("Map style failed to load. Check MAPTILER_STYLE_URL, MAPTILER_API_KEY, and provider access."));
+    } catch (error) {
+      setMapMessage("The map could not be initialized. Check the configured map provider.");
+    }
+  }
+
+  async function loadPlaceTypes() {
+    typesController?.abort();
+    typesController = new AbortController();
+    try {
+      const response = await fetch(typesUrl, { signal: typesController.signal });
+      const payload = await response.json();
+      if (!response.ok) throw new Error("Place types could not be loaded.");
+      const types = Array.isArray(payload.place_types) ? payload.place_types : [];
+      if (state.type && !types.some((type) => type.key === state.type)) state = setType(state, "");
+      typesContainer.replaceChildren();
+      const allChip = createTypeChip(document, { key: "", label: "All types" }, state.type === "", (key) => {
+        state = setType(state, key);
+        renderControls();
+        syncUrl();
+        if (state.lat != null) scheduleSearch();
+      });
+      typesContainer.append(allChip);
+      types.forEach((type) => {
+        typesContainer.append(createTypeChip(document, type, state.type === type.key, (key) => {
+          state = setType(state, key);
+          renderControls();
+          syncUrl();
+          if (state.lat != null) scheduleSearch();
+        }));
+      });
+      typesStatus.textContent = types.length ? "" : "No active place types are available yet.";
+      renderControls();
+    } catch (error) {
+      if (error.name === "AbortError") return;
+      typesStatus.textContent = "Place types could not be loaded.";
+      typesStatus.classList.add("status-error");
+    }
+  }
+
+  document.querySelectorAll("[data-radius]").forEach((button) => {
+    button.addEventListener("click", () => {
+      state = setRadius(state, Number(button.dataset.radius));
+      renderControls();
+      syncUrl();
+      updateRadiusCircle();
+      if (state.lat != null) scheduleSearch();
+    });
+  });
+  document.querySelectorAll("[data-map-mode]").forEach((button) => {
+    button.addEventListener("click", () => setMapMode(button.dataset.mapMode));
+  });
+  document.getElementById("clear-map").addEventListener("click", clearAll);
+  document.getElementById("use-location").addEventListener("click", () => {
+    if (!navigator.geolocation) {
+      setSearchStatus("Location is unavailable in this browser. Click the map to drop a pin.", true);
+      return;
+    }
+    setSearchStatus("Requesting your location…");
+    navigator.geolocation.getCurrentPosition(
+      (position) => selectOrigin(position.coords.latitude, position.coords.longitude),
+      (error) => {
+        const message = error.code === 1
+          ? "Location permission was denied. Click the map to drop a pin."
+          : error.code === 3
+            ? "Location request timed out. Click the map to drop a pin."
+            : "Your location is unavailable. Click the map to drop a pin.";
+        setSearchStatus(message, true);
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
+    );
+  });
+
+  renderControls();
+  renderResults([], 0);
+  loadPlaceTypes();
+  initializeMap();
+  if (state.lat != null) scheduleSearch();
+}
