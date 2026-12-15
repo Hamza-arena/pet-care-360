@@ -17,16 +17,20 @@ def create_app(config_object=None):
     Path(app.instance_path).mkdir(parents=True, exist_ok=True)
 
     db.init_app(app)
-    migrate.init_app(app, db)
+    migrate.init_app(app, db, directory=str(BASE_DIR / "migrations"))
     csrf.init_app(app)
 
     from . import models  # noqa: F401 - register models with SQLAlchemy
     from .auth import auth_bp
     from .admin import admin_bp
+    from .api import api_bp
     from .cli import register_cli
+    from .public import public_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(api_bp)
+    app.register_blueprint(public_bp)
     register_cli(app)
 
     @app.get("/healthz")

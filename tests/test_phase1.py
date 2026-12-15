@@ -172,7 +172,10 @@ def test_admin_registers_edits_and_deactivates_place(app, admin, place_type):
     )
     assert response.status_code == 200
     with app.app_context():
-        assert db.session.get(Place, place_id).is_active is False
+        deactivated = db.session.get(Place, place_id)
+        assert deactivated is not None
+        assert deactivated.is_active is False
+        assert Place.query.filter_by(id=place_id).count() == 1
 
 
 def test_invalid_booking_url_rejected_by_form(app, admin, place_type):

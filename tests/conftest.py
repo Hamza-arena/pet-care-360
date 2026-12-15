@@ -1,4 +1,11 @@
 from pathlib import Path
+import os
+import sys
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 import pytest
 
@@ -9,14 +16,18 @@ from app.models import AdminUser, PlaceType
 
 @pytest.fixture
 def app():
-    test_db_path = Path.cwd() / "phase1_test.sqlite"
-    if test_db_path.exists():
+    configured_database_url = os.getenv("TEST_DATABASE_URL")
+    test_db_path = Path.cwd() / "phase_test.sqlite"
+    if not configured_database_url and test_db_path.exists():
         test_db_path.unlink()
+    database_url = configured_database_url or f"sqlite:///{test_db_path}"
+    if database_url.startswith("postgresql://"):
+        database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
 
     class TestConfig:
         TESTING = True
         SECRET_KEY = "test-secret-key-that-is-long-enough"
-        SQLALCHEMY_DATABASE_URI = f"sqlite:///{test_db_path}"
+        SQLALCHEMY_DATABASE_URI = database_url
         SQLALCHEMY_TRACK_MODIFICATIONS = False
         WTF_CSRF_TIME_LIMIT = 3600
         MAP_STYLE_URL = "https://demotiles.maplibre.org/style.json"
@@ -32,7 +43,7 @@ def app():
         db.session.remove()
         db.drop_all()
         db.engine.dispose()
-    if test_db_path.exists():
+    if not configured_database_url and test_db_path.exists():
         test_db_path.unlink()
 
 

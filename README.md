@@ -31,6 +31,32 @@ python -m flask --app run run --debug
 
 Open `http://127.0.0.1:5000/admin/login`. After sign-in, use **Register a place**. The first place can be one clinic; the same registry supports many places. No clinic or admin account is seeded automatically.
 
+### If the terminal is at `D:\2`
+
+The map project is a separate folder whose name contains a space. Use quoted paths, and target only its tests so pytest does not collect the separate `pet_care_we_dev` application:
+
+```powershell
+python -m flask --app "3d map/run.py" db upgrade
+python -m pytest "3d map/tests" -q
+```
+
+Alternatively, change directory first:
+
+```powershell
+Set-Location "D:\2\3d map"
+python -m flask --app run db upgrade
+python -m pytest -q
+```
+
+For PostgreSQL parity from `D:\2`, set a real throwaway PostgreSQL URL and use the verification script. Do not use the example `USER:PASSWORD@HOST/DBNAME` literally:
+
+```powershell
+$env:TEST_DATABASE_URL = "postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require"
+& "D:\2\3d map\scripts\verify_postgres.ps1"
+```
+
+Replace every placeholder with the real connection values from Neon/PostgreSQL. The script rejects placeholder URLs, switches to the map project, runs its 38 tests against PostgreSQL, then runs migration upgrade, downgrade-to-base, and upgrade again against the same PostgreSQL URL.
+
 ## Tests
 
 ```powershell
