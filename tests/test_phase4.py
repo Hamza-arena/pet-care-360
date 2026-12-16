@@ -119,6 +119,40 @@ def test_admin_place_type_navigation_create_link_and_label_edit(app, admin, plac
     assert 'data-lat="24.8607"' in existing_html
     assert 'data-lng="67.0011"' in existing_html
 
+    assert 'id="latitude"' in existing_html
+    assert 'name="latitude"' in existing_html
+    assert 'value="24.8607"' in existing_html
+    assert 'name="longitude"' in existing_html
+    assert 'value="67.0011"' in existing_html
+
+
+def test_admin_csrf_tokens_are_hidden_and_never_visible_text(app, admin, place_type):
+    client = app.test_client()
+
+    login_html = client.get("/admin/login").get_data(as_text=True)
+    login(client)
+    admin_pages = [
+        login_html,
+        client.get("/admin/places/new").get_data(as_text=True),
+        client.get("/admin/place-types/new").get_data(as_text=True),
+    ]
+    place_id = add_detail_place(app, place_type)
+    places_html = client.get("/admin/places").get_data(as_text=True)
+    admin_pages.append(places_html)
+    admin_pages.append(client.get(f"/admin/places/{place_id}/edit").get_data(as_text=True))
+    admin_pages.append(client.get(f"/admin/place-types/{place_type}/edit").get_data(as_text=True))
+
+    for html in admin_pages:
+        csrf_tags = re.findall(r"<input\b[^>]*name=[\"']csrf_token[\"'][^>]*>", html, flags=re.IGNORECASE)
+        assert csrf_tags, "expected a CSRF input on every admin form page"
+        for tag in csrf_tags:
+            assert re.search(r"\btype=[\"']hidden[\"']", tag, flags=re.IGNORECASE)
+            value = re.search(r"\bvalue=[\"']([^\"']+)[\"']", tag, flags=re.IGNORECASE).group(1)
+            visible_html = re.sub(r"<input\b[^>]*>", "", html, flags=re.IGNORECASE)
+            assert value not in visible_html
+
+    assert f"/admin/places/{place_id}/deactivate" in places_html
+
 
 def test_create_place_type_returns_to_place_form(app, admin, place_type):
     client = app.test_client()

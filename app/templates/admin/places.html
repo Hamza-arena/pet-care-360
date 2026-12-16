@@ -31,7 +31,7 @@
                 <a class="button button-small" href="{{ url_for('admin.edit_place', place_id=place.id) }}">Edit</a>
                 {% if place.is_active %}
                   <form method="post" action="{{ url_for('admin.deactivate_place', place_id=place.id) }}" onsubmit="return confirm('Deactivate this place?');">
-                    {{ csrf_token() }}
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button class="button button-small button-danger" type="submit">Deactivate</button>
                   </form>
                 {% endif %}

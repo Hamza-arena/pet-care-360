@@ -28,3 +28,23 @@ test("selecting a type shows a marker and Clear removes it", async ({ page }) =>
   await expect(page.locator(".place-marker")).toHaveCount(0);
   await expect(page).toHaveURL(/\/find-care$/);
 });
+
+
+test("admin Edit for an existing place shows stored coordinates", async ({ page }) => {
+  const username = process.env.MAP_ADMIN_USERNAME;
+  const password = process.env.MAP_ADMIN_PASSWORD;
+  const placeId = process.env.MAP_EXISTING_PLACE_ID;
+  test.skip(!username || !password || !placeId, "Set MAP_ADMIN_USERNAME, MAP_ADMIN_PASSWORD, and MAP_EXISTING_PLACE_ID for the admin smoke test.");
+
+  await page.goto("/admin/login");
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.goto("/admin/places");
+  await page.locator(`a[href="/admin/places/${placeId}/edit"]`).click();
+
+  await expect(page.locator("#latitude")).toHaveValue(process.env.MAP_EXPECTED_LAT || "31.1906");
+  await expect(page.locator("#longitude")).toHaveValue(process.env.MAP_EXPECTED_LNG || "74.4604");
+  await expect(page.locator("#place-map")).toHaveAttribute("data-lat", process.env.MAP_EXPECTED_LAT || "31.1906");
+  await expect(page.locator("#place-map")).toHaveAttribute("data-lng", process.env.MAP_EXPECTED_LNG || "74.4604");
+});

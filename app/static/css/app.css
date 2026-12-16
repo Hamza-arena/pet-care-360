@@ -30,6 +30,7 @@ textarea { resize: vertical; }
 .topbar .button-quiet { border-color: #547561; color: #fff; }
 .button-small { min-height: 34px; font-size: .9rem; padding: .35rem .6rem; }
 .button-danger { color: var(--danger); border-color: #fecaca; background: #fff7f7; }
+.actions form { margin: 0; }
 .inline-field { align-items: stretch; }
 .inline-field select { flex: 1; }
 .inline-field a { align-self: center; white-space: nowrap; font-size: .86rem; }

@@ -6,6 +6,18 @@ Phase 4 implementation and the available local verification are complete. The st
 
 The local SQLite suite, JavaScript suite, and Python compilation passed. PostgreSQL re-verification must be run with the owner's real local/throwaway PostgreSQL URL because no `TEST_DATABASE_URL` is configured in this environment. Playwright is also not installed here; the browser command and manual checks are included below.
 
+## Phase 4 fix section — manual-check bugs
+
+### Coordinate `NaN` on existing-place edit
+
+Root cause: the existing coordinate was stored as a `[longitude, latitude]` array for MapLibre, then passed to `writeCoordinates()`, which expects an object with `.lat` and `.lng`. Both properties were therefore `undefined`, and `toFixed()` produced `NaN` in the form inputs.
+
+The fix keeps the MapLibre center as `[lng, lat]` but keeps the parsed existing location as `{lat, lng}` when calling the marker/input code. A shared `place_picker_state.js` parser now accepts normal and padded decimal values such as `31.19060`, accepts a single decimal comma, rejects empty/out-of-range/non-numeric values, and returns `null` without writing anything for invalid or incomplete input. The server-side edit test confirms stored values render in both coordinate inputs and map data attributes.
+
+### Visible CSRF token in the Actions column
+
+The deactivate form used `{{ csrf_token() }}` as raw text. It now uses `<input type="hidden" name="csrf_token" value="...">`, matching the sign-out form and Flask-WTF `hidden_tag()` forms for login, place, and place-type forms. The regression test checks every admin form page and confirms each token is inside a hidden input and absent from visible HTML text. The Actions CSS also resets form margins so the Deactivate action remains aligned with Edit.
+
 ## Carry-over fixes
 
 - `scripts/verify_postgres.ps1` now rejects only the literal examples `REAL_USER`, `REAL_PASSWORD`, `REAL_HOST`, `REAL_DB`, and `ACTUAL_*`. A real local URL such as `postgresql://postgres:<password>@localhost:5432/map_test` is accepted.
@@ -39,7 +51,7 @@ python -m pytest -q
 Result:
 
 ```text
-48 passed, 4 warnings in 8.67s
+49 passed, 4 warnings in 12.68s
 ```
 
 The warnings are SQLite's Python datetime adapter deprecation warnings. No test failed.
@@ -53,7 +65,7 @@ node --test --test-isolation=none tests_js/*.test.mjs
 Result:
 
 ```text
-8 tests passed, 0 failed
+9 tests passed, 0 failed
 ```
 
 Coverage includes radius active state on click and URL restore, type/radius changes, Clear reset, URL coordinate rounding, stale-request cancellation primitives, top-three visibility/next-radius logic, type-label card rendering, and XSS-safe place names.
@@ -88,7 +100,18 @@ Set-Location "D:\2\3d map"
 npm run test:browser
 ```
 
-The spec checks active radius state, URL restore, type-label card text, marker appearance, and Clear removal. For a real MapTiler map, configure a restricted development `MAPTILER_API_KEY` and `MAPTILER_STYLE_URL` first.
+The spec checks active radius state, URL restore, type-label card text, marker appearance, and Clear removal. It also includes an admin edit regression test. That test is skipped unless the existing-place environment variables are supplied:
+
+```powershell
+$env:MAP_ADMIN_USERNAME = "admin"
+$env:MAP_ADMIN_PASSWORD = "your-local-admin-password"
+$env:MAP_EXISTING_PLACE_ID = "4"
+$env:MAP_EXPECTED_LAT = "31.1906"
+$env:MAP_EXPECTED_LNG = "74.4604"
+npm run test:browser
+```
+
+For a real MapTiler map, configure a restricted development `MAPTILER_API_KEY` and `MAPTILER_STYLE_URL` first.
 
 ## PostgreSQL re-verification commands
 
@@ -121,8 +144,9 @@ The script runs `pytest` against `map_test`, creates a fresh `map_test_migration
 - [x] Conditional HTTPS booking action implemented with new-tab behavior.
 - [x] Radius suggestions and 20 km no-results message implemented.
 - [x] Public detail 404 rules retained and tested.
-- [x] SQLite Python regression: 48 passed.
-- [x] JavaScript regression: 8 passed.
+- [x] SQLite Python regression: 49 passed.
+- [x] JavaScript regression: 9 passed, including coordinate parsing/sync cases.
+- [x] CSRF hidden-input regression covers login, sign-out, place, place-type, and deactivate forms.
 - [x] Python compilation and diff checks passed.
 - [ ] PostgreSQL Phase 4 rerun: requires the owner's configured PostgreSQL URL.
 - [ ] Playwright execution: requires installing Playwright and Chromium, or completing the manual browser walkthrough.
@@ -135,4 +159,4 @@ The script runs `pytest` against `map_test`, creates a fresh `map_test_migration
 
 ## Commit and gate
 
-This Phase 4 change set is committed after the available verification. Work stops here and waits for the owner's PostgreSQL parity result and `continue` before Phase 5.
+This Phase 4 fix set is committed after the available verification. Work stops here and waits for the owner's review/`continue`; Phase 5 has not started.

@@ -1,3 +1,5 @@
+import { coordinateInputSync, formatCoordinate, parseCoordinatePair } from "./place_picker_state.js";
+
 (function () {
   const container = document.getElementById("place-map");
   if (!container || !window.maplibregl) return;
@@ -9,9 +11,9 @@
     Number(container.dataset.defaultLng),
     Number(container.dataset.defaultLat),
   ];
-  const existing = [Number(container.dataset.lng), Number(container.dataset.lat)];
-  const hasExisting = Number.isFinite(existing[0]) && Number.isFinite(existing[1]);
-  const center = hasExisting ? existing : defaultCenter;
+  const existing = parseCoordinatePair(container.dataset.lat, container.dataset.lng);
+  const hasExisting = existing !== null;
+  const center = hasExisting ? [existing.lng, existing.lat] : defaultCenter;
   const styleUrl = container.dataset.styleUrl;
   const apiKey = container.dataset.apiKey;
   const style = new URL(styleUrl);
@@ -36,8 +38,9 @@
   }
 
   function writeCoordinates(lngLat) {
-    const lat = Number(lngLat.lat).toFixed(6);
-    const lng = Number(lngLat.lng).toFixed(6);
+    const lat = formatCoordinate(lngLat.lat);
+    const lng = formatCoordinate(lngLat.lng);
+    if (lat === null || lng === null) return;
     latInput.value = lat;
     lngInput.value = lng;
     setStatus(`Selected location: ${lat}, ${lng}`, false);
@@ -57,10 +60,9 @@
   }
 
   function syncFromCoordinateInputs() {
-    const lat = Number(latInput.value);
-    const lng = Number(lngInput.value);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return;
-    placeMarker({ lat, lng }, true);
+    const synced = coordinateInputSync(latInput.value, lngInput.value);
+    if (!synced) return;
+    placeMarker(synced.coordinates, true);
   }
 
   map.on("load", () => {

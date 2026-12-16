@@ -15,6 +15,7 @@ import {
   visibleResults,
 } from "../app/static/js/find_care_state.js";
 import { applyRadiusSelection, bindRadiusButtons, createPlaceCard } from "../app/static/js/find_care_render.js";
+import { coordinateInputSync, parseCoordinatePair } from "../app/static/js/place_picker_state.js";
 
 
 test("type and radius changes update state", () => {
@@ -149,4 +150,16 @@ test("results highlight three first and radius suggestions advance only to the n
   assert.equal(nextRadius(5), 10);
   assert.equal(nextRadius(10), 20);
   assert.equal(nextRadius(20), null);
+});
+
+
+test("coordinate input sync accepts padded decimals and preserves invalid or incomplete input", () => {
+  const valid = coordinateInputSync("31.19060", "74.46040");
+  assert.deepEqual(valid.coordinates, { lat: 31.1906, lng: 74.4604 });
+  assert.equal(valid.latitude, "31.190600");
+  assert.equal(valid.longitude, "74.460400");
+  assert.deepEqual(parseCoordinatePair("31,19060", "74,46040"), { lat: 31.1906, lng: 74.4604 });
+  assert.equal(coordinateInputSync("", "74.46040"), null);
+  assert.equal(coordinateInputSync("not-a-number", "74.46040"), null);
+  assert.equal(coordinateInputSync("91", "74.46040"), null);
 });
