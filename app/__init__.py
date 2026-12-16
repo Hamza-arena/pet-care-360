@@ -26,6 +26,9 @@ def create_app(config_object=None):
     from .api import api_bp
     from .cli import register_cli
     from .public import public_bp
+    from .services.geocoding import build_geocoding_service
+
+    app.extensions["geocoding_service"] = build_geocoding_service(app)
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
@@ -44,6 +47,7 @@ def create_app(config_object=None):
             "map_api_key": app.config.get("MAPTILER_API_KEY", ""),
             "map_attribution": app.config.get("MAP_ATTRIBUTION") or Config.MAP_ATTRIBUTION,
             "highlight_count": app.config.get("HIGHLIGHT_COUNT", 3),
+            "static_asset_version": app.config.get("STATIC_ASSET_VERSION", "dev"),
         }
 
     @app.errorhandler(404)

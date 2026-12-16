@@ -32,6 +32,11 @@ export function createInitialState(overrides = {}) {
     error: "",
     mapMode: "2d",
     showAll: false,
+    originSource: null,
+    searchQuery: "",
+    searchMatches: [],
+    searchLoading: false,
+    searchError: "",
     ...overrides,
   };
 }

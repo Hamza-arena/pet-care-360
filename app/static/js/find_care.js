@@ -14,12 +14,14 @@ import {
 import {
   createPlaceCard,
   createPlaceMarkerElement,
+  createSearchMarkerElement,
   createTypeChip,
   createUserMarkerElement,
   applyRadiusSelection,
   applyTypeSelection,
   bindRadiusButtons,
 } from "./find_care_render.js";
+import { installStyleImageFallback } from "./maplibre_helpers.js";
 
 const page = document.querySelector(".find-care-page");
 if (page) {
@@ -29,6 +31,10 @@ if (page) {
   const resultsContainer = document.getElementById("results");
   const typesContainer = document.getElementById("type-chips");
   const typesStatus = document.getElementById("types-status");
+  const areaSearchForm = document.getElementById("area-search-form");
+  const areaSearchInput = document.getElementById("area-search");
+  const areaSearchStatus = document.getElementById("area-search-status");
+  const areaSearchResults = document.getElementById("area-search-results");
   const radiusLabel = document.getElementById("radius-label");
   const defaultCenter = [Number(mapContainer.dataset.defaultLng), Number(mapContainer.dataset.defaultLat)];
   const styleUrl = page.dataset.styleUrl || "";
@@ -36,17 +42,20 @@ if (page) {
   const highlightCount = Math.max(1, Number(page.dataset.highlightCount || 3));
   const nearbyUrl = page.dataset.nearbyUrl;
   const typesUrl = page.dataset.placeTypesUrl;
+  const geocodeUrl = page.dataset.geocodeUrl;
 
   let state = stateFromUrl(window.location.href);
   let map = null;
   let mapReady = false;
   let buildingsAdded = false;
   let userMarker = null;
+  let searchMarker = null;
   let placeMarkers = [];
   let popup = null;
   let debounceTimer = null;
   let typesController = null;
   const nearbyRequests = createRequestCoordinator();
+  const geocodeRequests = createRequestCoordinator();
 
   function setSearchStatus(message, isError = false) {
     searchStatus.textContent = message;
@@ -56,6 +65,23 @@ if (page) {
   function setMapMessage(message) {
     mapMessage.textContent = message;
     mapMessage.hidden = !message;
+  }
+
+  function setAreaSearchStatus(message, isError = false) {
+    areaSearchStatus.textContent = message;
+    areaSearchStatus.classList.toggle("status-error", isError);
+  }
+
+  function renderAreaSearchResults(matches = state.searchMatches) {
+    areaSearchResults.replaceChildren();
+    matches.forEach((match) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "area-search-result";
+      button.textContent = match.label;
+      button.addEventListener("click", () => selectSearchMatch(match));
+      areaSearchResults.append(button);
+    });
   }
 
   function syncUrl() {
@@ -132,6 +158,10 @@ if (page) {
       userMarker.remove();
       userMarker = null;
     }
+    if (searchMarker) {
+      searchMarker.remove();
+      searchMarker = null;
+    }
     if (mapReady) {
       ["search-radius-fill", "search-radius-line"].forEach((layer) => {
         if (map.getLayer(layer)) map.removeLayer(layer);
@@ -148,6 +178,18 @@ if (page) {
         .addTo(map);
     } else {
       userMarker.setLngLat([state.lng, state.lat]);
+    }
+    updateRadiusCircle();
+  }
+
+  function updateSearchMarker() {
+    if (!mapReady || state.lat == null || state.lng == null) return;
+    if (!searchMarker) {
+      searchMarker = new maplibregl.Marker({ element: createSearchMarkerElement(document) })
+        .setLngLat([state.lng, state.lat])
+        .addTo(map);
+    } else {
+      searchMarker.setLngLat([state.lng, state.lat]);
     }
     updateRadiusCircle();
   }
@@ -305,26 +347,88 @@ if (page) {
     debounceTimer = window.setTimeout(() => searchNearby(), 250);
   }
 
-  function selectOrigin(lat, lng) {
+  function selectOrigin(lat, lng, source = "user") {
     const next = setOrigin(state, lat, lng);
     if (next.lat == null) {
       setSearchStatus("That map point is not a valid coordinate.", true);
       return;
     }
-    state = next;
+    state = { ...next, originSource: source };
     syncUrl();
-    updateUserMarker();
+    if (source === "search") {
+      if (userMarker) {
+        userMarker.remove();
+        userMarker = null;
+      }
+      updateSearchMarker();
+      if (mapReady) map.easeTo({ center: [state.lng, state.lat], zoom: 11, duration: 350 });
+    } else {
+      if (searchMarker) {
+        searchMarker.remove();
+        searchMarker = null;
+      }
+      updateUserMarker();
+    }
     setSearchStatus("Location selected. Searching nearby…");
     scheduleSearch();
   }
 
+  function selectSearchMatch(match) {
+    state = { ...state, searchMatches: [], searchError: "", searchLoading: false };
+    renderAreaSearchResults();
+    setAreaSearchStatus(`Searching near ${match.label}…`);
+    selectOrigin(match.lat, match.lng, "search");
+  }
+
+  async function searchArea(event) {
+    event.preventDefault();
+    geocodeRequests.cancel();
+    const request = geocodeRequests.start();
+    state = {
+      ...state,
+      searchQuery: areaSearchInput.value,
+      searchMatches: [],
+      searchLoading: true,
+      searchError: "",
+    };
+    renderAreaSearchResults();
+    setAreaSearchStatus("Searching Pakistan areas…");
+    try {
+      const response = await fetch(`${geocodeUrl}?q=${encodeURIComponent(areaSearchInput.value)}`, { signal: request.signal });
+      const payload = await response.json();
+      if (!request.isCurrent()) return;
+      if (!response.ok) throw new Error(payload?.error?.message || "Area search failed.");
+      const matches = Array.isArray(payload.results) ? payload.results : [];
+      state = { ...state, searchLoading: false, searchMatches: matches };
+      renderAreaSearchResults();
+      if (matches.length === 0) {
+        setAreaSearchStatus("No matching Pakistan area found. Click the map to drop a pin.", true);
+      } else if (matches.length === 1) {
+        selectSearchMatch(matches[0]);
+      } else {
+        setAreaSearchStatus("Choose a matching area.");
+      }
+    } catch (error) {
+      if (error.name === "AbortError" || !request.isCurrent()) return;
+      state = { ...state, searchLoading: false, searchError: error.message };
+      renderAreaSearchResults();
+      setAreaSearchStatus(error.message || "Area search is unavailable. Click the map to drop a pin.", true);
+    } finally {
+      request.finish();
+    }
+  }
+
   function clearAll() {
     nearbyRequests.cancel();
+    geocodeRequests.cancel();
     window.clearTimeout(debounceTimer);
     state = clearState();
     removeMapObjects();
     renderControls();
     renderResults([], 0);
+    areaSearchInput.value = "";
+    renderAreaSearchResults();
+    setAreaSearchStatus("");
     window.history.replaceState({}, "", window.location.pathname);
     setSearchStatus("Choose a point on the map to search.");
     if (mapReady) map.easeTo({ center: defaultCenter, zoom: 5.2, pitch: 0, bearing: 0, duration: 350 });
@@ -394,11 +498,13 @@ if (page) {
         pitch: 0,
         attributionControl: true,
       });
+      installStyleImageFallback(map);
       map.addControl(new maplibregl.NavigationControl(), "top-right");
       map.on("load", () => {
         mapReady = true;
         setMapMessage("");
-        updateUserMarker();
+        if (state.originSource === "search") updateSearchMarker();
+        else updateUserMarker();
         renderMapResults(state.results);
         if (state.mapMode === "3d") addBuildingsIfSupported();
       });
@@ -450,6 +556,7 @@ if (page) {
     updateRadiusCircle();
     if (state.lat != null) scheduleSearch();
   });
+  areaSearchForm.addEventListener("submit", searchArea);
   document.querySelectorAll("[data-map-mode]").forEach((button) => {
     button.addEventListener("click", () => setMapMode(button.dataset.mapMode));
   });
@@ -475,6 +582,7 @@ if (page) {
   });
 
   renderControls();
+  renderAreaSearchResults();
   renderResults([], 0);
   loadPlaceTypes();
   initializeMap();

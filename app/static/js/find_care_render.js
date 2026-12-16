@@ -72,6 +72,13 @@ export function createUserMarkerElement(document) {
   return marker;
 }
 
+export function createSearchMarkerElement(document) {
+  const marker = document.createElement("span");
+  marker.className = "search-marker";
+  marker.setAttribute("aria-label", "Search result location");
+  return marker;
+}
+
 export function createTypeChip(document, type, selected, onSelect) {
   const chip = document.createElement("button");
   chip.type = "button";

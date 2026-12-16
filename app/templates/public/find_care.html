@@ -4,7 +4,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 {% endblock %}
 {% block content %}
-<section class="find-care-page" data-style-url="{{ map_style_url|e }}" data-api-key="{{ map_api_key|e }}" data-highlight-count="{{ highlight_count }}" data-place-types-url="{{ url_for('api.place_types') }}" data-nearby-url="{{ url_for('api.nearby_places') }}">
+<section class="find-care-page" data-style-url="{{ map_style_url|e }}" data-api-key="{{ map_api_key|e }}" data-highlight-count="{{ highlight_count }}" data-place-types-url="{{ url_for('api.place_types') }}" data-nearby-url="{{ url_for('api.nearby_places') }}" data-geocode-url="{{ url_for('api.geocode') }}">
   <div class="find-care-heading">
     <div>
       <p class="eyebrow">PetCare 360</p>
@@ -19,6 +19,15 @@
 
   <div class="find-care-layout">
     <aside class="find-care-panel panel" aria-label="Map search controls">
+      <form id="area-search-form" class="area-search" novalidate>
+        <label for="area-search">Search an area in Pakistan</label>
+        <div class="area-search-row">
+          <input id="area-search" name="q" type="search" maxlength="120" autocomplete="off" placeholder="Johar Town, Lahore">
+          <button class="button button-primary" type="submit">Search</button>
+        </div>
+        <p id="area-search-status" class="field-help" role="status"></p>
+        <div id="area-search-results" class="area-search-results" aria-live="polite"></div>
+      </form>
       <div class="control-block">
         <h2 class="control-heading">What do you need?</h2>
         <div id="type-chips" class="type-chips" role="group" aria-label="Place type"></div>
@@ -56,5 +65,5 @@
 {% endblock %}
 {% block scripts %}
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <script type="module" src="{{ url_for('static', filename='js/find_care.js') }}"></script>
+  <script type="module" src="{{ url_for('static', filename='js/find_care.js', v=static_asset_version) }}"></script>
 {% endblock %}

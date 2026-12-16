@@ -100,3 +100,21 @@ class Place(TimestampMixin, db.Model):
 @db.event.listens_for(Place, "before_update")
 def validate_place_before_save(mapper, connection, target):
     target.validate()
+
+
+class GeocoderCache(db.Model):
+    __tablename__ = "geocoder_cache"
+
+    query_key = db.Column(db.String(160), primary_key=True)
+    results_json = db.Column(db.Text, nullable=False)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False, index=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class RateLimitBucket(db.Model):
+    __tablename__ = "rate_limit_buckets"
+
+    limiter_key = db.Column(db.String(100), primary_key=True)
+    window_started = db.Column(db.DateTime(timezone=True), nullable=False)
+    request_count = db.Column(db.Integer, nullable=False, default=0)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)

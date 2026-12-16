@@ -36,6 +36,18 @@ class Config:
         "Map data © OpenStreetMap contributors · Map style © MapTiler",
     )
     HIGHLIGHT_COUNT = max(1, int(os.getenv("HIGHLIGHT_COUNT", "3")))
+    STATIC_ASSET_VERSION = os.getenv("STATIC_ASSET_VERSION", "dev")
+
+    GEOCODER_PROVIDER = os.getenv("GEOCODER_PROVIDER", "nominatim")
+    GEOCODER_URL = os.getenv("GEOCODER_URL", "https://nominatim.openstreetmap.org/search")
+    GEOCODER_USER_AGENT = os.getenv(
+        "GEOCODER_USER_AGENT",
+        "PetCare360Map/1.0 (contact@example.com)",
+    )
+    GEOCODER_TIMEOUT_SECONDS = float(os.getenv("GEOCODER_TIMEOUT_SECONDS", "5"))
+    GEOCODER_CACHE_TTL_SECONDS = int(os.getenv("GEOCODER_CACHE_TTL_SECONDS", "86400"))
+    GEOCODER_RATE_LIMIT_SECONDS = float(os.getenv("GEOCODER_RATE_LIMIT_SECONDS", "1"))
+    GEOCODER_QUERY_MAX_LENGTH = int(os.getenv("GEOCODER_QUERY_MAX_LENGTH", "120"))
 
     LOGIN_MAX_FAILURES = 5
     LOGIN_WINDOW_SECONDS = 900

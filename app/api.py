@@ -1,6 +1,12 @@
 from flask import Blueprint, jsonify, request, url_for
 
 from .models import PlaceType
+from .services.geocoding import (
+    GeocoderProviderError,
+    GeocoderThrottled,
+    InvalidGeocoderQuery,
+    geocoding_service,
+)
 from .services.places import find_nearby
 
 
@@ -15,6 +21,23 @@ def api_error(code, message, status=400):
 def place_types():
     values = PlaceType.query.filter_by(is_active=True).order_by(PlaceType.label.asc()).all()
     return jsonify(place_types=[{"key": value.key, "label": value.label} for value in values])
+
+
+@api_bp.get("/geocode")
+def geocode():
+    try:
+        results, _cache_hit = geocoding_service().search(request.args.get("q", ""))
+    except InvalidGeocoderQuery as exc:
+        return api_error("invalid_query", str(exc))
+    except GeocoderThrottled:
+        return api_error("rate_limited", "Area search is busy. Please try again in a moment.", 429)
+    except GeocoderProviderError:
+        return api_error(
+            "geocoder_unavailable",
+            "Area search is unavailable right now. Click the map to drop a pin.",
+            502,
+        )
+    return jsonify(results=results)
 
 
 def _int_query_arg(name, default):

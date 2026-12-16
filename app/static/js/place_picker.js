@@ -1,4 +1,5 @@
 import { coordinateInputSync, formatCoordinate, parseCoordinatePair } from "./place_picker_state.js";
+import { installStyleImageFallback } from "./maplibre_helpers.js";
 
 (function () {
   const container = document.getElementById("place-map");
@@ -31,6 +32,7 @@ import { coordinateInputSync, formatCoordinate, parseCoordinatePair } from "./pl
     pitch: 0,
     attributionControl: true,
   });
+  installStyleImageFallback(map);
 
   function setStatus(message, isError) {
     status.textContent = message;

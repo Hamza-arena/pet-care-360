@@ -32,6 +32,10 @@ def app():
         WTF_CSRF_TIME_LIMIT = 3600
         MAP_STYLE_URL = "https://demotiles.maplibre.org/style.json"
         MAPTILER_API_KEY = ""
+        STATIC_ASSET_VERSION = "test-version"
+        GEOCODER_RATE_LIMIT_SECONDS = 1
+        GEOCODER_CACHE_TTL_SECONDS = 86400
+        GEOCODER_QUERY_MAX_LENGTH = 120
         LOGIN_MAX_FAILURES = 3
         LOGIN_WINDOW_SECONDS = 900
 

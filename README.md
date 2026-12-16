@@ -20,6 +20,8 @@ MAPTILER_API_KEY=your-development-key
 
 MapTiler API keys are visible to the browser. Restrict production keys by domain/referrer. Production must use a MapTiler plan whose terms allow commercial use. The map provider remains configurable through the style URL.
 
+Area-name search is server-side only. The default Nominatim adapter uses `GEOCODER_URL`, sends `GEOCODER_USER_AGENT` (set it to an identifying value with a real contact email), restricts requests to Pakistan with `countrycodes=pk`, caches normalized results, and enforces a shared database-backed global limit of one provider request per second. Change `STATIC_ASSET_VERSION` on each deploy to make browsers fetch fresh CSS/JS files.
+
 Run the reversible migration, create an admin, and add the first database-backed place type:
 
 ```powershell
@@ -73,6 +75,6 @@ For the browser-independent JavaScript state/XSS tests, use Node's single-proces
 node --test --test-isolation=none tests_js/*.test.mjs
 ```
 
-The Phase 3/4 browser smoke spec is in `tests/browser/find_care.spec.mjs`. If Playwright is installed, run `npm install`, `npx playwright install chromium`, start Flask, and then run `npm run test:browser`. The default browser base URL is `http://127.0.0.1:5000`; override it with `$env:BASE_URL` when needed. The current environment does not have Playwright or a browser installed.
+The Phase 3/4/5 browser smoke spec is in `tests/browser/find_care.spec.mjs`. If Playwright is installed, run `npm install`, `npx playwright install chromium`, start Flask, and then run `npm run test:browser`. The default browser base URL is `http://127.0.0.1:5000`; override it with `$env:BASE_URL` when needed. The current environment does not have Playwright or a browser installed.
 
-Phase 1 includes CSRF-protected session auth, a process-local login limiter, coordinate/HTTPS validation, the place registration/edit/deactivation UI, and the MapLibre pin picker with a Pakistan default view. Phase 3 adds the public `/find-care` map UI, active type chips and radius state, URL state, privacy rounding, abort-safe nearby requests, and XSS-safe text rendering. Phase 4 adds highlighted results, radius suggestions, marker/card synchronization, HTML place details, actions, and conditional external booking links.
+Phase 1 includes CSRF-protected session auth, a process-local login limiter, coordinate/HTTPS validation, the place registration/edit/deactivation UI, and the MapLibre pin picker with a Pakistan default view. Phase 3 adds the public `/find-care` map UI, active type chips and radius state, URL state, privacy rounding, abort-safe nearby requests, and XSS-safe text rendering. Phase 4 adds highlighted results, radius suggestions, marker/card synchronization, HTML place details, actions, and conditional external booking links. Phase 5 adds submit-only Pakistan area search through a server-side geocoder proxy, database caching, and a shared database limiter.

@@ -27,7 +27,7 @@ test("type and radius changes update state", () => {
 });
 
 
-test("clear resets origin, filters, results, loading, and map mode", () => {
+test("clear resets origin, filters, results, loading, map mode, and area search", () => {
   const state = clearState();
   assert.deepEqual(state, {
     lat: null,
@@ -39,6 +39,11 @@ test("clear resets origin, filters, results, loading, and map mode", () => {
     error: "",
     mapMode: "2d",
     showAll: false,
+    originSource: null,
+    searchQuery: "",
+    searchMatches: [],
+    searchLoading: false,
+    searchError: "",
   });
 });
 
