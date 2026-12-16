@@ -1,6 +1,15 @@
 export const DEFAULT_RADIUS_KM = 5;
 export const ALLOWED_RADII_KM = Object.freeze([5, 10, 20]);
 
+export function nextRadius(radius) {
+  const index = ALLOWED_RADII_KM.indexOf(Number(radius));
+  return index >= 0 ? ALLOWED_RADII_KM[index + 1] ?? null : null;
+}
+
+export function visibleResults(results, showAll, highlightCount = 3) {
+  return showAll ? results : results.slice(0, Math.max(1, highlightCount));
+}
+
 export function isFiniteCoordinate(value, min, max) {
   const number = Number(value);
   return Number.isFinite(number) && number >= min && number <= max;
@@ -22,6 +31,7 @@ export function createInitialState(overrides = {}) {
     loading: false,
     error: "",
     mapMode: "2d",
+    showAll: false,
     ...overrides,
   };
 }

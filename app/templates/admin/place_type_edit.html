@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Edit place type · PetCare 360 Map{% endblock %}
+{% block content %}
+<section class="form-card" aria-labelledby="type-edit-title">
+  <p class="eyebrow">{{ place_type.key|e }}</p>
+  <h1 id="type-edit-title">Edit place type label</h1>
+  <form method="post" class="stack-form narrow-form">
+    {{ form.hidden_tag() }}
+    <div class="field">{{ form.label.label }}{{ form.label }}{% for error in form.label.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}</div>
+    {{ form.submit(class="button button-primary") }}
+  </form>
+</section>
+{% endblock %}

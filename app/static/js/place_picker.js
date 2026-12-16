@@ -56,6 +56,13 @@
     if (moveMap) map.easeTo({ center: lngLat, zoom: Math.max(map.getZoom(), 14) });
   }
 
+  function syncFromCoordinateInputs() {
+    const lat = Number(latInput.value);
+    const lng = Number(lngInput.value);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return;
+    placeMarker({ lat, lng }, true);
+  }
+
   map.on("load", () => {
     if (hasExisting) placeMarker(existing, false);
     if (!apiKey && style.hostname.endsWith("maptiler.com")) {
@@ -64,6 +71,8 @@
   });
   map.on("click", (event) => placeMarker(event.lngLat, true));
   map.on("error", () => setStatus("Map style could not be loaded. Enter valid coordinates manually or configure the provider.", true));
+  latInput.addEventListener("input", syncFromCoordinateInputs);
+  lngInput.addEventListener("input", syncFromCoordinateInputs);
 
   function tryAddBuildings() {
     if (buildingsAdded || !map.getStyle() || !map.getStyle().layers) return;

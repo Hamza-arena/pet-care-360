@@ -4,6 +4,7 @@ import {
   createInitialState,
   createRequestCoordinator,
   nearbyQuery,
+  nextRadius,
   setOrigin,
   setRadius,
   setType,
@@ -15,6 +16,9 @@ import {
   createPlaceMarkerElement,
   createTypeChip,
   createUserMarkerElement,
+  applyRadiusSelection,
+  applyTypeSelection,
+  bindRadiusButtons,
 } from "./find_care_render.js";
 
 const page = document.querySelector(".find-care-page");
@@ -29,6 +33,7 @@ if (page) {
   const defaultCenter = [Number(mapContainer.dataset.defaultLng), Number(mapContainer.dataset.defaultLat)];
   const styleUrl = page.dataset.styleUrl || "";
   const apiKey = page.dataset.apiKey || "";
+  const highlightCount = Math.max(1, Number(page.dataset.highlightCount || 3));
   const nearbyUrl = page.dataset.nearbyUrl;
   const typesUrl = page.dataset.placeTypesUrl;
 
@@ -59,16 +64,8 @@ if (page) {
   }
 
   function renderControls() {
-    document.querySelectorAll("[data-radius]").forEach((button) => {
-      const selected = Number(button.dataset.radius) === Number(state.radius);
-      button.classList.toggle("is-selected", selected);
-      button.setAttribute("aria-pressed", String(selected));
-    });
-    document.querySelectorAll("[data-type]").forEach((button) => {
-      const selected = button.dataset.type === state.type;
-      button.classList.toggle("is-selected", selected);
-      button.setAttribute("aria-pressed", String(selected));
-    });
+    applyRadiusSelection(document, state.radius);
+    applyTypeSelection(document, state.type);
     document.querySelectorAll("[data-map-mode]").forEach((button) => {
       const selected = button.dataset.mapMode === state.mapMode;
       button.classList.toggle("is-selected", selected);
@@ -158,12 +155,24 @@ if (page) {
   function openPlace(place) {
     if (!mapReady) return;
     if (popup) popup.remove();
-    const popupContent = createPlaceCard(document, place);
+    const popupContent = createPlaceCard(document, place, {
+      onSelect: openPlaceDetails,
+      onHighlight: highlightPlace,
+    });
     popup = new maplibregl.Popup({ closeButton: true, closeOnClick: true })
       .setLngLat([place.lng, place.lat])
       .setDOMContent(popupContent)
       .addTo(map);
     map.easeTo({ center: [place.lng, place.lat], zoom: Math.max(map.getZoom(), 13), duration: 350 });
+  }
+
+  function openPlaceDetails(place) {
+    if (place.clinic_url) window.location.assign(place.clinic_url);
+  }
+
+  function highlightPlace(place, highlighted) {
+    const match = placeMarkers.find(({ place: markerPlace }) => markerPlace.id === place.id);
+    if (match) match.marker.getElement().classList.toggle("is-highlighted", highlighted);
   }
 
   function renderMapResults(results) {
@@ -179,6 +188,8 @@ if (page) {
         event.stopPropagation();
         openPlace(place);
       });
+      markerElement.addEventListener("mouseenter", () => highlightPlace(place, true));
+      markerElement.addEventListener("mouseleave", () => highlightPlace(place, false));
       placeMarkers.push({ marker, place });
     });
     if (results.length === 1) {
@@ -201,16 +212,63 @@ if (page) {
       message.className = "muted";
       message.textContent = state.lat == null
         ? "Your results will appear here after you choose a location."
-        : "Try another radius or clear the filters to search again.";
+        : state.radius === 20
+          ? "No places found within 20 km. Try a different location or type."
+          : "Try the next radius to widen your search.";
       empty.append(heading, message);
       resultsContainer.append(empty);
+      appendRadiusSuggestion(resultsContainer, totalCount);
       return;
     }
     const summary = document.createElement("p");
     summary.className = "results-summary";
     summary.textContent = `${totalCount} place${totalCount === 1 ? "" : "s"} found`;
     resultsContainer.append(summary);
-    results.forEach((place) => resultsContainer.append(createPlaceCard(document, place, openPlace)));
+    const visibleResults = visibleResultsForPanel(results);
+    visibleResults.forEach((place, index) => resultsContainer.append(createPlaceCard(document, place, {
+      highlighted: index < highlightCount,
+      onSelect: openPlaceDetails,
+      onHighlight: highlightPlace,
+    })));
+    if (!state.showAll && results.length > highlightCount) {
+      const showMore = document.createElement("button");
+      showMore.type = "button";
+      showMore.className = "button button-quiet show-more-button";
+      showMore.textContent = `Show more (${results.length - highlightCount})`;
+      showMore.addEventListener("click", () => {
+        state = { ...state, showAll: true };
+        renderResults(state.results, totalCount);
+      });
+      resultsContainer.append(showMore);
+    }
+    appendRadiusSuggestion(resultsContainer, totalCount);
+  }
+
+  function appendRadiusSuggestion(container, totalCount) {
+    if (state.lat == null || totalCount >= highlightCount) return;
+    const suggestedRadius = nextRadius(state.radius);
+    if (suggestedRadius == null) return;
+    const suggestion = document.createElement("div");
+    suggestion.className = "radius-suggestion";
+    const text = document.createElement("p");
+    text.textContent = `Fewer than ${highlightCount} places found.`;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button button-small button-quiet";
+    button.textContent = `Search within ${suggestedRadius} km`;
+    button.addEventListener("click", () => {
+      state = setRadius(state, suggestedRadius);
+      renderControls();
+      updateRadiusCircle();
+      syncUrl();
+      scheduleSearch();
+    });
+    suggestion.append(text, button);
+    container.append(suggestion);
+  }
+
+  function visibleResultsForPanel(results) {
+    return state.showAll ? results : results.slice(0, highlightCount);
   }
 
   async function searchNearby() {
@@ -227,7 +285,7 @@ if (page) {
       const payload = await response.json();
       if (!request.isCurrent()) return;
       if (!response.ok) throw new Error(payload?.error?.message || "Nearby search failed.");
-      state = { ...state, loading: false, results: Array.isArray(payload.results) ? payload.results : [] };
+      state = { ...state, loading: false, showAll: false, results: Array.isArray(payload.results) ? payload.results : [] };
       renderResults(state.results, Number(payload.total_count || 0));
       renderMapResults(state.results);
       setSearchStatus(state.results.length ? "Results updated." : "No places found nearby.");
@@ -242,6 +300,7 @@ if (page) {
   }
 
   function scheduleSearch() {
+    nearbyRequests.cancel();
     window.clearTimeout(debounceTimer);
     debounceTimer = window.setTimeout(() => searchNearby(), 250);
   }
@@ -384,14 +443,12 @@ if (page) {
     }
   }
 
-  document.querySelectorAll("[data-radius]").forEach((button) => {
-    button.addEventListener("click", () => {
-      state = setRadius(state, Number(button.dataset.radius));
-      renderControls();
-      syncUrl();
-      updateRadiusCircle();
-      if (state.lat != null) scheduleSearch();
-    });
+  bindRadiusButtons(document, (radius) => {
+    state = setRadius(state, radius);
+    renderControls();
+    syncUrl();
+    updateRadiusCircle();
+    if (state.lat != null) scheduleSearch();
   });
   document.querySelectorAll("[data-map-mode]").forEach((button) => {
     button.addEventListener("click", () => setMapMode(button.dataset.mapMode));

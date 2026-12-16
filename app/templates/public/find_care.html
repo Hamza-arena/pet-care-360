@@ -4,7 +4,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 {% endblock %}
 {% block content %}
-<section class="find-care-page" data-style-url="{{ map_style_url|e }}" data-api-key="{{ map_api_key|e }}" data-place-types-url="{{ url_for('api.place_types') }}" data-nearby-url="{{ url_for('api.nearby_places') }}">
+<section class="find-care-page" data-style-url="{{ map_style_url|e }}" data-api-key="{{ map_api_key|e }}" data-highlight-count="{{ highlight_count }}" data-place-types-url="{{ url_for('api.place_types') }}" data-nearby-url="{{ url_for('api.nearby_places') }}">
   <div class="find-care-heading">
     <div>
       <p class="eyebrow">PetCare 360</p>

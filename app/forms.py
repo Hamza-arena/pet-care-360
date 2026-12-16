@@ -49,3 +49,8 @@ class PlaceTypeForm(FlaskForm):
     )
     label = StringField("Label", validators=[DataRequired(), Length(max=100)])
     submit = SubmitField("Create place type")
+
+
+class PlaceTypeEditForm(FlaskForm):
+    label = StringField("Label", validators=[DataRequired(), Length(max=100)])
+    submit = SubmitField("Save label")

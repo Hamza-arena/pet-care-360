@@ -25,7 +25,7 @@
       </div>
       <div class="field">
         {{ form.place_type_id.label }}
-        {{ form.place_type_id() }}
+        <div class="inline-field">{{ form.place_type_id() }}<a href="{{ url_for('admin.new_place_type') }}">Create new place type</a></div>
         {% for error in form.place_type_id.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}
       </div>
       <div class="field"><span class="field-label">Address</span>{{ form.address() }}{% for error in form.address.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}</div>

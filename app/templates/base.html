@@ -12,9 +12,13 @@
     <a class="brand" href="{{ url_for('admin.places') if current_admin else url_for('public.find_care') }}">PetCare 360 Map</a>
     {% if current_admin %}
       <div class="topbar-actions">
+        <nav class="admin-nav" aria-label="Admin navigation">
+          <a href="{{ url_for('admin.places') }}">Places</a>
+          <a href="{{ url_for('admin.place_types') }}">Place types</a>
+        </nav>
         <span class="admin-label">{{ current_admin.username|e }}</span>
         <form method="post" action="{{ url_for('auth.logout') }}">
-          {{ csrf_token() }}
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button class="button button-quiet" type="submit">Sign out</button>
         </form>
       </div>

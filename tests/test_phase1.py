@@ -97,8 +97,10 @@ def test_admin_cannot_register_without_csrf(app, admin, place_type):
             "latitude": "31.5",
             "longitude": "74.3",
         },
+        follow_redirects=True,
     )
-    assert response.status_code == 400
+    assert response.status_code == 200
+    assert b"This page expired, please try again." in response.data
     with app.app_context():
         assert Place.query.filter_by(name="No CSRF Clinic").count() == 0
 

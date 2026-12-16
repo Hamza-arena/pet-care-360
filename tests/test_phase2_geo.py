@@ -79,6 +79,7 @@ def test_type_filter_and_visibility_rules(app, place_type):
     assert response.status_code == 200
     assert [item["id"] for item in response.json["results"]] == [clinic_id]
     assert response.json["results"][0]["type"] == "vet_clinic"
+    assert response.json["results"][0]["type_label"] == "Vet Clinic"
 
 
 def test_empty_result_and_response_has_no_unrequested_private_fields(app, place_type):
@@ -113,10 +114,11 @@ def test_empty_result_and_response_has_no_unrequested_private_fields(app, place_
         "phone",
         "bookable",
         "clinic_url",
+        "type_label",
     }
     assert "whatsapp" not in result
     assert "booking_url" not in result
-    assert result["clinic_url"].endswith(f"/places/{place_id}")
+    assert result["clinic_url"].startswith(f"/places/{place_id}")
 
 
 @pytest.mark.parametrize(

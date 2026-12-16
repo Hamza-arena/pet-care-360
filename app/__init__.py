@@ -42,7 +42,8 @@ def create_app(config_object=None):
         return {
             "map_style_url": app.config["MAP_STYLE_URL"],
             "map_api_key": app.config.get("MAPTILER_API_KEY", ""),
-            "map_attribution": app.config.get("MAP_ATTRIBUTION", ""),
+            "map_attribution": app.config.get("MAP_ATTRIBUTION") or Config.MAP_ATTRIBUTION,
+            "highlight_count": app.config.get("HIGHLIGHT_COUNT", 3),
         }
 
     @app.errorhandler(404)

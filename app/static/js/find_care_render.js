@@ -10,23 +10,50 @@ function appendText(document, parent, tagName, text, className) {
   return element;
 }
 
-export function createPlaceCard(document, place, onSelect) {
+export function createPlaceCard(document, place, options = {}) {
+  if (typeof options === "function") options = { onSelect: options };
   const card = document.createElement("article");
-  card.className = "place-card";
+  card.className = `place-card${options.highlighted ? " highlighted" : ""}`;
   card.tabIndex = 0;
   card.dataset.placeId = String(place.id);
   appendText(document, card, "h3", place.name || "Unnamed place", "place-card-name");
-  appendText(document, card, "p", `${place.type || "Place"} · ${Number(place.distance_km || 0).toFixed(1)} km`, "place-card-meta");
+  appendText(document, card, "p", `${place.type_label || place.type || "Place"} · ${Number(place.distance_km || 0).toFixed(1)} km`, "place-card-meta");
   if (place.address) appendText(document, card, "p", place.address, "place-card-address");
   if (place.phone) appendText(document, card, "p", place.phone, "place-card-phone");
-  card.addEventListener("click", () => onSelect?.(place));
+  card.addEventListener("click", () => options.onSelect?.(place));
   card.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      onSelect?.(place);
+      options.onSelect?.(place);
     }
   });
+  card.addEventListener("mouseenter", () => options.onHighlight?.(place, true));
+  card.addEventListener("mouseleave", () => options.onHighlight?.(place, false));
+  card.addEventListener("focus", () => options.onHighlight?.(place, true));
+  card.addEventListener("blur", () => options.onHighlight?.(place, false));
   return card;
+}
+
+export function applyRadiusSelection(document, radius) {
+  document.querySelectorAll("[data-radius]").forEach((button) => {
+    const selected = Number(button.dataset.radius) === Number(radius);
+    button.classList.toggle("is-selected", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  });
+}
+
+export function bindRadiusButtons(document, onSelect) {
+  document.querySelectorAll("[data-radius]").forEach((button) => {
+    button.addEventListener("click", () => onSelect(Number(button.dataset.radius)));
+  });
+}
+
+export function applyTypeSelection(document, type) {
+  document.querySelectorAll("[data-type]").forEach((button) => {
+    const selected = button.dataset.type === type;
+    button.classList.toggle("is-selected", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  });
 }
 
 export function createPlaceMarkerElement(document, place) {

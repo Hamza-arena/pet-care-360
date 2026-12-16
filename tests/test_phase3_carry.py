@@ -56,6 +56,9 @@ def test_find_care_page_contains_public_map_controls(app):
         assert text in html
     assert "/api/place-types" in html
     assert "/api/places/nearby" in html
+    assert "OpenStreetMap" in html
+    assert 'data-default-lat="30.3753"' in html
+    assert 'data-default-lng="69.3451"' in html
 
 
 def test_xss_place_name_is_data_not_html_in_api(app, place_type):

@@ -52,18 +52,21 @@ def nearby_places():
     except ValueError as exc:
         return api_error("invalid_parameter", str(exc))
 
+    origin_lat = round(float(request.args.get("lat")), 3)
+    origin_lng = round(float(request.args.get("lng")), 3)
     results = [
         {
             "id": place.id,
             "name": place.name,
             "type": place.place_type.key,
+            "type_label": place.place_type.label,
             "lat": place.latitude,
             "lng": place.longitude,
             "distance_km": round(distance, 1),
             "address": place.address,
             "phone": place.phone,
             "bookable": bool(place.bookable),
-            "clinic_url": url_for("public.place_detail", place_id=place.id),
+            "clinic_url": url_for("public.place_detail", place_id=place.id, lat=origin_lat, lng=origin_lng),
         }
         for distance, place in nearby
     ]

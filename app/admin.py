@@ -2,7 +2,7 @@ from flask import Blueprint, flash, redirect, render_template, url_for
 
 from .auth import admin_required
 from .extensions import db
-from .forms import PlaceForm, PlaceTypeForm
+from .forms import PlaceForm, PlaceTypeEditForm, PlaceTypeForm
 from .models import Place, PlaceType
 
 
@@ -13,6 +13,13 @@ def _place_form():
     form = PlaceForm()
     form.set_type_choices()
     return form
+
+
+@admin_bp.get("/place-types")
+@admin_required
+def place_types():
+    rows = PlaceType.query.order_by(PlaceType.label.asc()).all()
+    return render_template("admin/place_types.html", place_types=rows)
 
 
 @admin_bp.route("/place-types/new", methods=["GET", "POST"])
@@ -29,6 +36,21 @@ def new_place_type():
             flash("Place type created. You can now register a place.", "success")
             return redirect(url_for("admin.new_place"))
     return render_template("admin/place_type_form.html", form=form)
+
+
+@admin_bp.route("/place-types/<int:place_type_id>/edit", methods=["GET", "POST"])
+@admin_required
+def edit_place_type(place_type_id):
+    place_type = db.get_or_404(PlaceType, place_type_id)
+    form = PlaceTypeEditForm()
+    if form.validate_on_submit():
+        place_type.label = form.label.data.strip()
+        db.session.commit()
+        flash("Place type label updated.", "success")
+        return redirect(url_for("admin.place_types"))
+    if not form.is_submitted():
+        form.label.data = place_type.label
+    return render_template("admin/place_type_edit.html", form=form, place_type=place_type)
 
 
 @admin_bp.get("/places")

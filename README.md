@@ -48,14 +48,18 @@ python -m flask --app run db upgrade
 python -m pytest -q
 ```
 
-For PostgreSQL parity from `D:\2`, set a real throwaway PostgreSQL URL and use the verification script. Do not use the example `USER:PASSWORD@HOST/DBNAME` literally:
+For PostgreSQL parity from `D:\2`, use two databases: `TEST_DATABASE_URL` is the test database (for example `map_test`), while the verification script freshly recreates a separate migration database (for example `map_test_migrations`). This prevents the test fixture's schema from leaving an `alembic_version` row that interferes with the migration downgrade. The PostgreSQL account must be allowed to create/drop the separate migration database and terminate connections to it.
+
+Use a real throwaway PostgreSQL URL; do not use the example `USER:PASSWORD@HOST/DBNAME` literally:
 
 ```powershell
-$env:TEST_DATABASE_URL = "postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require"
+$env:TEST_DATABASE_URL = "postgresql://postgres:YOUR_PASSWORD@localhost:5432/map_test"
+# Optional; otherwise the script uses <test_database>_migrations.
+$env:MIGRATION_DATABASE_NAME = "map_test_migrations"
 & "D:\2\3d map\scripts\verify_postgres.ps1"
 ```
 
-Replace every placeholder with the real connection values from Neon/PostgreSQL. The script rejects placeholder URLs, switches to the map project, runs its 38 tests against PostgreSQL, then runs migration upgrade, downgrade-to-base, and upgrade again against the same PostgreSQL URL.
+Replace the password/host/database with real values and keep credentials out of chat. The script rejects only the literal example values `REAL_USER`, `REAL_PASSWORD`, `REAL_HOST`, `REAL_DB`, and `ACTUAL_*`. It runs the Python suite against the test database, then runs migration upgrade, downgrade-to-base, and upgrade again against the freshly recreated migration database before dropping that temporary database.
 
 ## Tests
 
@@ -69,6 +73,6 @@ For the browser-independent JavaScript state/XSS tests, use Node's single-proces
 node --test --test-isolation=none tests_js/*.test.mjs
 ```
 
-The Phase 3 browser smoke spec is in `tests/browser/find_care.spec.mjs`. If Playwright is installed, run `npm install`, `npx playwright install chromium`, start Flask, and then run `npm run test:browser`. The current environment does not have Playwright or a browser installed.
+The Phase 3/4 browser smoke spec is in `tests/browser/find_care.spec.mjs`. If Playwright is installed, run `npm install`, `npx playwright install chromium`, start Flask, and then run `npm run test:browser`. The default browser base URL is `http://127.0.0.1:5000`; override it with `$env:BASE_URL` when needed. The current environment does not have Playwright or a browser installed.
 
-Phase 1 includes CSRF-protected session auth, a process-local login limiter, coordinate/HTTPS validation, the place registration/edit/deactivation UI, and the MapLibre pin picker with a default 2D mode and optional 3D pitch/building layer. Phase 3 adds the public `/find-care` map UI, active type chips, URL state, privacy rounding, abort-safe nearby requests, and XSS-safe text rendering.
+Phase 1 includes CSRF-protected session auth, a process-local login limiter, coordinate/HTTPS validation, the place registration/edit/deactivation UI, and the MapLibre pin picker with a Pakistan default view. Phase 3 adds the public `/find-care` map UI, active type chips and radius state, URL state, privacy rounding, abort-safe nearby requests, and XSS-safe text rendering. Phase 4 adds highlighted results, radius suggestions, marker/card synchronization, HTML place details, actions, and conditional external booking links.

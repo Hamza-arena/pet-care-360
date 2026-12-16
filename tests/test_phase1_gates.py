@@ -83,16 +83,18 @@ def test_csrf_rejection_on_every_post_route(app, admin, place_type):
     ]
 
     for route, data in post_routes:
-        response = client.post(route, data=data)
-        assert response.status_code == 400, route
+        response = client.post(route, data=data, follow_redirects=True)
+        assert response.status_code == 200, route
+        assert b"This page expired, please try again." in response.data, route
 
     login(client)
     for route, data in [
         ("/admin/logout", {}),
         (f"/admin/places/{place_id}/deactivate", {}),
     ]:
-        response = client.post(route, data=data)
-        assert response.status_code == 400, route
+        response = client.post(route, data=data, follow_redirects=True)
+        assert response.status_code == 200, route
+        assert b"This page expired, please try again." in response.data, route
 
 
 @pytest.mark.parametrize("booking_url", ["http://example.com/book", "javascript:alert(1)"])

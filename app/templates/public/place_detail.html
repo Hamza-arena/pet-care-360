@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ place.name|e }} · PetCare 360 Map{% endblock %}
+{% block content %}
+<article class="detail-card panel">
+  <p class="eyebrow">{{ place.place_type.label|e }}</p>
+  <h1>{{ place.name|e }}</h1>
+  {% if distance_km is not none %}<p class="detail-distance">{{ '%.1f'|format(distance_km) }} km away</p>{% endif %}
+  <div class="detail-grid">
+    {% if place.address or place.city %}<div><h2>Address</h2><p>{{ place.address|e if place.address else '' }}{% if place.address and place.city %}, {% endif %}{{ place.city|e if place.city else '' }}</p></div>{% endif %}
+    {% if place.opening_hours %}<div><h2>Opening hours</h2><p>{{ place.opening_hours|e }}</p></div>{% endif %}
+  </div>
+  <div class="detail-actions" aria-label="Place actions">
+    {% if place.phone %}<a class="button button-primary" href="tel:{{ place.phone|replace(' ', '')|e }}">Call</a>{% endif %}
+    {% if whatsapp_url %}<a class="button button-quiet" href="{{ whatsapp_url|e }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
+    <a class="button button-quiet" href="https://www.google.com/maps/dir/?api=1&amp;destination={{ place.latitude }},{{ place.longitude }}" target="_blank" rel="noopener">Directions</a>
+    {% if booking_url %}<a class="button button-primary" href="{{ booking_url|e }}" target="_blank" rel="noopener">Book appointment</a>{% endif %}
+  </div>
+</article>
+{% endblock %}

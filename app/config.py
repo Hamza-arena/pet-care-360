@@ -35,6 +35,7 @@ class Config:
         "MAP_ATTRIBUTION",
         "Map data © OpenStreetMap contributors · Map style © MapTiler",
     )
+    HIGHLIGHT_COUNT = max(1, int(os.getenv("HIGHLIGHT_COUNT", "3")))
 
     LOGIN_MAX_FAILURES = 5
     LOGIN_WINDOW_SECONDS = 900

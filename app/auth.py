@@ -107,4 +107,13 @@ def logout():
 
 @auth_bp.app_errorhandler(CSRFError)
 def csrf_error(error):
-    return render_template("errors/csrf.html", reason=error.description), 400
+    flash("This page expired, please try again.", "error")
+    if request.endpoint == "auth.logout":
+        target = url_for("admin.places")
+    elif request.referrer and request.referrer.startswith(request.host_url):
+        target = request.referrer
+    elif current_admin() is not None:
+        target = url_for("admin.places")
+    else:
+        target = url_for("auth.login")
+    return redirect(target)

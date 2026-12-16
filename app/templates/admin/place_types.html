@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Place types · PetCare 360 Map{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">Database-backed taxonomy</p><h1>Place types</h1><p class="muted">Edit labels shown on the public map. Keys remain stable for filters and APIs.</p></div>
+  <a class="button button-primary" href="{{ url_for('admin.new_place_type') }}">Create new place type</a>
+</div>
+<section class="panel">
+  {% if place_types %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Key</th><th>Public label</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>{% for place_type in place_types %}
+        <tr>
+          <td><code>{{ place_type.key|e }}</code></td>
+          <td>{{ place_type.label|e }}</td>
+          <td>{% if place_type.is_active %}<span class="status status-live">Active</span>{% else %}<span class="status status-muted">Inactive</span>{% endif %}</td>
+          <td><a class="button button-small" href="{{ url_for('admin.edit_place_type', place_type_id=place_type.id) }}">Edit label</a></td>
+        </tr>
+      {% endfor %}</tbody>
+    </table></div>
+  {% else %}
+    <div class="empty-state"><h2>No place types yet</h2><p class="muted">Create a type before registering a place.</p></div>
+  {% endif %}
+</section>
+{% endblock %}
