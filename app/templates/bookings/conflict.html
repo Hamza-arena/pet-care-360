@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Booking update · PetCare 360{% endblock %}
+{% block content %}
+<section class="panel review-card">
+  <h1>Booking could not be updated</h1>
+  <p>{{ message }}</p>
+  {% if current_admin %}<a href="{{ url_for('admin.places') }}">Places</a>
+  {% elif request.endpoint == 'bookings.team' %}<a href="{{ url_for('providers.dashboard') }}">Business portal</a>
+  {% else %}
+    <a href="{{ url_for('bookings.appointments') }}">My appointments</a> · <a href="{{ url_for('public.find_care') }}">Find care</a>
+  {% endif %}
+</section>
+{% endblock %}

@@ -28,11 +28,15 @@ try {
 
     python -m flask --app run db upgrade
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python -m flask --app run db check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     python -m flask --app run db downgrade base
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     python -m flask --app run db upgrade
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python -m flask --app run db check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 finally {

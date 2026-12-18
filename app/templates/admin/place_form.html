@@ -6,18 +6,32 @@
 {% block content %}
 <div class="page-heading">
   <div>
-    <p class="eyebrow">{{ 'Update registry record' if place else 'First clinic/place setup' }}</p>
-    <h1>{{ 'Edit place' if place else 'Register a place' }}</h1>
-    <p class="muted">The registry supports many places. A map pin is required for discovery.</p>
+    <p class="eyebrow">{{ 'Business portal' if provider else 'Map administration' }}</p>
+    <h1>{% if provider %}{{ {'register':'Register a business','branch':'Add a branch','edit':'Propose changes'}[provider] }}{% else %}{{ 'Edit place' if place else 'Register a place' }}{% endif %}</h1>
+    <p class="muted">Add contact details and set a pin so visitors can find this place.</p>
   </div>
-  <a class="button button-quiet" href="{{ url_for('admin.places') }}">Back to places</a>
+  {% if provider %}<a class="button button-quiet" href="{{ url_for('providers.dashboard') }}">Business portal</a>
+  {% else %}<a class="button button-quiet" href="{{ url_for('admin.places') }}">Back to places</a>{% endif %}
 </div>
 
-<form method="post" class="place-form" novalidate>
+<form method="post" class="place-form" {% if provider %}enctype="multipart/form-data"{% endif %} novalidate>
   {{ form.hidden_tag() }}
   <section class="panel form-panel">
     <h2>Place details</h2>
     <div class="form-grid">
+      {% if not provider %}
+      <div class="field field-wide">
+        {{ form.business_id.label }}{{ form.business_id() }}
+        {% for error in form.business_id.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      </div>
+      {% endif %}
+      {% if not provider or provider == 'register' %}
+      <div class="field field-wide">
+        {{ form.business_name.label }}{{ form.business_name(placeholder="Defaults to the branch name") }}
+        {% if not provider %}<p class="field-help">Only used when creating a separate business. Select an existing business to link this branch.</p>{% endif %}
+        {% for error in form.business_name.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      </div>
+      {% endif %}
       <div class="field field-wide">
         {{ form.name.label }}
         {{ form.name(autofocus=true) }}
@@ -25,26 +39,32 @@
       </div>
       <div class="field">
         {{ form.place_type_id.label }}
-        <div class="inline-field">{{ form.place_type_id() }}<a href="{{ url_for('admin.new_place_type') }}">Create new place type</a></div>
+        <div class="inline-field">{{ form.place_type_id() }}{% if not provider %}<a href="{{ url_for('admin.new_place_type') }}">Create new place type</a>{% endif %}</div>
         {% for error in form.place_type_id.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}
       </div>
       <div class="field"><span class="field-label">Address</span>{{ form.address() }}{% for error in form.address.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}</div>
       <div class="field"><span class="field-label">City</span>{{ form.city() }}{% for error in form.city.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}</div>
       <div class="field"><span class="field-label">Phone</span>{{ form.phone() }}{% for error in form.phone.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}</div>
       <div class="field"><span class="field-label">WhatsApp</span>{{ form.whatsapp() }}{% for error in form.whatsapp.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}</div>
-      <div class="field field-wide"><span class="field-label">External booking URL (optional)</span>{{ form.booking_url(placeholder="https://example.com/book") }}<p class="field-help">Only HTTPS URLs are accepted. The booking flow stays outside this map project.</p>{% for error in form.booking_url.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}</div>
+      <div class="field field-wide"><span class="field-label">External booking URL (optional)</span>{{ form.booking_url(placeholder="https://example.com/book") }}<p class="field-help">Only HTTPS URLs are accepted. The booking method controls which action visitors see.</p>{% for error in form.booking_url.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}</div>
       <div class="field field-wide"><span class="field-label">Opening hours (optional)</span>{{ form.opening_hours(rows=3, placeholder="Mon–Sat 09:00–18:00") }}{% for error in form.opening_hours.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}</div>
     </div>
     <div class="check-grid">
-      <label class="check">{{ form.is_active() }} <span>Active</span></label>
-      <label class="check">{{ form.is_public() }} <span>Show on public map</span></label>
+      {% if not provider %}
+        <label class="check">{{ form.is_active() }} <span>Active</span></label>
+        {% if managed %}
+          <a href="{{ url_for('providers.publication', place_id=place.id) }}">Manage publication</a>
+        {% else %}
+          <label class="check">{{ form.is_public() }} <span>Show on public map</span></label>
+        {% endif %}
+      {% endif %}
       <label class="check">{{ form.bookable() }} <span>Has external booking</span></label>
     </div>
   </section>
 
   <section class="panel map-panel">
     <div class="section-heading">
-      <div><h2>Map location</h2><p class="muted">Click the map or drag the pin. 2D is the default; 3D is optional and never required for saving.</p></div>
+      <div><h2>Map location</h2><p class="muted">Tap the map or drag the pin to set the location.</p></div>
       <div class="map-controls" role="group" aria-label="Map display mode">
         <button class="button button-small mode-button is-selected" type="button" data-map-mode="2d">2D</button>
         <button class="button button-small mode-button" type="button" data-map-mode="3d">3D</button>
@@ -58,7 +78,32 @@
     </div>
     <noscript><p class="field-error">JavaScript is required for the map pin picker. You can still enter valid latitude and longitude values manually.</p></noscript>
   </section>
-  <div class="form-actions">{{ form.submit(class="button button-primary") }}</div>
+  <section class="panel directory-section field-wide">
+    <h2>Services at this branch</h2>
+    <p class="muted">Select the animals supported by each service. Leave unsupported combinations unchecked.</p>
+    <input type="hidden" name="offerings_present" value="1">
+    {% for error in form.offerings.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    {% if form.services and form.animals %}
+      {% for service in form.services %}
+      <fieldset class="offering-row">
+        <legend>{{ service.label }}</legend>
+        {% for animal in form.animals %}
+          {% set pair = service.id|string ~ ':' ~ animal.id|string %}
+          <label><input type="checkbox" name="offerings" value="{{ pair }}" {% if pair in (form.offerings.data or []) %}checked{% endif %}> {{ animal.label }}</label>
+        {% endfor %}
+      </fieldset>
+      {% endfor %}
+    {% else %}
+      {% if provider %}<p>No service options are configured yet.</p>
+      {% else %}<p><a href="{{ url_for('admin.directory') }}">Add services and animal types in Directory</a> to configure branch offerings.</p>{% endif %}
+    {% endif %}
+  </section>
+  {% if provider %}
+    <section class="panel directory-section field-wide stack-form">{% include "providers/proof.html" %}</section>
+    <div class="form-actions"><button class="button button-primary">Submit for review</button></div>
+  {% else %}
+    <div class="form-actions">{{ form.submit(class="button button-primary") }}</div>
+  {% endif %}
 </form>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module" src="{{ url_for('static', filename='js/place_picker.js', v=static_asset_version) }}"></script>

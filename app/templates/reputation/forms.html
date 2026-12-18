@@ -1,0 +1,33 @@
+{% macro token(review=none) %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="revision" value="{{ review.revision if review else 0 }}">
+{% endmacro %}
+
+{% macro rating(value) %}
+  <span class="visit-stars" role="img" aria-label="{{ value }} out of 5 stars"><span aria-hidden="true">{{ '★' * value }}<span>{{ '★' * (5-value) }}</span></span></span>
+{% endmacro %}
+
+{% macro pages(rows) %}
+  {% if rows.pages > 1 %}
+    <nav class="portal-actions" aria-label="Review pages">
+      {% if rows.has_prev %}<a href="?page={{ rows.prev_num }}&amp;scope={{ request.args.get('scope','')|urlencode }}">Previous</a>{% endif %}
+      <span>Page {{ rows.page }} of {{ rows.pages }}</span>
+      {% if rows.has_next %}<a href="?page={{ rows.next_num }}&amp;scope={{ request.args.get('scope','')|urlencode }}">Next</a>{% endif %}
+    </nav>
+  {% endif %}
+{% endmacro %}
+
+{% macro history(events, admin=false) %}
+  <section class="branch-info">
+    <h2>Review history</h2>
+    {% for entry in events %}
+      <div class="booking-record">
+        <strong>{{ {'hide':'Review hidden','restore':'Review restored','uphold':'Appeal denied','dismiss':'Report dismissed'}.get(entry.action,entry.action|replace('_',' ')|title) }}
+          {% if entry.rating %} · {{ entry.rating }}/5{% endif %}
+        </strong>
+        <small class="muted">{{ entry.created_at.strftime('%d %b %Y, %H:%M') }} UTC{% if admin and entry.admin_id %} · Moderator #{{ entry.admin_id }}{% endif %}</small>
+        <p class="visit-copy">{{ entry.note }}</p>
+      </div>
+    {% endfor %}
+  </section>
+{% endmacro %}

@@ -5,6 +5,27 @@ from .models import AdminUser, PlaceType
 
 
 def register_cli(app):
+    @app.cli.command("reconcile-appointments")
+    def sync_appointments():
+        """Poll active connected appointments and retry missing requests."""
+        from .models import Appointment
+        from .services.clinic import reconcile
+
+        refs = db.session.scalars(db.select(Appointment.id).where(
+            Appointment.mode == "connected", Appointment.state.in_(("pending", "confirmed"))
+        )).all()
+        updated = sum(reconcile(reference) for reference in refs)
+        click.echo(f"checked={len(refs)} updated={updated}")
+
+    @app.cli.command("backfill-businesses")
+    def repair_businesses():
+        """Link unmapped places individually and report counts."""
+        from .services.directory import backfill_businesses
+
+        total, linked, created = backfill_businesses()
+        db.session.commit()
+        click.echo(f"places={total} linked={linked} created={created}")
+
     @app.cli.command("create-admin")
     @click.option("--username", required=True, help="Admin username.")
     @click.option("--password", default=None, help="Password; omit to be prompted securely.")

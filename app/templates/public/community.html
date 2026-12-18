@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Lost &amp; Found · PetCare 360 Map{% endblock %}
+{% macro token() %}<input name="csrf_token" type="hidden" value="{{ csrf_token() }}">{% endmacro %}
+{% macro select(label, name, choices) %}
+  <label class="field">{{ label }}
+    <select required name="{{ name }}">
+      <option value="">Select</option>
+      {% for option in choices %}<option>{{ option }}</option>{% endfor %}
+    </select>
+  </label>
+{% endmacro %}
+{% macro contact(item, reply=None) %}
+  <form method="post" action="{{ url_for('community.message', notice_id=item.id) }}">
+    {{ token() }}
+    {% if reply %}<input type="hidden" name="reply" value="{{ reply }}">{% endif %}
+    <label class="field">Private message
+      <textarea required name="body" maxlength="400" rows="3" dir="auto"></textarea>
+    </label>
+    <p class="muted">Share identifying details privately. Keep addresses, phone numbers and payments out of messages.</p>
+    <button class="button button-primary">Send privately</button>
+  </form>
+{% endmacro %}
+{% block content %}
+<section class="notice-board">
+  <header>
+    <h1>Lost &amp; Found</h1>
+    <p>Search by general area. Confirm ownership privately before arranging a safe handover.</p>
+  </header>
+  <div class="notice-layout">
+    <aside>
+      <form class="panel" action="{{ url_for('community.board') }}">
+        <input type="hidden" name="view" value="{{ view }}">
+        <label class="field">Filter by area
+          <select name="area"><option value="">All areas</option>
+            {% for area in areas %}<option {% if selected == area %}selected{% endif %}>{{ area }}</option>{% endfor %}
+          </select>
+        </label>
+        <button class="button">Show notices</button>
+      </form>
+      {% if current_owner %}
+        <details class="panel">
+          <summary>Post a notice</summary>
+          <form method="post" enctype="multipart/form-data" action="{{ url_for('community.create') }}">
+            {{ token() }}
+            {{ select("Notice type", "kind", kinds) }}
+            {{ select("Animal", "animal", animals) }}
+            {{ select("Colour", "color", colors) }}
+            {{ select("General area", "area", areas) }}
+            <label class="field">Optional pet photo
+              <input type="file" name="photo" accept="image/jpeg,image/png">
+            </label>
+            <small>JPEG or PNG up to 2 MB and 8 megapixels. Avoid faces, tags and landmarks.</small>
+            <label><input type="checkbox" name="consent" value="yes"> I have permission to publish this photo.</label>
+            <p class="muted">Posts require approval and expire after 30 days. You can remove photos or resolve your notice at any time.</p>
+            <button class="button button-primary">Submit for review</button>
+          </form>
+        </details>
+        <details class="panel">
+          <summary>Manage area alerts</summary>
+          <p>New approvals appear under Alerts in this account. Delivery is simulated here.</p>
+          {% for area in subscriptions|sort %}
+            <form method="post" action="{{ url_for('community.subscribe') }}">
+              {{ token() }}<input type="hidden" name="area" value="{{ area }}">
+              <button class="button" name="action" value="unsubscribe">Stop alerts for {{ area }}</button>
+            </form>
+          {% endfor %}
+          <form method="post" action="{{ url_for('community.subscribe') }}">
+            {{ token() }}{{ select("Alert area", "area", areas|reject("in", subscriptions)) }}
+            <button class="button button-primary" name="action" value="subscribe">Enable alerts</button>
+          </form>
+        </details>
+      {% elif not current_admin %}
+        <p class="panel"><a href="{{ url_for('owners.login') }}">Sign in</a> to post, send private messages, report abuse or enable area alerts.</p>
+      {% endif %}
+    </aside>
+    <section>
+      <nav aria-label="Notices">
+        {% set links = [('public','Open notices')] %}
+        {% if current_owner %}{% set links = links + [('mine','My notices'), ('inbox','Inbox'), ('alerts','Alerts')] %}{% endif %}
+        {% if current_admin %}{% set links = links + [('review','Review queue')] %}{% endif %}
+        {% for key, title in links %}
+          <a {% if key == view %}aria-current="page"{% endif %} href="{{ url_for('community.board', view=key) }}">{{ title }}</a>
+        {% endfor %}
+      </nav>
+      {% for item in page.items %}
+        {% set own = current_owner and current_owner.id == item.owner_id %}
+        <article class="panel">
+          {% if item.id in photos %}
+            <img src="{{ url_for('community.photo', notice_id=item.id) }}" alt="{{ item.color }} {{ item.animal }}" loading="lazy">
+          {% endif %}
+          <strong>{{ item.kind }} · {{ item.area }}</strong>
+          <h2>{{ item.color }} {{ item.animal }}</h2>
+          {% if item.id in alerts %}<small>Area alert</small>{% endif %}
+          {% if own or current_admin %}<p>Status · {{ item.state }}</p>{% endif %}
+          {% if current_admin %}
+            {% for reason in flags.get(item.id, []) %}<p>Reported · {{ reason }}</p>{% endfor %}
+            <form method="post" class="notice-actions" action="{{ url_for('community.review', notice_id=item.id) }}">
+              {{ token() }}
+              {% if item.state != 'open' %}<button class="button button-primary" name="action" value="approve">Approve</button>{% endif %}
+              <button class="button" name="action" value="close">Close notice</button>
+            </form>
+          {% elif current_owner %}
+            {% if own %}
+              <form class="notice-actions" method="post" action="{{ url_for('community.manage', notice_id=item.id) }}">
+                {{ token() }}
+                {% if item.id in photos %}<button class="button" name="action" value="remove-photo">Remove photo</button>{% endif %}
+                <button class="button" name="action" value="resolve">Mark resolved</button>
+              </form>
+            {% endif %}
+            {% if item.state == 'open' %}
+              {% for messages in threads.get(item.id, {}).values() %}
+                <details {% if view == "inbox" %}open{% endif %}>
+                  <summary>Private conversation {{ loop.index }}</summary>
+                  {% for message in messages %}
+                    <p><b>{{ 'You' if message.sender_id == current_owner.id else 'Member' }}</b> · <bdi>{{ message.body }}</bdi></p>
+                  {% endfor %}
+                  {% if own %}{{ contact(item, messages[0].id) }}{% endif %}
+                </details>
+              {% endfor %}
+              {% if not own %}
+                <details><summary>Contact privately</summary>{{ contact(item) }}</details>
+                <details><summary>Report abuse</summary>
+                  <form method="post" action="{{ url_for('community.flag', notice_id=item.id) }}">
+                    {{ token() }}{{ select("Reason", "reason", reasons) }}
+                    <button class="button">Send report</button>
+                  </form>
+                </details>
+              {% endif %}
+            {% endif %}
+          {% endif %}
+        </article>
+      {% else %}
+        <div class="panel"><h2>No notices here yet</h2><p>Try another area or check back later.</p></div>
+      {% endfor %}
+      {% if page.has_prev %}<a href="{{ url_for('community.board', view=view, area=selected, page=page.prev_num) }}">Previous</a>{% endif %}
+      {% if page.has_next %}<a href="{{ url_for('community.board', view=view, area=selected, page=page.next_num) }}">Next</a>{% endif %}
+    </section>
+  </div>
+</section>
+{% endblock %}

@@ -84,7 +84,10 @@ def login():
 
         admin = AdminUser.query.filter_by(username=form.username.data.strip()).first()
         if admin and admin.is_active and admin.check_password(form.password.data):
+            from .owners import revoke_owner_session
+
             limiter.reset(key)
+            revoke_owner_session()
             session.clear()
             session["admin_user_id"] = admin.id
             admin.last_login_at = datetime.now(timezone.utc)
@@ -107,8 +110,16 @@ def logout():
 
 @auth_bp.app_errorhandler(CSRFError)
 def csrf_error(error):
+    if request.endpoint == "api.interpret_search":
+        return {"error": {"code": "csrf", "message": "Reload the map and try again."}}, 400
+    if request.blueprint == "community":
+        return "This form expired. Reload Lost & Found and try again.", 400
+    if request.endpoint == "analytics.events":
+        return "", 400
     flash("This page expired, please try again.", "error")
-    if request.endpoint == "auth.logout":
+    if request.blueprint == "owners":
+        target = url_for("owners.dashboard")
+    elif request.endpoint == "auth.logout":
         target = url_for("admin.places")
     elif request.referrer and request.referrer.startswith(request.host_url):
         target = request.referrer

@@ -1,0 +1,10 @@
+<section class="branch-info">
+  <h2>Activity history</h2>
+  {% for entry in events %}
+    <div class="business-row">
+      <strong>{{ entry.action|replace('_', ' ')|title }}</strong>
+      <p class="muted">{{ entry.created_at.strftime('%d %b %Y %H:%M') }} · {% if entry.admin_id %}Admin #{{ entry.admin_id }}{% elif entry.owner_id %}Account #{{ entry.owner_id }}{% else %}Visitor{% endif %}</p>
+      <p>{{ entry.reason }}</p>
+    </div>
+  {% else %}<p>No recorded actions yet.</p>{% endfor %}
+</section>

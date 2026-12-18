@@ -17,12 +17,32 @@ export function createPlaceCard(document, place, options = {}) {
   card.tabIndex = 0;
   card.dataset.placeId = String(place.id);
   appendText(document, card, "h3", place.name || "Unnamed place", "place-card-name");
-  appendText(document, card, "p", `${place.type_label || place.type || "Place"} · ${Number(place.distance_km || 0).toFixed(1)} km`, "place-card-meta");
+  const distance = place.distance_km == null ? "" : ` · ${Number(place.distance_km).toFixed(1)} km`;
+  appendText(document, card, "p", (place.type_label || place.type || "Place") + distance, "place-card-meta");
   if (place.address) appendText(document, card, "p", place.address, "place-card-address");
-  if (place.phone) appendText(document, card, "p", place.phone, "place-card-phone");
-  card.addEventListener("click", () => options.onSelect?.(place));
+  if (place.phone) {
+    const call = appendText(document, card, "a", place.phone, "place-card-phone");
+    call.href = "tel:" + place.phone.replace(/[^+0-9]/g, "");
+  }
+  const actions = appendText(document, card, "div", "", "card-actions");
+  if (options.onMap) {
+    const locate = appendText(document, actions, "button", "Show on map");
+    locate.type = "button";
+    locate.addEventListener("click", () => options.onMap(place));
+  } else if (place.lat != null && place.lng != null) {
+    const route = appendText(document, actions, "a", "Directions");
+    route.href = `https://www.google.com/maps/dir/?api=1&destination=${Number(place.lat)},${Number(place.lng)}`;
+    route.target = "_blank";
+    route.rel = "noopener";
+  }
+  if (place.clinic_url?.startsWith("/") && !place.clinic_url.startsWith("//")) {
+    appendText(document, actions, "a", "Details →").href = place.clinic_url;
+  }
+  card.addEventListener("click", event => {
+    if (!event.target.closest("button,a")) options.onSelect?.(place);
+  });
   card.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
+    if (event.target === card && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault();
       options.onSelect?.(place);
     }
@@ -60,8 +80,12 @@ export function createPlaceMarkerElement(document, place) {
   const marker = document.createElement("button");
   marker.type = "button";
   marker.className = `place-marker marker-${safeTypeClass(place.type)}`;
+  const category = safeTypeClass(place.type);
+  const icon = /groom/.test(category) ? "✂" : /store|shop/.test(category) ? "🛍" :
+    /clinic|hospital|vet|emergency|pharmacy/.test(category) ? "✚" : "🐾";
+  marker.textContent = icon;
   marker.setAttribute("aria-label", `Open ${String(place.name || "place")}`);
-  marker.title = String(place.name || "Place");
+  marker.title = `${place.name || "Place"} · ${place.type_label || category}`;
   return marker;
 }
 

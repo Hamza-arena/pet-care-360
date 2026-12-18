@@ -1,0 +1,39 @@
+{% macro token(row=none) %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="key" value="{{ request_key() }}">
+  {% if row %}
+    <input type="hidden" name="reference" value="{{ row.id }}">
+    <input type="hidden" name="revision" value="{{ row.revision }}">
+  {% endif %}
+{% endmacro %}
+
+{% macro times(starts, zone, mode, row=none) %}
+  {% if starts is none %}
+    <p class="flash">Clinic times are unavailable. Try again later or call the branch.</p>
+  {% elif starts %}
+    <form method="post" class="stack-form">
+      {{ token(row) }}
+      <fieldset class="booking-times">
+        <legend>Available times · {{ zone }}</legend>
+        {% for start in starts %}
+          <label><input type="radio" name="start" value="{{ start }}" required>
+            {{ start|branch_time(zone) }}
+          </label>
+        {% endfor %}
+      </fieldset>
+      {% if mode == 'connected' %}
+        <p class="muted">The clinic must confirm your request. Check My appointments before travelling.</p>
+      {% endif %}
+      <button class="button button-primary" name="action" value="{{ 'reschedule' if row else 'book' }}">
+        {% if row %}{{ 'Request time change' if mode == 'connected' else 'Change appointment time' }}
+        {% else %}{{ 'Request appointment' if mode == 'connected' else 'Confirm appointment' }}{% endif %}
+      </button>
+    </form>
+  {% else %}
+    <p>No {{ 'other ' if row }}times are available right now.</p>
+  {% endif %}
+{% endmacro %}
+
+{% macro badge(row) %}
+  <span class="status {{ 'status-live' if row.state == 'confirmed' }}">{{ row.state|replace('_',' ')|title }}</span>
+{% endmacro %}

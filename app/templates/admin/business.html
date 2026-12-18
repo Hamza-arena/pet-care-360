@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Edit business · PetCare 360 Map{% endblock %}
+{% block content %}
+<section class="form-card">
+  <a class="return-link" href="{{ url_for('admin.directory') }}">← Directory</a>
+  <p class="eyebrow">Business #{{ business.id }}</p>
+  <h1>Edit business</h1>
+  <p class="muted">This updates the public business name across all its branches.</p>
+  <form method="post" class="stack-form">
+    {{ form.hidden_tag() }}
+    <div class="field">{{ form.name.label }}{{ form.name() }}
+      {% for error in form.name.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </div>
+    {{ form.submit(class="button button-primary") }}
+  </form>
+</section>
+{% endblock %}

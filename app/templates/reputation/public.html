@@ -1,0 +1,44 @@
+{% from "reputation/forms.html" import rating, token %}
+<section class="branch-info" id="visitor-reviews" aria-labelledby="visitor-reviews-title">
+  <h2 id="visitor-reviews-title">Visit reviews</h2>
+  {% if can_respond %}
+    <a href="{{ url_for('reputation.responses', place_id=place.id) }}">Manage branch responses →</a>
+  {% endif %}
+  {% if feedback.count %}
+    <div class="visit-score">
+      <strong>{{ '%.1f'|format(feedback.average) }} <small>/ 5</small></strong>
+      <div>{{ feedback.count }} completed visit{{ 's' if feedback.count != 1 }}
+        {% if feedback.limited %}<p class="muted">Limited feedback · fewer than 5 reviews</p>{% endif %}
+      </div>
+    </div>
+    {% for entry in feedback.reviews %}
+      <article class="visit-entry">
+        <div class="visit-line">{{ rating(entry.rating) }} <span>Completed visit</span></div>
+        <p class="visit-copy">{{ entry.body }}</p>
+        {% if entry.response %}
+          <div class="visit-response"><strong>Branch response</strong><p class="visit-copy">{{ entry.response }}</p></div>
+        {% endif %}
+        {% if current_owner %}
+          <details>
+            <summary>Report review or response</summary>
+            <form class="stack-form" method="post" action="{{ url_for('reputation.report', place_id=place.id, review_id=entry.id) }}">
+              {{ token() }}
+              <div class="field">
+                <label for="report-{{ entry.id }}">What should a moderator check?</label>
+                <textarea id="report-{{ entry.id }}" name="reason" rows="2" required maxlength="1500"></textarea>
+              </div>
+              <button class="button">Send report</button>
+            </form>
+          </details>
+        {% endif %}
+      </article>
+    {% endfor %}
+    <nav class="portal-actions" aria-label="Visit review pages">
+      {% if feedback.page > 1 %}<a href="?reviews_page={{ feedback.page-1 }}#visitor-reviews">Previous reviews</a>{% endif %}
+      {% if feedback.more %}<a href="?reviews_page={{ feedback.page+1 }}#visitor-reviews">More reviews</a>{% endif %}
+      {% if not current_owner and not current_admin %}<a href="{{ url_for('owners.login', place=place.id) }}">Sign in to report feedback</a>{% endif %}
+    </nav>
+  {% else %}
+    <p class="muted">No reviews yet. Only people with a completed appointment can review this branch.</p>
+  {% endif %}
+</section>

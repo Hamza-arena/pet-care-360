@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "bookings/forms.html" import badge %}
+{% block title %}My appointments · PetCare 360{% endblock %}
+{% block content %}
+<section class="panel review-card">
+  <a class="return-link" href="{{ url_for('owners.dashboard') }}">← My account</a>
+  <h1>My appointments</h1>
+  {% for row in visits %}
+    <div class="owner-row provider-row">
+      <div class="owner-item">
+        <a href="{{ url_for('bookings.detail', reference=row.id) }}">{{ row.place.name }}</a>
+        <p class="muted">{{ (row.target_start or row.starts_at)|branch_time(zone_for(row.place_id)) }}</p>
+      </div>
+      {{ badge(row) }}
+      <a href="{{ url_for('bookings.detail', reference=row.id) }}">Details →</a>
+    </div>
+  {% else %}
+    <p>You have no appointment requests here. External bookings stay with the provider.</p>
+    <a class="button button-primary" href="{{ url_for('public.find_care') }}">Find care</a>
+  {% endfor %}
+</section>
+{% endblock %}

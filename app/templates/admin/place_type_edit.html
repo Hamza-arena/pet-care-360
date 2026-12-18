@@ -7,6 +7,7 @@
   <form method="post" class="stack-form narrow-form">
     {{ form.hidden_tag() }}
     <div class="field">{{ form.label.label }}{{ form.label }}{% for error in form.label.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}</div>
+    {% include "admin/parent_category.html" %}
     {{ form.submit(class="button button-primary") }}
   </form>
 </section>

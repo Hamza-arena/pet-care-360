@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "reputation/forms.html" import rating, pages %}
+{% block title %}My reviews · PetCare 360{% endblock %}
+{% block content %}
+<section class="panel review-card">
+  <a class="return-link" href="{{ url_for('owners.dashboard') }}">← My account</a>
+  <h1>My reviews</h1>
+  <p>To write a review, open a completed visit in <a href="{{ url_for('bookings.appointments') }}">My appointments</a>.</p>
+  {% for entry in rows.items %}
+    <div class="owner-row provider-row">
+      <div class="owner-item">
+        <strong>{{ entry.appointment.place.name }}</strong>
+        <div>{{ rating(entry.rating) }}</div>
+        {% if entry.hidden %}Hidden{% if entry.appeal != 'none' %} · Appeal {{ entry.appeal }}{% endif %}{% endif %}
+      </div>
+      <a class="button button-small" href="{{ url_for('reputation.author', reference=entry.appointment_id) }}">Manage review</a>
+    </div>
+  {% else %}<p class="muted">You have no reviews yet.</p>{% endfor %}
+  {{ pages(rows) }}
+</section>
+{% endblock %}

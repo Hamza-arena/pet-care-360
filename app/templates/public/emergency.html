@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Emergency veterinary care · PetCare 360{% endblock %}
+{% macro token() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% block content %}
+<div class="emergency-page">
+  <div class="emergency-intro">
+    <p class="eyebrow">Emergency care</p>
+    <h1>Find a vet to call now</h1>
+    <p>Call before travelling. A branch can be open even when its emergency team is full.</p>
+  </div>
+  <div class="urgent-layout">
+    <section class="panel urgent-search">
+      <h2>Your location</h2>
+      <form method="post" class="stack-form" id="urgent-form">
+        {{ token() }}
+        <div class="field">
+          <label for="animal">Animal (optional)</label>
+          <select id="animal" name="animal">
+            <option value="">All animals</option>
+            {% for key, label in labels.items() %}<option value="{{ key }}" {% if animal == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="area">Area or landmark</label>
+          <input id="area" name="area" placeholder="e.g. Gulberg, Lahore" value="{{ area }}" maxlength="120">
+        </div>
+        <button class="button button-primary" name="action" value="area">Find area</button>
+        <button type="button" class="button" id="urgent-gps" hidden>Use my location</button>
+        <p id="gps-note" role="status" class="muted"></p>
+        <details>
+          <summary>Enter coordinates</summary>
+          <div class="field"><label for="lat">Latitude</label><input id="lat" name="lat" inputmode="decimal"></div>
+          <div class="field"><label for="lng">Longitude</label><input id="lng" name="lng" inputmode="decimal"></div>
+          <button class="button" id="pin-search" name="action" value="pin">Search here</button>
+        </details>
+        <small class="muted">Search starts within 5 km. GPS runs only when you choose it. Directions share the destination only.</small>
+      </form>
+      {% if error %}<p class="field-error" role="alert">{{ error }}</p>{% endif %}
+    </section>
+    <section id="contacts" aria-live="polite">
+      {% if choices %}
+        <h2>Choose your area</h2>
+        {% for option in choices %}
+          <form method="post">
+            {{ token() }}
+            <input type="hidden" name="lat" value="{{ option.lat }}">
+            <input type="hidden" name="lng" value="{{ option.lng }}">
+            <input type="hidden" name="animal" value="{{ animal }}">
+            <input type="hidden" name="area" value="{{ option.label }}">
+            <button class="button area-result">{{ option.label }} →</button>
+          </form>
+        {% endfor %}
+        <p class="muted">Area data © OpenStreetMap contributors</p>
+      {% elif groups is not none %}
+        <h2>Within {{ radius }} km · {{ labels.get(animal, 'All animals') }}</h2>
+        <p class="muted">{{ area or 'Selected location' }} · Straight-line distance</p>
+        <form method="post" class="portal-actions">
+          {{ token() }}
+          <input type="hidden" name="lat" value="{{ lat }}">
+          <input type="hidden" name="lng" value="{{ lng }}">
+          <input type="hidden" name="area" value="{{ area }}">
+          <input type="hidden" name="animal" value="{{ animal }}">
+          {% if wider %}<button name="radius" value="{{ wider }}" class="button button-primary">Search within {{ wider }} km</button>{% endif %}
+          <button name="radius" value="{{ radius }}" class="button">Refresh status</button>
+        </form>
+        <p id="no-confirmed" {% if groups.Available %}hidden{% endif %}>No recently confirmed emergency team matches this search. {% if wider %}Try a wider radius.{% else %}Try a different area.{% endif %}</p>
+        {% for state, heading in [('Available','Recently confirmed'), ('Unknown','Other contacts · call to check'), ('Unavailable','Reported unavailable')] %}
+          <div data-group="{{ state }}" {% if not groups[state] %}hidden{% endif %}>
+            <h3>{{ heading }}</h3>
+            {% for item in groups[state] %}
+              {% set place = item.place %}
+              <article class="panel urgent-contact">
+                <div class="contact-heading">
+                  <h3><a href="{{ url_for('public.place_detail', place_id=place.id) }}">{{ place.name }}</a></h3>
+                  <strong>{{ '%.1f'|format(item.distance) }} km</strong>
+                </div>
+                {% if place.address %}<p class="muted">{{ place.address }}</p>{% endif %}
+                {% with status=item.status %}{% include "public/availability.html" %}{% endwith %}
+                <div class="portal-actions">
+                  <a class="button button-primary" href="tel:{{ item.phone }}">Call {{ place.phone }}</a>
+                  <a class="button" href="https://www.google.com/maps/dir/?api=1&amp;destination={{ place.latitude }},{{ place.longitude }}" rel="noopener noreferrer" target="_blank">Directions</a>
+                </div>
+              </article>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="urgent-empty">
+          <svg width="60" height="60" viewBox="0 0 60 60" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+            <path d="M50 24c0 14-20 31-20 31S10 38 10 24a20 20 0 1 1 40 0Z"/>
+            <path d="M30 16v16m-8-8h16"/>
+          </svg>
+          <h2>Nearby emergency contacts</h2>
+          <p>Choose an area to see recently confirmed teams first, followed by other numbers you can call. Distances are measured in a straight line.</p>
+        </div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/availability.js', v=static_asset_version) }}"></script>{% endblock %}

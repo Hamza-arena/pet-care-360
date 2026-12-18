@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Arrival guidance · {{ place.name }}{% endblock %}
+{% block content %}
+<section class="panel detail-card arrival-editor">
+  <a class="return-link" href="{{ url_for('admin.places') }}">← Places</a>
+  <p class="eyebrow">Arrival guidance</p>
+  <h1>{{ place.name }}</h1>
+  <p>{{ place.address or '' }} · {{ place.city or '' }}</p>
+  <p>Pin (longitude, latitude) · {{ place.longitude }}, {{ place.latitude }}</p>
+  {% if active %}<p>Verified {{ active.checked }} · Valid for 90 days while the location stays unchanged.</p>
+  {% elif guide %}<p role="status">Hidden until rechecked. Verify all details against this location.</p>{% endif %}
+  {% if error %}<p class="field-error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post">
+    <input name="csrf_token" type="hidden" value="{{ csrf_token() }}">
+    <input type="hidden" name="location" value="{{ location }}">
+    <label class="field">Entrance
+      <textarea name="entrance" maxlength="240" dir="auto" rows="2">{{ request.form.get('entrance', guide.entrance if guide else '') }}</textarea>
+    </label>
+    <label class="field">Parking
+      <textarea name="parking" maxlength="240" dir="auto" rows="2">{{ request.form.get('parking', guide.parking if guide else '') }}</textarea>
+    </label>
+    <label class="field">Building outline (optional)
+      <textarea name="outline" rows="4" maxlength="4096" aria-describedby="outline-help">{{ request.form.get('outline', guide.footprint|tojson if guide and guide.footprint else '') }}</textarea>
+    </label>
+    <small id="outline-help">Enter one closed JSON ring of [longitude, latitude] pairs from an authorised survey. Repeat the first point at the end. Leave blank for uncertain matches, courtyards or multiple buildings.</small>
+    <label class="field">Private evidence reference
+      <input name="evidence" minlength="3" maxlength="200" required value="{{ request.form.get('evidence', guide.evidence if guide else '') }}">
+    </label>
+    <label><input name="verified" type="checkbox" value="yes" required> I independently verified these details for this branch and have permission to publish them.</label>
+    <button class="button button-primary">Verify arrival guidance</button>
+  </form>
+  {% if guide %}
+    <form method="post">
+      <input name="csrf_token" type="hidden" value="{{ csrf_token() }}">
+      <button class="button" name="action" value="withdraw">Withdraw guidance</button>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

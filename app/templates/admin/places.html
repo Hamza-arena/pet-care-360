@@ -3,9 +3,9 @@
 {% block content %}
 <div class="page-heading">
   <div>
-    <p class="eyebrow">Multi-place map registry</p>
+    <p class="eyebrow">Map administration</p>
     <h1>Places</h1>
-    <p class="muted">Register your first clinic here. Additional clinics, stores, and services use the same registry.</p>
+    <p class="muted">Manage clinics, stores and services shown on the map.</p>
   </div>
   <a class="button button-primary" href="{{ url_for('admin.new_place') }}">Register a place</a>
 </div>
@@ -20,14 +20,20 @@
           {% for place in places %}
             <tr>
               <td><strong>{{ place.name|e }}</strong><br><span class="muted">{{ place.city|e if place.city else 'No city' }}</span></td>
-              <td>{{ place.place_type.label|e }}</td>
-              <td>{{ '%.5f'|format(place.latitude) }}, {{ '%.5f'|format(place.longitude) }}</td>
+              <td>{{ place.place_type.label|e }}{% if place.business %}<br><span class="muted">{{ place.business.name }} · #{{ place.business.id }}</span>{% endif %}</td>
+              <td>{% if place.latitude is not none and place.longitude is not none %}{{ '%.5f'|format(place.latitude) }}, {{ '%.5f'|format(place.longitude) }}{% else %}No pin{% endif %}</td>
               <td>
-                {% if place.is_active and place.is_public %}<span class="status status-live">Public</span>
+                {% if place.id in suspended %}<span class="status status-muted">Suspended</span>
+                {% elif not place.place_type.is_active or (place.place_type.category and not place.place_type.category.is_active) %}<span class="status status-muted">Type hidden</span>
+                {% elif place.is_active and place.is_public %}<span class="status status-live">Public</span>
                 {% elif not place.is_active %}<span class="status status-muted">Inactive</span>
                 {% else %}<span class="status status-muted">Private</span>{% endif %}
               </td>
               <td class="actions">
+                <a class="button button-small" href="{{ url_for('providers.publication', place_id=place.id) }}">Publication</a>
+                <a class="button button-small" href="{{ url_for('availability.configure', place_id=place.id) }}">Availability</a>
+                <a class="button button-small" href="{{ url_for('admin.arrival', place_id=place.id) }}">Arrival</a>
+                <a class="button button-small" href="{{ url_for('bookings.settings', place_id=place.id) }}">Bookings</a>
                 <a class="button button-small" href="{{ url_for('admin.edit_place', place_id=place.id) }}">Edit</a>
                 {% if place.is_active %}
                   <form method="post" action="{{ url_for('admin.deactivate_place', place_id=place.id) }}" onsubmit="return confirm('Deactivate this place?');">
@@ -44,7 +50,7 @@
   {% else %}
     <div class="empty-state">
       <h2>No places registered yet</h2>
-      <p class="muted">Register the first clinic/place to begin building the multi-clinic map.</p>
+      <p class="muted">Add a clinic, store or service to get started.</p>
       <a class="button button-primary" href="{{ url_for('admin.new_place') }}">Register the first place</a>
     </div>
   {% endif %}

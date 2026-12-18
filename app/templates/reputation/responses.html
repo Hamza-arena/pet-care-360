@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "reputation/forms.html" import token, rating, pages %}
+{% block title %}Branch responses · PetCare 360{% endblock %}
+{% block content %}
+<section class="panel review-card">
+  <a class="return-link" href="{{ url_for('providers.dashboard') }}">← Business portal</a>
+  <p class="eyebrow">Visit reviews</p>
+  <h1>{{ place.name }}</h1>
+  <p>Respond on behalf of the branch. Leave out names, appointment details and medical information.</p>
+  {% for entry in rows.items %}
+    <article class="visit-entry">
+      {{ rating(entry.rating) }}
+      <p class="visit-copy">{{ entry.body }}</p>
+      {% if entry.response_hidden %}<p>The moderator has hidden this response.</p>
+      {% else %}
+        <form method="post" class="stack-form">
+          {{ token(entry) }}
+          <input type="hidden" name="review_id" value="{{ entry.id }}">
+          <div class="field">
+            <label for="reply-{{ entry.id }}">Public branch response</label>
+            <textarea id="reply-{{ entry.id }}" name="response" required maxlength="1500" rows="3">{{ entry.response or '' }}</textarea>
+          </div>
+          <button class="button button-primary">{{ 'Update response' if entry.response else 'Post response' }}</button>
+        </form>
+      {% endif %}
+    </article>
+  {% else %}<p class="muted">No public reviews yet.</p>{% endfor %}
+  {{ pages(rows) }}
+</section>
+{% endblock %}

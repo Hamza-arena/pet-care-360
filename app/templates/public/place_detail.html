@@ -1,19 +1,104 @@
 {% extends "base.html" %}
 {% block title %}{{ place.name|e }} · PetCare 360 Map{% endblock %}
 {% block content %}
-<article class="detail-card panel">
-  <p class="eyebrow">{{ place.place_type.label|e }}</p>
+<article class="detail-card panel" data-profile-id="{{ place.id }}">
+  <a class="return-link" href="{{ url_for('public.find_care') }}">&larr; Back to map</a>
+  <p class="eyebrow">{% if place.place_type.category %}{{ place.place_type.category.label }} / {% endif %}{{ place.place_type.label|e }}</p>
   <h1>{{ place.name|e }}</h1>
+  {% include "public/availability.html" %}
+  {% if record and (record.weekly or record.special) %}
+    <details class="business-row">
+      <summary>Weekly and special hours · {{ record.zone }}</summary>
+      {% for day in days %}
+        <div class="category-row"><strong>{{ day }}</strong><span>{{ record.weekly.get(loop.index0|string)|display_hours or 'Unknown' }}</span></div>
+      {% endfor %}
+      {% for day, rows in record.special|dictsort %}
+        <div class="category-row"><strong>{{ day }}</strong><span>{{ rows|display_hours }}</span></div>
+      {% endfor %}
+      <p class="muted">An end time earlier than the start falls on the next day. Special dates override overnight hours.</p>
+    </details>
+  {% endif %}
+  <a class="urgent-link" href="{{ url_for('availability.emergency') }}">Find emergency care</a>
+  {% if place.business and place.business.name != place.name %}<p class="muted">{{ place.business.name }}</p>{% endif %}
   {% if distance_km is not none %}<p class="detail-distance">{{ '%.1f'|format(distance_km) }} km away</p>{% endif %}
   <div class="detail-grid">
     {% if place.address or place.city %}<div><h2>Address</h2><p>{{ place.address|e if place.address else '' }}{% if place.address and place.city %}, {% endif %}{{ place.city|e if place.city else '' }}</p></div>{% endif %}
-    {% if place.opening_hours %}<div><h2>Opening hours</h2><p>{{ place.opening_hours|e }}</p></div>{% endif %}
+    {% if place.opening_hours %}<div><h2>{{ 'Original hours' if record and (record.weekly or record.special) else 'Opening hours' }}</h2><p>{{ place.opening_hours|e }}</p></div>{% endif %}
   </div>
+  <section class="arrival-notes" aria-label="Arrival guidance">
+    <h2>Getting there</h2>
+    {% if arrival and (arrival.entrance or arrival.parking) %}
+      {% if arrival.entrance %}<p><b>Entrance</b> · {{ arrival.entrance }}</p>{% endif %}
+      {% if arrival.parking %}<p><b>Parking</b> · {{ arrival.parking }}</p>{% endif %}
+      <small>Verified {{ arrival.checked }} · Call to confirm current access.</small>
+    {% else %}
+      <p>Entrance and parking details are unverified. Check with the branch before travelling.</p>
+    {% endif %}
+  </section>
   <div class="detail-actions" aria-label="Place actions">
+    {% if current_owner %}
+      <form method="post" action="{{ url_for('owners.favorite', place_id=place.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button save-place" name="action" value="{{ 'remove' if saved else 'save' }}" aria-pressed="{{ 'true' if saved else 'false' }}">
+          <span aria-hidden="true">{{ '♥' if saved else '♡' }}</span> {{ 'Remove from saved' if saved else 'Save place' }}
+        </button>
+      </form>
+    {% elif not current_admin %}
+      <a class="button save-place" href="{{ url_for('owners.login', place=place.id) }}"><span aria-hidden="true">♡</span> Sign in to save</a>
+    {% endif %}
     {% if place.phone %}<a class="button button-primary" href="tel:{{ place.phone|replace(' ', '')|e }}">Call</a>{% endif %}
     {% if whatsapp_url %}<a class="button button-quiet" href="{{ whatsapp_url|e }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
+    {% if place.latitude is not none and place.longitude is not none %}
     <a class="button button-quiet" href="https://www.google.com/maps/dir/?api=1&amp;destination={{ place.latitude }},{{ place.longitude }}" target="_blank" rel="noopener">Directions</a>
-    {% if booking_url %}<a class="button button-primary" href="{{ booking_url|e }}" target="_blank" rel="noopener">Book appointment</a>{% endif %}
+    {% endif %}
+    {% if booking_url %}<a class="button button-primary external-booking" href="{{ booking_url|e }}" target="_blank" rel="noopener">Book appointment</a>{% endif %}
+    {% if booking_mode in ('internal','connected') and not current_admin %}
+      {% if current_owner %}
+        <a class="button button-primary" href="{{ url_for('bookings.book', place_id=place.id) }}">Choose a time</a>
+      {% else %}
+        <a class="button button-primary" href="{{ url_for('owners.login', place=place.id) }}">Sign in to book</a>
+      {% endif %}
+    {% endif %}
   </div>
+  {% if offerings %}
+  <section class="branch-info" aria-labelledby="branch-services">
+    <h2 id="branch-services">Services at this location</h2>
+    {% for label, animals in offerings.items() %}
+      <div class="category-row"><strong>{{ label }}</strong><span>{{ animals|join(', ') }}</span></div>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% if branches %}
+  <section class="branch-info">
+    <h2>Other locations of {{ place.business.name }}</h2>
+    {% for branch in branches %}
+      <a class="category-row" href="{{ url_for('public.place_detail', place_id=branch.id) }}">
+        {{ branch.name }} <span>{{ branch.city or branch.address or '' }} →</span>
+      </a>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% include "reputation/public.html" %}
+  <section class="branch-info">
+    {% if managed %}
+      <span class="status status-live">Branch ownership verified</span>
+    {% elif current_owner %}
+      <a href="{{ url_for('providers.submit', kind='claim', place_id=place.id) }}">Claim this branch</a>
+    {% elif not current_admin %}
+      <a href="{{ url_for('owners.login', place=place.id) }}">Sign in to claim this branch</a>
+    {% endif %}
+    <details class="business-row">
+      <summary>Report incorrect information</summary>
+      <form method="post" class="stack-form" action="{{ url_for('providers.report', place_id=place.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="reason">What needs correcting?</label>
+          <textarea name="reason" id="reason" required maxlength="1000" rows="3" placeholder="For example, the phone number is outdated."></textarea>
+        </div>
+        <button class="button">Submit report</button>
+      </form>
+    </details>
+  </section>
 </article>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/availability.js', v=static_asset_version) }}"></script>{% endblock %}

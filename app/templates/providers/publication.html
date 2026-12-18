@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Publication · PetCare 360 Map{% endblock %}
+{% block content %}
+<section class="panel review-card">
+  <a class="return-link" href="{{ url_for('admin.places') }}">← Places</a>
+  <p class="eyebrow">Publication · #{{ place.id }}</p>
+  <h1>{{ place.name }}</h1>
+  <p>{{ 'Suspended' if suspended else 'Not suspended' }} · {{ 'Active' if place.is_active else 'Inactive' }} · {{ 'Public setting enabled' if place.is_public else 'Private' }}</p>
+  <p class="muted">Suspension hides this location from search, details and favorites. Restoring it keeps the existing visibility settings.</p>
+  <form method="post" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field"><label for="reason">Reason for this action</label><textarea id="reason" name="reason" maxlength="1000" required></textarea></div>
+    <div class="portal-actions">
+      {% if suspended %}<button class="button" name="action" value="restore">Lift suspension</button>
+      {% else %}
+        {% if place.is_public %}<button class="button" name="action" value="unpublish">Unpublish</button>
+        {% elif place.is_active %}<button class="button button-primary" name="action" value="publish">Publish branch</button>{% endif %}
+        <button class="button button-danger" name="action" value="suspend">Suspend</button>
+      {% endif %}
+    </div>
+  </form>
+  {% include "providers/events.html" %}
+</section>
+{% endblock %}

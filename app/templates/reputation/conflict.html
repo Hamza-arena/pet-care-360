@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Feedback changed · PetCare 360{% endblock %}
+{% block content %}
+<section class="panel review-card">
+  <h1>Feedback could not be updated</h1>
+  <p>This action was already recorded or the review changed. Check the latest version before trying again.</p>
+  {% if current_admin %}<a href="{{ url_for('reputation.queue') }}">Reports and appeals</a>
+  {% elif request.endpoint=='reputation.responses' %}<a href="{{ url_for('providers.dashboard') }}">Business portal</a>
+  {% else %}<a href="{{ url_for('reputation.mine') }}">My reviews</a>{% endif %}
+</section>
+{% endblock %}

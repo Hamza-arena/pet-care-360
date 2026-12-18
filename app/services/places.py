@@ -1,8 +1,8 @@
 from math import asin, cos, degrees, isfinite, pi, radians, sin, sqrt
 
-from sqlalchemy import and_, func
+from sqlalchemy import and_
 
-from ..models import Place, PlaceType
+from ..models import BranchAvailability, Category, Offering, Place, PlaceType, Service, Species, Suspension, utcnow
 
 
 EARTH_RADIUS_KM = 6371.0088
@@ -67,10 +67,7 @@ def _validate_origin(lat, lng):
     return lat, lng
 
 
-def find_nearby(lat, lng, radius_km, place_type=None, limit=100, offset=0):
-    """Find visible places with a SQL bounding-box prefilter and exact sorting."""
-    lat, lng = _validate_origin(lat, lng)
-    radius_km = _validate_radius(radius_km)
+def _page(limit, offset):
     try:
         limit = int(limit)
         offset = int(offset)
@@ -80,20 +77,61 @@ def find_nearby(lat, lng, radius_km, place_type=None, limit=100, offset=0):
         raise ValueError("limit must be between 1 and 100.")
     if offset < 0:
         raise ValueError("offset cannot be negative.")
+    if offset > 2**63 - 1:
+        raise ValueError("offset is too large.")
+    return limit, offset
 
+
+def public_places(place_type=None, *, category=None, services=(), species=None, require_pin=True):
     query = (
         Place.query.join(PlaceType)
         .filter(
             Place.is_active.is_(True),
             Place.is_public.is_(True),
-            PlaceType.is_active.is_(True),
-            Place.latitude.isnot(None),
-            Place.longitude.isnot(None),
+            ~Place.id.in_(Suspension.query.with_entities(Suspension.place_id)),
+            PlaceType.public_filter(),
         )
     )
+    if require_pin:
+        query = query.filter(Place.latitude.isnot(None), Place.longitude.isnot(None))
     if place_type:
         query = query.filter(PlaceType.key == place_type)
+    if category:
+        query = query.filter(PlaceType.category.has(Category.key == category))
+    # Each requested service must support the selected animal at this branch.
+    # Separate EXISTS clauses prevent unrelated rows matching across species.
+    animal = [Offering.species.has(Species.key == species)] if species else []
+    if species and not services:
+        query = query.filter(Place.offerings.any(*animal))
+    for service in services:
+        query = query.filter(Place.offerings.any(and_(
+            Offering.service.has(Service.key == service), *animal,
+        )))
+    return query
 
+
+def find_in_view(south, west, north, east, place_type=None, limit=100, offset=0, **filters):
+    """Return a bounded page without assuming a user origin."""
+    south, west = _validate_origin(south, west)
+    north, east = _validate_origin(north, east)
+    if south >= north or west >= east:
+        raise ValueError("Bounds must run from southwest to northeast.")
+    if north - south > 2 or east - west > 2:
+        raise ValueError("Zoom in to search a smaller area.")
+    limit, offset = _page(limit, offset)
+    query = public_places(place_type, **filters).filter(
+        Place.latitude.between(south, north),
+        Place.longitude.between(west, east),
+    )
+    count = query.count()
+    rows = query.order_by(Place.name, Place.id).limit(limit).offset(offset).all()
+    return rows, count
+
+
+def within_radius(query, lat, lng, radius_km):
+    """Apply the bounding box and exact distance before ranking or pagination."""
+    lat, lng = _validate_origin(lat, lng)
+    radius_km = _validate_radius(radius_km)
     min_lat, max_lat, min_lng, max_lng = _bounding_box(lat, lng, radius_km)
     query = query.filter(
         and_(
@@ -104,12 +142,31 @@ def find_nearby(lat, lng, radius_km, place_type=None, limit=100, offset=0):
         )
     )
 
-    candidates = query.all()
     nearby = []
-    for place in candidates:
+    for place in query:
         distance = haversine_km(lat, lng, place.latitude, place.longitude)
         if distance <= radius_km + 1e-9:
             nearby.append((distance, place))
     nearby.sort(key=lambda item: (item[0], item[1].id))
+    return nearby
+
+
+def find_nearby(lat, lng, radius_km, place_type=None, limit=100, offset=0, sort="distance", **filters):
+    """Find visible places with a SQL bounding-box prefilter and exact sorting."""
+    limit, offset = _page(limit, offset)
+    if sort not in ("distance", "hours"):
+        raise ValueError("Choose distance or hours sorting.")
+    nearby = within_radius(public_places(place_type, **filters), lat, lng, radius_km)
+    if sort == "hours":
+        from .availability import opening_status
+
+        now = utcnow()
+        ids = [place.id for _, place in nearby]
+        priority = {"Open": 0, "Unknown": 1, "Closed": 2}
+        ranks = {}
+        for start in range(0, len(ids), 500):
+            rows = BranchAvailability.query.filter(BranchAvailability.place_id.in_(ids[start:start + 500]))
+            ranks.update((row.place_id, priority[opening_status(row, now)]) for row in rows)
+        nearby.sort(key=lambda pair: (ranks.get(pair[1].id, 1), pair[0], pair[1].id))
     total_count = len(nearby)
     return nearby[offset : offset + limit], total_count

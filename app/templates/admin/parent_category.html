@@ -1,0 +1,5 @@
+<div class="field">
+  {{ form.category_id.label }}{{ form.category_id() }}
+  {% for error in form.category_id.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+  <a href="{{ url_for('admin.directory') }}">Manage categories</a>
+</div>

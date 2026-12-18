@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "reputation/forms.html" import rating, token, history %}
+{% block title %}Moderate feedback · PetCare 360{% endblock %}
+{% block content %}
+<section class="panel review-card">
+  <a class="return-link" href="{{ url_for('reputation.queue') }}">← Reports and appeals</a>
+  <h1>{{ review.appointment.place.name }}</h1>
+  <div class="visit-line">{{ rating(review.rating) }} · {{ 'Hidden' if review.hidden else 'Not hidden' }}</div>
+  <p class="visit-copy">{{ review.body }}</p>
+  {% if review.response %}
+    <div class="visit-response"><strong>Branch response{% if review.response_hidden %} · Hidden{% endif %}</strong><p class="visit-copy">{{ review.response }}</p></div>
+  {% endif %}
+  {% if review.reported or review.appeal == 'pending' %}
+    <p class="flash">Check the {{ 'appeal' if review.appeal == 'pending' else 'report' }} in the history below before deciding.</p>
+  {% endif %}
+  <form class="stack-form" method="post">
+    {{ token(review) }}
+    <div class="field">
+      <label for="reason">Reason for decision</label>
+      <textarea id="reason" name="reason" required maxlength="1500" rows="3"></textarea>
+      <p class="field-help">Review visibility decisions are shared with the author. Keep identities and confidential information out of the reason.</p>
+    </div>
+    <div class="portal-actions">
+      {% if review.reported %}<button class="button" name="action" value="dismiss">Dismiss reports</button>{% endif %}
+      {% if review.hidden %}
+        <button class="button button-primary" name="action" value="restore">Restore review</button>
+        {% if review.appeal == 'pending' %}<button class="button" name="action" value="uphold">Deny appeal</button>{% endif %}
+      {% else %}<button class="button button-danger" name="action" value="hide">Hide review</button>{% endif %}
+      {% if review.response %}
+        <button class="button" name="action" value="{{ 'restore_response' if review.response_hidden else 'hide_response' }}">{{ 'Restore response' if review.response_hidden else 'Hide response' }}</button>
+      {% endif %}
+    </div>
+  </form>
+  {{ history(events, true) }}
+</section>
+{% endblock %}

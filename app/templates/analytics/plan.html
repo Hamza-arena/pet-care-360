@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Sandbox plan · {{ business.name }}{% endblock %}
+{% block content %}
+<section class="panel review-card">
+  <a class="return-link" href="{{ url_for('admin.directory') }}">← Directory</a>
+  <p class="eyebrow">Sandbox billing · #{{ business.id }}</p>
+  <h1>{{ business.name }}</h1>
+  <p>This simulator takes no payment. Plans do not affect verification, public visibility or emergency ordering.</p>
+  <div class="branch-info">
+    <h2>{{ 'Plus' if plus else 'Free' }}</h2>
+    {% if plus %}
+      <p>7, 30 and 90 day reports · Expires {{ expiry.strftime('%d %b %Y, %H:%M UTC') }}</p>
+    {% else %}
+      {% if subscription %}<p>Plus {{ 'cancelled' if subscription.cancelled else 'expired' }}.</p>{% endif %}
+      <p>7 day business and branch reports. Test Plus to enable longer reports and one sponsored placement.</p>
+    {% endif %}
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if plus %}<button class="button" name="action" value="cancel">Cancel sandbox plan</button>
+      {% else %}<button class="button button-primary" name="action" value="activate">Simulate 30 days of Plus</button>{% endif %}
+    </form>
+  </div>
+  <div class="branch-info">
+    <h2>Sponsored placement</h2>
+    {% if not enabled %}<p>Sponsored placements are disabled in this environment.</p>
+    {% elif plus %}
+      <p>A separate Sponsored card can appear when this branch matches the visitor's current results.</p>
+      <form method="post" class="stack-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="place_id">Public branch</label>
+          <select name="place_id" id="place_id">
+            <option value="">No placement</option>
+            {% for place in eligible %}<option value="{{ place.id }}" {% if subscription.sponsored_place_id == place.id %}selected{% endif %}>{{ place.name }} · #{{ place.id }}</option>{% endfor %}
+          </select>
+        </div>
+        <button class="button button-primary" name="action" value="placement">Save placement</button>
+      </form>
+    {% else %}<p>Available with sandbox Plus.</p>{% endif %}
+  </div>
+</section>
+{% endblock %}

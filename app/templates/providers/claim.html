@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Claim branch · PetCare 360 Map{% endblock %}
+{% block content %}
+<section class="panel review-card">
+  <a class="return-link" href="{{ url_for('providers.dashboard') }}">← Business portal</a>
+  <p class="eyebrow">Claim this branch</p>
+  <h1>{{ place.name }}</h1>
+  <p>{{ place.address or '' }} {{ place.city or '' }}</p>
+  <p>Approval gives you access to this location only. Other branches keep their current managers.</p>
+  <form method="post" enctype="multipart/form-data" class="stack-form">
+    {{ form.hidden_tag() }}
+    {% include "providers/proof.html" %}
+    <button class="button button-primary">Submit claim</button>
+  </form>
+</section>
+{% endblock %}

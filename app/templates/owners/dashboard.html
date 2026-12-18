@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}My account · PetCare 360 Map{% endblock %}
+{% block content %}
+<section class="owner-home">
+  <div class="owner-banner">
+    <p class="eyebrow">My account</p>
+    <h1>Hello, {{ current_owner.username }}</h1>
+    <nav aria-label="Personal dashboard">
+      <a href="#pets">My pets</a>
+      <a href="#saved">Saved places</a>
+      <a href="{{ url_for('bookings.appointments') }}">Appointments</a>
+      <a href="{{ url_for('reputation.mine') }}">My reviews</a>
+      <a href="#preferences">Preferences</a>
+    </nav>
+    {% include "public/pets.html" %}
+  </div>
+  <div class="owner-grid">
+    <div>
+      <section class="panel" id="pets">
+        <div class="owner-heading">
+          <h2>My pets <span class="status">{{ pets|length }}</span></h2>
+          <a class="button button-primary button-small" href="{{ url_for('owners.pet') }}">Add a pet</a>
+        </div>
+        {% for pet in pets %}
+          <div class="owner-row">
+            <div class="owner-avatar" aria-hidden="true">{{ pet.name[0]|upper }}</div>
+            <div class="owner-item">
+              <strong>{{ pet.name }}</strong>
+              <p class="muted">{{ pet.animal }}{% if pet.breed %} · {{ pet.breed }}{% endif %}</p>
+              {% set key = animals.get(pet.animal.casefold()) %}
+              {% if key %}<a href="{{ url_for('public.find_care', species=key) }}">Find care →</a>{% endif %}
+            </div>
+            <a class="button button-small" href="{{ url_for('owners.pet', pet_id=pet.id) }}">Edit pet</a>
+          </div>
+        {% else %}<p class="muted">Add your first pet to keep a private profile here.</p>{% endfor %}
+      </section>
+      <section class="panel" id="saved">
+        <div class="owner-heading">
+          <h2>Saved places <span class="status">{{ saved|length }}</span></h2>
+          <a href="{{ url_for('public.find_care') }}">Explore →</a>
+        </div>
+        {% for place in saved %}
+          <div class="owner-row">
+            <span class="owner-avatar" aria-hidden="true">♥</span>
+            <div class="owner-item">
+              <a href="{{ url_for('public.place_detail', place_id=place.id) }}">{{ place.name }}</a>
+              <p class="muted">{{ place.place_type.label }}{% if place.city %} · {{ place.city }}{% endif %}</p>
+              {% if place.phone %}<a href="tel:{{ place.phone|replace(' ', '') }}">{{ place.phone }}</a>{% endif %}
+            </div>
+            <form method="post" action="{{ url_for('owners.favorite', place_id=place.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="return_to" value="dashboard">
+              <button class="button button-small" name="action" value="remove">Remove</button>
+            </form>
+          </div>
+        {% else %}<p class="muted">Open a place on the map and choose Save place to find it here.</p>{% endfor %}
+        {% if unavailable %}
+          <form class="owner-row" method="post" action="{{ url_for('owners.clear_unavailable') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <span class="owner-item">{{ unavailable }} unavailable</span>
+            <button class="button button-small">Remove unavailable</button>
+          </form>
+        {% endif %}
+      </section>
+    </div>
+    <aside>
+      <section class="panel">
+        <h2>Run a pet business?</h2>
+        <p>Register a new business, claim a branch or manage your team.</p>
+        <a class="button button-quiet" href="{{ url_for('providers.dashboard') }}">Business portal →</a>
+      </section>
+      <section class="panel" id="preferences">
+        <h2>Map preferences</h2>
+        <form method="post" class="stack-form" action="{{ url_for('owners.preferences') }}">
+          {{ form.hidden_tag() }}
+          <div class="field">{{ form.radius_km.label }}{{ form.radius_km() }}</div>
+          <label class="check">{{ form.list_view() }} <span>{{ form.list_view.label.text }}</span></label>
+          <button class="button button-primary">Save preferences</button>
+        </form>
+        <p class="field-help">Your account saves these defaults without saving your GPS position.</p>
+      </section>
+      <form method="post" action="{{ url_for('owners.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button button-quiet">Sign out</button>
+      </form>
+    </aside>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Create account' if register else 'Pet owner sign in' }} · PetCare 360 Map{% endblock %}
+{% block content %}
+<section class="auth-card owner-access">
+  <div class="owner-banner">
+    <p class="eyebrow">Pet owners</p>
+    <h1>{{ 'Create account' if register else 'Welcome back' }}</h1>
+    {% include "public/pets.html" %}
+  </div>
+  <p class="muted">Keep your pets and favorite places together.</p>
+  <form method="post" class="stack-form">
+    {{ form.hidden_tag() }}
+    <div class="field">
+      {{ form.username.label }}{{ form.username(autocomplete="username", autofocus=true, maxlength=40) }}
+      {% if register %}<p class="field-help">3–40 letters, numbers or underscores.</p>{% endif %}
+      {% for error in form.username.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </div>
+    <div class="field">
+      {{ form.password.label }}{{ form.password(autocomplete="new-password" if register else "current-password", maxlength=256) }}
+      {% if register %}<p class="field-help">Use at least 12 characters.</p>{% endif %}
+      {% for error in form.password.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </div>
+    {% if register %}
+      <div class="field">
+        {{ form.confirm.label }}{{ form.confirm(autocomplete="new-password", maxlength=256) }}
+        {% for error in form.confirm.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      </div>
+    {% endif %}
+    <button class="button button-primary">{{ 'Create account' if register else 'Sign in' }}</button>
+  </form>
+  <p class="owner-switch">
+    {% if register %}Already registered? <a href="{{ url_for('owners.login', place=place_id) }}">Sign in</a>
+    {% else %}New to PetCare? <a href="{{ url_for('owners.register', place=place_id) }}">Create account</a>{% endif %}
+  </p>
+</section>
+{% endblock %}

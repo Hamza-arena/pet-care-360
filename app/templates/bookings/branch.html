@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "bookings/forms.html" import badge, token with context %}
+{% block title %}Booking schedule · {{ place.name }}{% endblock %}
+{% block content %}
+<section class="panel review-card">
+  <a class="return-link" href="{{ url_for('admin.places') if admin else url_for('providers.dashboard') }}">← {{ 'Places' if admin else 'Business portal' }}</a>
+  <p class="eyebrow">Appointments · {{ modes[mode] }}</p>
+  <h1>{{ place.name }}</h1>
+  {% if admin %}
+    <form class="stack-form" method="post">
+      {{ token() }}
+      <div class="field">
+        <label for="mode">Booking method</label>
+        <select id="mode" name="mode">
+          {% for key, label in modes.items() %}<option value="{{ key }}" {% if mode==key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <p class="field-help">Changing methods removes unused local slots. Resolve open appointments first.</p>
+      </div>
+      <button class="button button-primary" name="action" value="mode">Save booking method</button>
+    </form>
+  {% endif %}
+  {% if mode == 'connected' %}
+    <p class="flash">{{ 'The clinic supplies times and confirms requests.' if wired else 'Clinic connection unavailable. No local times will be offered.' }}</p>
+  {% elif mode == 'internal' %}
+    {% if manage %}
+      <form class="stack-form branch-info" method="post">
+        {{ token() }}
+        <h2>Offer a time</h2>
+        <div class="hours-grid">
+          <div class="field"><label for="local-start">Branch time · {{ zone }}</label><input type="datetime-local" id="local-start" name="local_start" required></div>
+          <div class="field"><label for="capacity">Appointments at this time</label><input type="number" name="capacity" id="capacity" min="1" max="50" value="1" required></div>
+        </div>
+        <p class="muted">Offer only staffed times. Enter an existing time to adjust capacity.</p>
+        <button class="button button-primary" name="action" value="slot">Save time</button>
+      </form>
+    {% endif %}
+    <section class="branch-info">
+      <h2>Upcoming times</h2>
+      {% for slot in slots %}
+        <div class="owner-row provider-row">
+          <strong>{{ slot.starts_at|branch_time(zone) }}</strong>
+          <span>{{ slot.reserved }} / {{ slot.capacity }} reserved</span>
+          {% if manage and not slot.reserved %}
+            <form method="post">
+              {{ token() }}
+              <input type="hidden" name="start" value="{{ slot.starts_at }}">
+              <button class="button button-small" name="action" value="remove">Remove time</button>
+            </form>
+          {% endif %}
+        </div>
+      {% else %}<p>No upcoming times.</p>{% endfor %}
+    </section>
+  {% endif %}
+  {% if not admin or visits %}
+    <section class="branch-info">
+      <h2>{{ 'Internal appointments · support' if admin else 'Branch appointments' }}</h2>
+      {% for row in visits %}
+        <div class="booking-record">
+          <strong>{{ row.starts_at|branch_time(zone) }}{% if not admin %} · {{ row.owner.username }}{% endif %}</strong>
+          <span>Reference {{ row.id[:10] }} · {{ badge(row) }}</span>
+          {% if row.mode == 'internal' and row.state == 'confirmed' %}
+            <form class="portal-actions" method="post">
+              {{ token(row) }}
+              {% if row.starts_at > now %}
+                <button class="button button-small button-danger" name="action" value="cancel">Cancel booking</button>
+              {% else %}
+                <button class="button button-small" name="action" value="completed">Mark completed</button>
+                <button class="button button-small" name="action" value="no_show">No-show</button>
+              {% endif %}
+            </form>
+          {% endif %}
+        </div>
+      {% else %}<p>No appointments recorded.</p>{% endfor %}
+    </section>
+  {% endif %}
+</section>
+{% endblock %}

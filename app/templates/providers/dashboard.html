@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Business portal · PetCare 360 Map{% endblock %}
+{% block content %}
+<div class="owner-home">
+  <div class="owner-banner">
+    <p class="eyebrow">Business portal</p>
+    <h1>Manage locations</h1>
+    <p>Already listed? Find your location on the map and choose Claim this branch.</p>
+    <div class="portal-actions">
+      <a class="button button-primary" href="{{ url_for('providers.submit', kind='register') }}">Register a business</a>
+      <a class="button" href="{{ url_for('public.find_care') }}">Find my branch</a>
+    </div>
+    {% include "public/pets.html" %}
+  </div>
+  <section class="panel directory-section">
+    <h2>My businesses</h2>
+    {% for membership in businesses %}
+      <div class="owner-row provider-row">
+        <strong class="owner-item">{{ membership.business.name }}</strong>
+        <a class="button button-small" href="{{ url_for('analytics.business_report', business_id=membership.business_id) }}">Business analytics</a>
+        <a class="button button-small" href="{{ url_for('providers.submit', kind='branch', business_id=membership.business_id) }}">Add branch</a>
+      </div>
+    {% else %}<p class="muted">Approved business registrations appear here.</p>{% endfor %}
+  </section>
+  <section class="panel directory-section">
+    <h2>My branches</h2>
+    {% for place in branches %}
+    <div class="owner-row provider-row">
+      <div class="owner-item">
+        <strong>{{ place.name }} · #{{ place.id }}</strong>
+        <p class="muted">{{ 'Manager' if place.id in managers else 'Staff' }} · {{ place.city or 'City not set' }}</p>
+      </div>
+      {% if place.business %}<a class="button button-small" href="{{ url_for('analytics.branch_report', place_id=place.id) }}">Branch analytics</a>{% endif %}
+      {% if place.id in suspended %}<span class="status">Suspended</span>
+      {% else %}
+        {% if place.is_public and place.is_active and place.place_type.is_active and (not place.place_type.category or place.place_type.category.is_active) %}
+          <a href="{{ url_for('public.place_detail', place_id=place.id) }}">View listing</a>
+          {% if place.id in managers %}
+            <a class="button button-small" href="{{ url_for('reputation.responses', place_id=place.id) }}">Visit reviews</a>
+          {% endif %}
+        {% else %}<span class="status">Unpublished</span>{% endif %}
+        <a class="button button-small" href="{{ url_for('providers.submit', kind='edit', place_id=place.id) }}">Propose changes</a>
+        <a class="button button-small" href="{{ url_for('bookings.team', place_id=place.id) }}">Appointments</a>
+        {% if place.id in managers %}<a class="button button-small" href="{{ url_for('availability.manager', place_id=place.id) }}">Emergency status</a>{% endif %}
+      {% endif %}
+      {% if place.id in managers %}<a class="button button-small" href="{{ url_for('providers.team', place_id=place.id) }}">Staff access</a>{% endif %}
+    </div>
+    {% else %}<p class="muted">Branches you manage or work at appear here.</p>{% endfor %}
+  </section>
+  <section class="panel directory-section">
+    <h2>Request history</h2>
+    {% for item in submissions %}
+    <div class="owner-row provider-row">
+      <div class="owner-item">
+        <strong>#{{ item.id }} · {{ item.kind|title }} · {{ item.proposal.name or (item.original or {}).get('name', '') }}</strong>
+        <p class="muted">{{ item.created_at.strftime('%d %b %Y') }}{% if item.previous_id %} · Revision of #{{ item.previous_id }}{% endif %}</p>
+        {% if item.reason %}<p>{{ item.reason }}</p>{% endif %}
+      </div>
+      <span class="status {{ 'status-live' if item.status == 'approved' }}">{{ 'Changes requested' if item.status == 'changes' else item.status|title }}</span>
+      {% if item.status == 'changes' and item.id not in resubmitted %}
+        <a class="button button-small" href="{{ url_for('providers.submit', kind='revise', previous_id=item.id) }}">Revise and resubmit</a>
+      {% endif %}
+    </div>
+    {% else %}<p class="muted">Track submissions and reviewer feedback here.</p>{% endfor %}
+  </section>
+</div>
+{% endblock %}

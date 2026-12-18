@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Business directory · PetCare 360 Map{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Map administration</p>
+    <h1>Business directory</h1>
+    <p class="muted">Group locations by business and manage the filters visitors can use.</p>
+  </div>
+  <a class="button button-primary" href="{{ url_for('admin.new_place') }}">Register a branch</a>
+</div>
+<div class="directory-layout">
+  <div>
+    <section class="panel directory-section">
+      <h2>Businesses <span class="status">{{ businesses|length }}</span></h2>
+      {% for business in businesses %}
+        <details class="business-row">
+          <summary>{{ business.name }} <span class="muted">#{{ business.id }} · {{ business.branches|length }} locations</span></summary>
+          {% for branch in business.branches|sort(attribute="name") %}
+            <p><a href="{{ url_for('admin.edit_place', place_id=branch.id) }}">{{ branch.name }} · #{{ branch.id }}</a> {{ branch.city or '' }}{% if not branch.is_active %} · Inactive{% endif %}</p>
+          {% endfor %}
+          <a class="button button-small" href="{{ url_for('admin.new_place', business_id=business.id) }}">Add branch</a>
+          <a class="button button-small" href="{{ url_for('admin.edit_business', business_id=business.id) }}">Rename business</a>
+          <a class="button button-small" href="{{ url_for('analytics.plan', business_id=business.id) }}">Sandbox plan</a>
+        </details>
+      {% else %}<p class="muted">Register a branch to create your first business.</p>{% endfor %}
+    </section>
+    <section class="panel directory-section" id="review">
+      <h2>Possible duplicates</h2>
+      <p class="muted">Review up to 50 pairs at a time. Edit the branches to correct their business, or deactivate a duplicate from Places. Mark separate locations as distinct to dismiss the pair.</p>
+      {% for left, right, reason in candidates %}
+      <div class="business-row">
+        <strong>{{ reason }} match</strong>
+        {% for branch in (left, right) %}
+        <p><a href="{{ url_for('admin.edit_place', place_id=branch.id) }}">{{ branch.name }} · #{{ branch.id }}</a><br>{{ branch.address or '' }} {{ branch.city or '' }} · {{ branch.phone or 'No phone' }}</p>
+        {% endfor %}
+        <form method="post" action="{{ url_for('admin.mark_distinct', first=left.id, second=right.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="button button-small">Mark as distinct</button>
+        </form>
+      </div>
+      {% else %}<p>No pending matches.</p>{% endfor %}
+    </section>
+  </div>
+  <section class="panel directory-section">
+    <h2>Search filters</h2>
+    <form method="post" class="stack-form">
+      {{ form.hidden_tag() }}
+      {% for field in (form.kind, form.key, form.label) %}
+        <div class="field">{{ field.label }}{{ field() }}
+          {% if field == form.key %}<p class="field-help">Stable key using lowercase letters, numbers and underscores.</p>{% endif %}
+          {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        </div>
+      {% endfor %}
+      {{ form.submit(class="button button-primary") }}
+    </form>
+    {% for key, title in form.kind.choices %}
+      <h3>{{ title }}</h3>
+      {% for item in catalog[key] %}
+        {% if key == 'category' %}
+        <form class="category-row" method="post" action="{{ url_for('admin.category_visibility', category_id=item.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <span>{{ item.label }}</span>
+          <button class="button button-small" name="visibility" value="{{ 'hide' if item.is_active else 'show' }}"
+            {% if item.is_active %}onclick="return confirm('Hide this category and its places from public search and detail pages?')"{% endif %}>
+            {{ 'Hide' if item.is_active else 'Show' }}
+          </button>
+        </form>
+        {% else %}<span class="status status-live" title="{{ item.key }}">{{ item.label }}</span>{% endif %}
+      {% else %}<p class="muted">No entries yet.</p>{% endfor %}
+      {% if key == 'category' %}<p><a href="{{ url_for('admin.place_types') }}">Assign categories to place types →</a></p>{% endif %}
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

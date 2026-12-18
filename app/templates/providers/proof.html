@@ -1,0 +1,11 @@
+<h2>Verification evidence</h2>
+{% if previous %}<p class="flash">Requested changes · {{ previous.reason }}</p>{% endif %}
+<div class="field">
+  {{ form.note.label }}{{ form.note(rows=3, maxlength=1000) }}
+  {% for error in form.note.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+</div>
+<div class="field">
+  {{ form.proof.label }}{{ form.proof(accept=".pdf,.png,.jpg,.jpeg") }}
+  <p class="field-help">Attach a business document or authorization letter. PDF, PNG or JPEG up to 2 MB. Redact unrelated personal information and patient records. Only authorized reviewers can download it.</p>
+  {% for error in form.proof.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+</div>

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Review #{{ item.id }} · PetCare 360 Map{% endblock %}
+{% block content %}
+<section class="panel review-card">
+  <a class="return-link" href="{{ url_for('providers.queue') }}">← Reviews</a>
+  <p class="eyebrow">{{ item.status }} · Request #{{ item.id }}</p>
+  <h1>{{ item.kind|title }}{% if item.applicant %} · {{ item.applicant.username }}{% endif %}</h1>
+  {% if item.previous_id %}<p><a href="{{ url_for('providers.review', item_id=item.previous_id) }}">Previous request #{{ item.previous_id }}</a></p>{% endif %}
+  <p class="review-note">{{ item.note }}</p>
+  {% if place %}
+    <p>{{ place.name }} · #{{ place.id }} · {{ place.address or '' }} {{ place.city or '' }}</p>
+    <div class="portal-actions">
+      <a href="{{ url_for('admin.edit_place', place_id=place.id) }}">Inspect listing</a>
+      <a href="{{ url_for('providers.publication', place_id=place.id) }}">Manage publication →</a>
+    </div>
+  {% endif %}
+  {% if item.business_id %}<p>Business #{{ item.business_id }}</p>{% endif %}
+  {% if item.kind != 'report' %}
+    {% if item.proposal %}
+      <div class="table-wrap">
+        <table class="review-table">
+          <thead><tr><th>Field</th>{% if item.original %}<th>At submission</th>{% endif %}<th>Proposed</th></tr></thead>
+          <tbody>
+            {% for key, value in item.proposal.items() %}
+              <tr><td>{{ key|replace('_',' ')|title }}</td>
+              {% for field in ([item.original.get(key), value] if item.original else [value]) %}
+                <td>
+                  {% if key == 'offerings' %}
+                    {% for pair in field %}
+                      {% set service, species = pair.split(':') %}
+                      <div>{{ labels.get(service,service) }} · {{ animals.get(species,species) }}</div>
+                    {% else %}None{% endfor %}
+                  {% else %}{{ field if field is not none else '—' }}{% endif %}
+                </td>
+              {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+    <form method="post" action="{{ url_for('providers.evidence', item_id=item.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button">Download private evidence</button>
+      <p class="field-help">Access is logged. Treat uploads as untrusted documents.</p>
+    </form>
+  {% endif %}
+  {% if item.status == 'pending' %}
+    <form method="post" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field">
+        <label for="reason">Decision reason{% if item.applicant %} · visible to applicant{% endif %}</label>
+        <textarea id="reason" name="reason" maxlength="1000" required rows="3"></textarea>
+      </div>
+      {% if item.kind == 'report' %}
+        <div class="portal-actions">
+          <button class="button button-primary" name="decision" value="resolved">Resolve report</button>
+          <button class="button" name="decision" value="dismissed">Dismiss</button>
+        </div>
+      {% else %}
+        <label class="check"><input type="checkbox" name="attest" value="yes"> I reviewed the evidence and have no personal interest in this business.</label>
+        <p class="field-help">Approval applies edits immediately. Newly created locations start private.</p>
+        <div class="portal-actions">
+          <button class="button button-primary" name="decision" value="approved">Approve</button>
+          <button class="button" name="decision" value="changes">Request changes</button>
+          <button class="button button-danger" name="decision" value="rejected">Reject</button>
+        </div>
+      {% endif %}
+    </form>
+  {% endif %}
+  {% include "providers/events.html" %}
+</section>
+{% endblock %}

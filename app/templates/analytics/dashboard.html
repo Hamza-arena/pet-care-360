@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Analytics · {{ place.name if place else business.name }}{% endblock %}
+{% block content %}
+<div class="insights">
+  <a class="return-link" href="{{ url_for('providers.dashboard') }}">← Business portal</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">{{ 'Branch' if place else 'Business' }} analytics · {{ 'Plus · Sandbox' if plus else 'Free' }}</p>
+      <h1>{{ place.name if place else business.name }}</h1>
+      {% if place and owner %}<a href="{{ url_for('analytics.business_report', business_id=business.id, days=days) }}">All branches of {{ business.name }} →</a>{% endif %}
+    </div>
+    <nav class="period-links" aria-label="Report period">
+      {% for period in periods %}
+        <a href="?days={{ period }}" {% if period==days %}aria-current="page"{% endif %}>{{ period }} days</a>
+      {% endfor %}
+    </nav>
+  </div>
+  <p class="muted">{{ start.strftime('%d %b %Y') }} – {{ today.strftime('%d %b %Y') }} · UTC · Includes today</p>
+  {% if not totals.values()|sum %}
+    <p class="flash" role="status">No activity recorded for this period. Counts will appear after visitors use your listings.</p>
+  {% endif %}
+  <section class="metric-grid" aria-label="Activity totals">
+    {% for key, label in labels.items() %}
+      <div class="panel metric-tile" data-metric="{{ key }}">
+        <span>{{ label }}</span>
+        <strong>{{ '{:,}'.format(totals[key]) }}</strong>
+        {% if sponsored[key] %}<small>{{ sponsored[key] }} from sponsored cards</small>{% endif %}
+      </div>
+    {% endfor %}
+  </section>
+  <section class="panel metric-panel">
+    <h2>Daily profile views</h2>
+    <p class="muted">Highest day · {{ daily.values()|max }} views</p>
+    <div class="profile-chart" aria-hidden="true">
+      {% for day, value in daily.items() %}
+        <span title="{{ day }} · {{ value }}" style="height:{{ value * 100 / peak }}%"></span>
+      {% endfor %}
+    </div>
+    <div class="chart-dates"><span>{{ start.strftime('%d %b') }}</span><span>{{ today.strftime('%d %b') }}</span></div>
+    <details><summary>View daily counts</summary>
+      {% for day, value in daily.items() %}<div class="category-row"><span>{{ day }}</span><strong>{{ value }}</strong></div>{% endfor %}
+    </details>
+  </section>
+  {% if not place %}
+    <section class="panel metric-panel">
+      <h2>Branch comparison</h2>
+      <p class="muted">Choose a branch to see its contact and booking activity.</p>
+      {% for branch in branches %}
+        {% set values = by_branch[branch.id] %}
+        <div class="metric-branch">
+          <a href="{{ url_for('analytics.branch_report', place_id=branch.id, days=days) }}">{{ branch.name }} · #{{ branch.id }}</a>
+          <span>{{ values.profile }} views</span>
+          <span>{{ values.call + values.whatsapp + values.directions }} clicks</span>
+          <span>{{ values.confirmation }} confirmed</span>
+        </div>
+      {% else %}<p>No linked branches.</p>{% endfor %}
+    </section>
+  {% endif %}
+  <details class="panel metric-panel">
+    <summary>How these numbers work</summary>
+    <p>An impression counts when at least half of a listing card is visible, once per branch and placement type per page load. A profile view counts once per visible details page load. Reloads can count again.</p>
+    <p>Clicks record contact and directions links on discovery and detail pages. They do not prove a call, message or visit. Browser privacy settings may limit these counts.</p>
+    <p>Booking requests and first confirmations count on their own dates. Later cancellations leave both counts intact. External booking links create neither event.</p>
+    {% if not plus %}<p>Free reports cover 7 days. Sandbox Plus also offers 30 and 90 days.</p>{% endif %}
+  </details>
+</div>
+{% endblock %}

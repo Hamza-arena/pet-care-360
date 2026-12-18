@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if pet.id else 'Add' }} pet · PetCare 360 Map{% endblock %}
+{% block content %}
+<section class="form-card">
+  <a class="return-link" href="{{ url_for('owners.dashboard', _anchor='pets') }}">← My pets</a>
+  <p class="eyebrow">Private profile</p>
+  <h1>{{ 'Edit pet' if pet.id else 'Add a pet' }}</h1>
+  <form method="post" class="stack-form">
+    {{ form.hidden_tag() }}
+    {% for field in (form.name, form.animal, form.breed) %}
+      <div class="field">
+        {{ field.label }}
+        {% if field.name == 'animal' %}
+          {{ field(list="animal-types", placeholder="Choose or type an animal") }}
+          <datalist id="animal-types">{% for animal in animals %}<option value="{{ animal.label }}"></option>{% endfor %}</datalist>
+        {% else %}{{ field() }}{% endif %}
+        {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      </div>
+    {% endfor %}
+    <button class="button button-primary">Save pet</button>
+  </form>
+  {% if pet.id %}
+    <form method="post" class="owner-delete" action="{{ url_for('owners.delete_pet', pet_id=pet.id) }}" onsubmit="return confirm('Delete this private pet profile?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button button-danger">Delete pet</button>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

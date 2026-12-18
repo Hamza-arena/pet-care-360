@@ -2,7 +2,7 @@
 {% block title %}Create place type · PetCare 360 Map{% endblock %}
 {% block content %}
 <section class="form-card" aria-labelledby="type-title">
-  <p class="eyebrow">Database-backed taxonomy</p>
+  <p class="eyebrow">Map administration</p>
   <h1 id="type-title">Create place type</h1>
   <form method="post" class="stack-form narrow-form">
     {{ form.hidden_tag() }}
@@ -17,6 +17,7 @@
       {{ form.label(placeholder="Vet Clinic") }}
       {% for error in form.label.errors %}<p class="field-error">{{ error|e }}</p>{% endfor %}
     </div>
+    {% include "admin/parent_category.html" %}
     {{ form.submit(class="button button-primary") }}
   </form>
 </section>

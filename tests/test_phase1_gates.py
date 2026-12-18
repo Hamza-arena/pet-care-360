@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 import pytest
-from sqlalchemy import inspect, text
+from sqlalchemy import DateTime, bindparam, inspect, text
 from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
@@ -129,6 +129,9 @@ def test_database_check_constraints_and_indexes(app, place_type):
                         "INSERT INTO places "
                         "(name, place_type_id, latitude, longitude, is_active, is_public, bookable, created_at, updated_at) "
                         "VALUES (:name, :place_type_id, :latitude, :longitude, :is_active, :is_public, :bookable, :created_at, :updated_at)"
+                    ).bindparams(
+                        bindparam("created_at", type_=DateTime(timezone=True)),
+                        bindparam("updated_at", type_=DateTime(timezone=True)),
                     ),
                     {
                         "name": "DB constraint probe",

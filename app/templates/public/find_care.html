@@ -3,35 +3,117 @@
 {% block head %}
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 {% endblock %}
+{% block visitor_action %}
+  <a class="urgent-link" href="{{ url_for('availability.emergency') }}">Emergency</a>
+  <button type="button" class="help-trigger" onclick="document.getElementById('map-help').showModal()"><span aria-hidden="true">?</span> Map help</button>
+  <dialog id="map-help" aria-labelledby="help-title">
+    <h2 id="help-title">Find nearby pet care</h2>
+    <ol>
+      <li>Search for an area and select a suggestion, tap the map, or allow location access.</li>
+      <li>Choose a service and search radius to narrow the results.</li>
+      <li>Zoom in and choose Search this area to search the map rectangle. Tap a pin or pick a radius to return to nearby search.</li>
+      <li>Select a place for details and directions. Switch to 3D to see the map at an angle.</li>
+      <li>Choose Highlight building on a pin with a verified outline. Read the entrance notes for access details. Escape closes the preview.</li>
+      <li>If the map is unavailable, choose List for contact and directions. Some devices use 2D to save resources.</li>
+    </ol>
+    <form method="dialog"><button class="button button-primary">Got it</button></form>
+  </dialog>
+{% endblock %}
 {% block content %}
 <section class="find-care-page" data-style-url="{{ map_style_url|e }}" data-api-key="{{ map_api_key|e }}" data-highlight-count="{{ highlight_count }}" data-place-types-url="{{ url_for('api.place_types') }}" data-nearby-url="{{ url_for('api.nearby_places') }}" data-geocode-url="{{ url_for('api.geocode') }}">
-  <div class="find-care-heading">
-    <div>
-      <p class="eyebrow">PetCare 360</p>
-      <h1>Find care nearby</h1>
-      <p class="muted">Choose a point on the map or use your location to find public clinics and pet-care places.</p>
-    </div>
-    <div class="map-controls" role="group" aria-label="Map display mode">
-      <button class="button button-small mode-button is-selected" type="button" data-map-mode="2d" aria-pressed="true">2D</button>
-      <button class="button button-small mode-button" type="button" data-map-mode="3d" aria-pressed="false">3D</button>
-    </div>
-  </div>
 
-  <div class="find-care-layout">
+  <div class="find-care-layout" data-sheet="half" data-viewport-url="{{ url_for('api.viewport_places') }}"
+       data-arrival-url="{{ url_for('api.arrival', place_id=0) }}"
+       data-radius-default="{{ current_owner.radius_km if current_owner else 5 }}"
+       data-view-default="{{ 'list' if current_owner and current_owner.list_view else 'map' }}">
     <aside class="find-care-panel panel" aria-label="Map search controls">
+      <div class="discovery-bar">
+        <button type="button" id="sheet-toggle" aria-expanded="true" aria-controls="sheet-content" aria-label="Collapse panel"></button>
+        <button type="button" id="result-jump" aria-controls="results">Find care</button>
+        <div class="view-toggle" role="group" aria-label="Results view">
+          <button type="button" data-view="map" aria-pressed="true">Map</button>
+          <button type="button" data-view="list" aria-pressed="false">List</button>
+        </div>
+      </div>
+      <div id="sheet-content">
+      <p id="network-status" class="connection-note" role="status" hidden></p>
+      <div class="care-intro">
+        <h1>Find care nearby</h1>
+        <p>Explore pet services near you.</p>
+        {% if config.get('LOST_FOUND_ENABLED') %}<a href="{{ url_for('community.board') }}">Lost &amp; Found</a>{% endif %}
+        {% include "public/pets.html" %}
+      </div>
+      <details id="guided-search" class="guided-search">
+        <summary>Search by phrase · <span lang="ur" dir="rtl">اردو میں تلاش</span></summary>
+        <form id="phrase-form" method="post" action="{{ url_for('api.interpret_search') }}">
+          <input name="csrf_token" type="hidden" value="{{ csrf_token() }}">
+          <label class="field">English, Urdu or Roman Urdu
+            <input dir="auto" required maxlength="120" name="query" autocomplete="off" placeholder="Billi ka muaina Lahore">
+          </label>
+          <button class="button button-small" type="submit">Preview filters</button>
+        </form>
+        <p id="phrase-status" class="field-help" role="status"></p>
+        <form id="phrase-preview" hidden>
+          <label class="field">Animal
+            <select name="animal"><option value="">Any animal</option>
+              {% for item in species %}<option value="{{ item.key }}">{{ item.label }}</option>{% endfor %}
+            </select>
+          </label>
+          <fieldset class="offering-row" id="suggested-services">
+            <legend>Required services</legend>
+          </fieldset>
+          <label class="field">Area
+            <select name="area"><option value="">Keep map location</option>
+              {% for area in search_areas %}<option>{{ area }}</option>{% endfor %}
+            </select>
+          </label>
+          <p class="field-help">Applying replaces care filters. Only the chosen area is sent for location lookup.</p>
+          <button class="button button-primary" type="submit">Apply filters</button>
+        </form>
+      </details>
       <form id="area-search-form" class="area-search" novalidate>
         <label for="area-search">Search an area in Pakistan</label>
         <div class="area-search-row">
-          <input id="area-search" name="q" type="search" maxlength="120" autocomplete="off" placeholder="Johar Town, Lahore">
-          <button class="button button-primary" type="submit">Search</button>
+          <input id="area-search" name="q" dir="auto" type="search" maxlength="120" autocomplete="off" placeholder="Johar Town, Lahore">
+          <button class="button button-primary" type="submit" aria-label="Search"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
         </div>
         <p id="area-search-status" class="field-help" role="status"></p>
         <div id="area-search-results" class="area-search-results" aria-live="polite"></div>
       </form>
       <div class="control-block">
         <h2 class="control-heading">What do you need?</h2>
+        {% if categories %}
+        <label class="field directory-select">Category
+          <select id="category-filter">
+            <option value="">All categories</option>
+            {% for category in categories %}<option value="{{ category.key }}">{{ category.label }}</option>{% endfor %}
+          </select>
+        </label>
+        {% endif %}
+        <script id="type-categories" type="application/json">{{ type_categories|tojson }}</script>
         <div id="type-chips" class="type-chips" role="group" aria-label="Place type"></div>
         <p id="types-status" class="field-help" role="status">Loading place types…</p>
+        {% if services or species %}
+        <details id="care-filters">
+          <summary>Animals &amp; services <span id="filter-count"></span></summary>
+          {% if species %}
+          <label class="field directory-select">Animal
+            <select id="species-filter">
+              <option value="">Any animal</option>
+              {% for animal in species %}<option value="{{ animal.key }}">{{ animal.label }}</option>{% endfor %}
+            </select>
+          </label>
+          {% endif %}
+          {% if services %}
+          <fieldset class="offering-row">
+            <legend>Match all selected services</legend>
+            {% for service in services %}
+              <label><input type="checkbox" name="service" value="{{ service.key }}"> {{ service.label }}</label>
+            {% endfor %}
+          </fieldset>
+          {% endif %}
+        </details>
+        {% endif %}
       </div>
       <div class="control-block">
         <h2 class="control-heading">Search radius</h2>
@@ -41,22 +123,39 @@
           <button class="button button-small radius-button" type="button" data-radius="20" aria-pressed="false">20 km</button>
         </div>
       </div>
+      <label class="field directory-select">Nearby order
+        <select id="nearby-sort">
+          <option value="distance">Nearest first</option>
+          <option value="hours">Scheduled open first, then distance</option>
+        </select>
+      </label>
       <div class="control-actions">
-        <button id="use-location" class="button button-primary" type="button">Use my location</button>
+        <button id="use-location" class="button button-primary" type="button"><svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 0v4m0 16v4M0 12h4m16 0h4"/></svg>Use my location</button>
         <button id="clear-map" class="button button-quiet" type="button">Clear</button>
       </div>
       <p id="search-status" class="map-status" role="status">Choose a point on the map to search.</p>
-      <div id="results" class="results-panel" aria-live="polite">
+      {% if config.get('SPONSORED_PLACEMENTS_ENABLED') %}
+        <aside id="sponsored-placement" aria-label="Sponsored placement" hidden></aside>
+      {% endif %}
+      <div id="results" class="results-panel" tabindex="-1" aria-live="polite">
         <div id="results-empty" class="empty-state compact-empty">
-          <h2>No search yet</h2>
-          <p class="muted">Your results will appear here after you choose a location.</p>
+          <h2>Nearby places</h2>
+          <p class="muted">Results will appear here.</p>
         </div>
+      </div>
       </div>
     </aside>
 
     <section class="map-section panel" aria-label="Nearby care map">
+      <div class="map-controls" role="group" aria-label="Map display mode">
+        <button class="button button-small mode-button is-selected" type="button" data-map-mode="2d" aria-pressed="true">2D</button>
+        <button class="button button-small mode-button" type="button" data-map-mode="3d" aria-pressed="false">3D</button>
+      </div>
       <div id="care-map" class="care-map" data-default-lat="30.3753" data-default-lng="69.3451" aria-label="Nearby care map"></div>
+      <button type="button" class="button" id="search-view" hidden>Search this area</button>
+      <p id="view-hint" role="status" hidden></p>
       <div id="map-message" class="map-message" role="status" hidden></div>
+      <p id="map-capability" role="status" hidden></p>
       <p class="map-attribution">{{ map_attribution|e }}</p>
       <div id="radius-label" class="radius-label" aria-live="polite">5 km radius</div>
     </section>

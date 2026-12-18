@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "reputation/forms.html" import pages %}
+{% block title %}Visit feedback · PetCare 360{% endblock %}
+{% block content %}
+<section class="panel review-card">
+  <p class="eyebrow">Moderation</p>
+  <h1>{{ 'All visit reviews' if show_all else 'Reports and appeals' }} · {{ rows.total }}</h1>
+  <p><a href="{{ url_for('reputation.queue', scope='open' if show_all else 'all') }}">{{ 'Open cases' if show_all else 'All visit reviews' }} →</a></p>
+  {% for entry in rows.items %}
+    <div class="owner-row provider-row">
+      <div class="owner-item">
+        <strong>{{ entry.appointment.place.name }}</strong>
+        <p class="muted">{{ 'Hidden' if entry.hidden else 'Not hidden' }}{% if entry.reported %} · Reported{% endif %}{% if entry.appeal == 'pending' %} · Appeal pending{% endif %}</p>
+      </div>
+      <a class="button button-small" href="{{ url_for('reputation.moderate', review_id=entry.id) }}">Inspect feedback</a>
+    </div>
+  {% else %}<p>No feedback to moderate.</p>{% endfor %}
+  {{ pages(rows) }}
+</section>
+{% endblock %}

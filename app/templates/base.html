@@ -6,14 +6,29 @@
   <title>{% block title %}PetCare 360 Map{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v=static_asset_version) }}">
   {% block head %}{% endblock %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/petcare.css', v=static_asset_version) }}">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="{{ url_for('admin.places') if current_admin else url_for('public.find_care') }}">PetCare 360 Map</a>
+    <a class="brand" aria-label="PetCare 360 Map" href="{{ url_for('admin.places') if current_admin else url_for('public.find_care') }}">
+      <svg width="38" height="38" viewBox="0 0 40 40" fill="white" aria-hidden="true">
+        <rect width="40" height="40" rx="13" fill="#007d72"/>
+        <ellipse cx="10" cy="17" rx="2.8" ry="3.9" transform="rotate(-26 10 17)"/>
+        <ellipse cx="16.5" cy="12" rx="2.9" ry="4"/><ellipse cx="24" cy="12" rx="2.9" ry="4"/>
+        <ellipse cx="30" cy="17" rx="2.8" ry="3.9" transform="rotate(26 30 17)"/>
+        <path d="M11 26Q20 10 29 26Q32 34 20 30Q8 34 11 26"/>
+      </svg>
+      <span>PetCare <b>360</b> Map</span>
+    </a>
     {% if current_admin %}
       <div class="topbar-actions">
         <nav class="admin-nav" aria-label="Admin navigation">
+          <a href="{{ url_for('public.find_care') }}">View map</a>
           <a href="{{ url_for('admin.places') }}">Places</a>
+          <a href="{{ url_for('admin.directory') }}">Directory</a>
+          {% if config.get("LOST_FOUND_ENABLED") %}<a href="{{ url_for('community.board') }}">Lost &amp; Found</a>{% endif %}
+          <a href="{{ url_for('providers.queue') }}">Reviews</a>
+          <a href="{{ url_for('reputation.queue') }}">Visit feedback</a>
           <a href="{{ url_for('admin.place_types') }}">Place types</a>
         </nav>
         <span class="admin-label">{{ current_admin.username|e }}</span>
@@ -21,6 +36,16 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button class="button button-quiet" type="submit">Sign out</button>
         </form>
+      </div>
+    {% else %}
+      <div class="visitor-tools">
+        <span class="region"><svg width="24" height="16" viewBox="0 0 24 16" aria-hidden="true"><path fill="#075538" d="M5 0H24V16H5Z"/><circle cx="14" cy="8" r="5" fill="white"/><circle cx="15.6" cy="6.6" r="4.5" fill="#075538"/><path fill="white" d="m17 3 .6 1.6h1.7l-1.4 1 .5 1.6-1.4-1-1.4 1 .5-1.6-1.4-1h1.7Z"/></svg>Pakistan</span>
+        {% block visitor_action %}<a href="{{ url_for('public.find_care') }}">Explore map</a>{% endblock %}
+        {% if current_owner %}
+          <a class="owner-link" href="{{ url_for('owners.dashboard') }}">My account</a>
+        {% elif request.blueprint == 'public' %}
+          <a class="owner-link" href="{{ url_for('owners.login') }}">Sign in</a>
+        {% endif %}
       </div>
     {% endif %}
   </header>
@@ -37,5 +62,9 @@
     {% block content %}{% endblock %}
   </main>
   {% block scripts %}{% endblock %}
+  {% if request.endpoint in ('public.find_care', 'public.place_detail') and not current_admin %}
+    <script type="module" src="{{ url_for('static', filename='js/metrics.js', v=static_asset_version) }}"
+            data-metrics-url="{{ url_for('analytics.events') }}" data-csrf="{{ csrf_token() }}"></script>
+  {% endif %}
 </body>
 </html>

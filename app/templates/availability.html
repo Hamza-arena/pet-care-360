@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Availability · {{ place.name }}{% endblock %}
+{% block content %}
+<section class="panel review-card">
+  <a class="return-link" href="{{ url_for('admin.places') if admin else url_for('providers.dashboard') }}">← {{ 'Places' if admin else 'Business portal' }}</a>
+  <p class="eyebrow">Availability · #{{ place.id }}</p>
+  <h1>{{ place.name }}</h1>
+  {% include "public/availability.html" %}
+  <section class="branch-info">
+    <h2>Emergency confirmation</h2>
+    {% if ready and status.capable and window %}
+      <p>{{ 'Confirm by phone with the branch before updating.' if admin else 'Check with your emergency team before updating.' }} This status covers all listed animals and expires after {{ window }} minutes.</p>
+      {% if not place.phone %}<p>Add a contact number for this branch to appear in emergency searches.</p>{% endif %}
+      <form method="post" class="portal-actions">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button button-primary" name="action" value="available">Accepting emergencies</button>
+        <button class="button" name="action" value="unavailable">Currently unavailable</button>
+        <button class="button" name="action" value="clear">Withdraw confirmation</button>
+      </form>
+    {% else %}
+      <p>Confirmations require a published branch with a pin, an enabled emergency service and an active confirmation window.</p>
+    {% endif %}
+  </section>
+  {% if admin %}
+  <form method="post" class="stack-form branch-info">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h2>Verified weekly hours</h2>
+    {% if error %}<p role="alert" class="field-error">{{ error }}</p>{% endif %}
+    {% if place.opening_hours %}<p>Original hours · {{ place.opening_hours }}</p>{% endif %}
+    <div class="field">
+      <label for="zone">Local time zone</label>
+      <input id="zone" name="zone" required maxlength="80" value="{{ request.form.get('zone', record.zone if record else 'Asia/Karachi') }}">
+    </div>
+    <p class="muted">Enter 09:00-13:00, 14:00-18:00 for split shifts, 20:00-03:00 for overnight or 00:00-24:00 for all day. Enter closed for a day off. Leave unknown days blank.</p>
+    <div class="hours-grid">
+    {% for day in days %}
+      <div class="field">
+        <label for="{{ day }}">{{ day }}</label>
+        <input name="{{ day }}" id="{{ day }}" maxlength="160" placeholder="Unknown" value="{{ request.form.get(day, record.weekly.get(loop.index0|string)|display_hours if record else '') }}">
+      </div>
+    {% endfor %}
+    </div>
+    <div class="field">
+      <label for="special">Special hours and closures</label>
+      <textarea name="special" id="special" rows="4" maxlength="8000" placeholder="2026-12-25 closed&#10;2026-12-31 09:00-13:00">{% if error %}{{ request.form.get('special','') }}{% elif record %}{% for day, rows in record.special|dictsort %}{{ day }} {{ rows|display_hours }}{{ '\n' }}{% endfor %}{% endif %}</textarea>
+      <p class="field-help">One date per line. Each date replaces regular hours and any shift carried over from the night before.</p>
+    </div>
+    <h2>Emergency service</h2>
+    <label class="check"><input name="capable" type="checkbox" value="yes" {% if (request.form.get('capable') if error else record and record.emergency_capable) %}checked{% endif %}> Branch provides emergency care</label>
+    <fieldset class="offering-row">
+      <legend>Animals supported in emergencies</legend>
+      {% set selected = request.form.getlist('animal') if error else record.animals if record else [] %}
+      {% for key, label in labels.items() %}
+        <label><input type="checkbox" name="animal" value="{{ key }}" {% if key in selected %}checked{% endif %}> {{ label }}</label>
+      {% else %}Add animal types in Directory first.{% endfor %}
+    </fieldset>
+    <p class="muted">Changing emergency coverage clears the current confirmation. Save settings before confirming capacity.</p>
+    <button class="button button-primary" name="action" value="settings">Save settings</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/availability.js', v=static_asset_version) }}"></script>{% endblock %}

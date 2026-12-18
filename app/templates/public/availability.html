@@ -1,0 +1,16 @@
+<div class="care-status" data-checked="{{ status.checked_at }}">
+  <span class="status {{ 'status-live' if status.hours == 'Open' }}" data-hours>Regular hours · {{ status.hours }}</span>
+  {% if status.capable %}
+    <strong class="capacity {{ 'confirmed' if status.emergency == 'Available' }}"
+            {% if status.emergency != 'Unknown' %}data-expires="{{ status.expires_at }}"{% endif %}>
+      Emergency · {{ status.emergency }}
+    </strong>
+    <div class="muted">
+      {% for key in status.animals %}{{ labels.get(key, key) }}{{ ', ' if not loop.last }}{% endfor %}
+      {% if status.confirmed_at %}
+        <br>Last confirmed {{ status.confirmed_at|branch_time(status.zone) }} · {{ status.source }}
+        <br>Expires {{ status.expires_at|branch_time(status.zone) }}
+      {% else %}<br>No recent confirmation{% endif %}
+    </div>
+  {% endif %}
+</div>

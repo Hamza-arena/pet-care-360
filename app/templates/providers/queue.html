@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Reviews · PetCare 360 Map{% endblock %}
+{% block content %}
+<section class="panel review-card">
+  <p class="eyebrow">Administration</p>
+  <h1>{{ 'Decision history' if history else 'Pending reviews' }} <span class="status">{{ rows.total }}</span></h1>
+  <p><a href="{{ url_for('providers.queue', status='pending' if history else 'history') }}">{{ 'Pending reviews' if history else 'Decision history' }} →</a></p>
+  {% for item in rows.items %}
+    <div class="owner-row provider-row">
+      <div class="owner-item"><strong>#{{ item.id }} · {{ item.kind|title }}</strong>
+        <p class="muted">{{ item.proposal.name or (item.original or {}).get('name', '') }}{% if item.place_id %} · Branch #{{ item.place_id }}{% endif %} · {{ item.created_at.strftime('%d %b %Y') }}</p>
+      </div>
+      <span class="status">{{ item.status|title }}</span>
+      <a class="button button-small" href="{{ url_for('providers.review', item_id=item.id) }}">Review #{{ item.id }}</a>
+    </div>
+  {% else %}<p class="muted">No requests here.</p>{% endfor %}
+  <div class="portal-actions">
+    {% for n in rows.iter_pages() %}{% if n %}<a href="{{ url_for('providers.queue', page=n, status='history' if history else 'pending') }}">{{ n }}</a>{% else %}…{% endif %}{% endfor %}
+  </div>
+</section>
+{% endblock %}

@@ -1,8 +1,34 @@
 import os
+import secrets
 from pathlib import Path
+
+from dotenv import load_dotenv
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
+
+
+def configure_secret(config):
+    default = "testing" if config["TESTING"] else "production"
+    environment = config.get("APP_ENV", default).strip().lower()
+    if environment not in {"production", "development", "testing"}:
+        raise RuntimeError("APP_ENV must be production, development or testing.")
+    if environment == "testing" and not config["TESTING"]:
+        raise RuntimeError("APP_ENV=testing requires a testing application.")
+
+    key = config.get("SECRET_KEY") or ""
+    if key.strip().lower() in {
+        "",
+        "development-only-change-me",
+        "replace-with-a-long-random-secret",
+        "changeme",
+        "change-me",
+    }:
+        if environment in {"development", "testing"}:
+            config["SECRET_KEY"] = secrets.token_hex(32)
+        else:
+            raise RuntimeError("Set a random SECRET_KEY before starting production.")
 
 
 def _database_url():
@@ -15,7 +41,8 @@ def _database_url():
 
 
 class Config:
-    SECRET_KEY = os.getenv("SECRET_KEY") or "development-only-change-me"
+    APP_ENV = os.getenv("APP_ENV", "production")
+    SECRET_KEY = os.getenv("SECRET_KEY")
     SQLALCHEMY_DATABASE_URI = _database_url()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
@@ -36,6 +63,10 @@ class Config:
         "Map data © OpenStreetMap contributors · Map style © MapTiler",
     )
     HIGHLIGHT_COUNT = max(1, int(os.getenv("HIGHLIGHT_COUNT", "3")))
+    SPONSORED_PLACEMENTS_ENABLED = os.getenv("SPONSORED_PLACEMENTS_ENABLED", "0") == "1"
+    LOST_FOUND_ENABLED = os.getenv("LOST_FOUND_ENABLED", "0") == "1"
+    SEARCH_AI_ENABLED = False
+    EMERGENCY_FRESHNESS_MINUTES = int(os.getenv("EMERGENCY_FRESHNESS_MINUTES", "30"))
     STATIC_ASSET_VERSION = os.getenv("STATIC_ASSET_VERSION", "dev")
 
     GEOCODER_PROVIDER = os.getenv("GEOCODER_PROVIDER", "nominatim")
@@ -51,3 +82,4 @@ class Config:
 
     LOGIN_MAX_FAILURES = 5
     LOGIN_WINDOW_SECONDS = 900
+    OWNER_SESSION_SECONDS = 12 * 60 * 60

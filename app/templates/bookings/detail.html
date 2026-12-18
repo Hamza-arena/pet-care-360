@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "bookings/forms.html" import badge, token, times with context %}
+{% block title %}Appointment · {{ row.place.name }}{% endblock %}
+{% block content %}
+<section class="panel review-card">
+  <a class="return-link" href="{{ url_for('bookings.appointments') }}">← My appointments</a>
+  <p class="eyebrow">Reference {{ row.id[:10] }}</p>
+  <h1>{{ row.place.name }}</h1>
+  {% if reviewable %}
+    <a class="button button-primary" href="{{ url_for('reputation.author', reference=row.id) }}">Review this visit</a>
+  {% endif %}
+  <div class="portal-actions">{{ badge(row) }} <strong>{{ row.starts_at|branch_time(zone) }}</strong></div>
+  {% if row.state == 'pending' %}
+    <p class="flash">Waiting for the clinic to confirm {{ {'cancel':'cancellation', 'reschedule':'a time change', 'book':'your request'}.get(row.pending_action, 'the latest status') }}.
+      {% if row.pending_action == 'reschedule' %}Requested time · {{ row.target_start|branch_time(zone) }}.{% endif %}
+      {% if row.pending_action != 'book' %}Your original appointment may still apply.{% endif %}
+    </p>
+  {% endif %}
+  {% if row.mode == 'connected' and row.state in ('pending','confirmed') %}
+    <form class="portal-actions" method="post">
+      {{ token() }}
+      <button class="button" name="action" value="sync">Check clinic status</button>
+    </form>
+  {% endif %}
+  {% if editable %}
+    <details class="branch-info">
+      <summary>Reschedule</summary>
+      {{ times(starts, zone, row.mode, row) }}
+    </details>
+    <details class="branch-info">
+      <summary>Cancel appointment</summary>
+      <form method="post" class="portal-actions">
+        {{ token(row) }}
+        <button class="button button-danger" name="action" value="cancel">{{ 'Request cancellation' if row.mode == 'connected' else 'Confirm cancellation' }}</button>
+      </form>
+    </details>
+  {% endif %}
+  <section class="branch-info">
+    <h2>Appointment history</h2>
+    {% for item in history %}
+      <div class="booking-record">
+        <strong>{{ item.action|replace('_',' ')|title }} · {{ item.state|replace('_',' ')|title }}</strong>
+        <span>{{ item.starts_at|branch_time(zone) }}</span>
+        <small class="muted">Recorded {{ item.created_at.strftime('%d %b %Y, %H:%M') }} UTC</small>
+      </div>
+    {% endfor %}
+  </section>
+</section>
+{% endblock %}

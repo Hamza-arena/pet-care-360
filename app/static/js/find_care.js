@@ -1,7 +1,9 @@
+import { bindPhraseSearch } from "./phrase_search.js";
+import { attachArrival, cameraTime, conservePower } from "./arrival_layer.js";
 import {
-  ALLOWED_RADII_KM,
+  parseBounds,
+  appendFilters,
   clearState,
-  createInitialState,
   createRequestCoordinator,
   nearbyQuery,
   nextRadius,
@@ -23,12 +25,47 @@ import {
 } from "./find_care_render.js";
 import { installStyleImageFallback } from "./maplibre_helpers.js";
 
+import { groupPins, setupPanel } from "./discovery.js";
+
 const page = document.querySelector(".find-care-page");
 if (page) {
   const mapContainer = document.getElementById("care-map");
   const mapMessage = document.getElementById("map-message");
+  const capability = document.getElementById("map-capability");
+  const network = document.getElementById("network-status");
+  const lightMode = conservePower(navigator);
+  const threeD = page.querySelector('[data-map-mode="3d"]');
+  const modes = page.querySelectorAll("[data-map-mode]");
   const searchStatus = document.getElementById("search-status");
   const resultsContainer = document.getElementById("results");
+  const placement = document.getElementById("sponsored-placement");
+  let placementTimer;
+  let placementExpiry = 0;
+
+  function renderSponsored(entry) {
+    if (!placement) return;
+    clearTimeout(placementTimer);
+    placement.hidden = true;
+    placement.replaceChildren();
+    placementExpiry = 0;
+    if (!entry?.place || !(entry.seconds_left > 0)) return;
+    const label = document.createElement("strong");
+    label.textContent = "Sponsored";
+    const card = createPlaceCard(document, entry.place, { onSelect: openPlaceDetails });
+    placement.append(label, card);
+    placement.hidden = false;
+    placementExpiry = Date.now() + entry.seconds_left * 1000;
+    checkPlacement();
+  }
+  function checkPlacement() {
+    if (!placementExpiry) return;
+    const remaining = placementExpiry - Date.now();
+    if (remaining <= 0) return renderSponsored(null);
+    clearTimeout(placementTimer);
+    placementTimer = setTimeout(checkPlacement, Math.min(2147483647, remaining));
+  }
+  window.addEventListener("pageshow", checkPlacement);
+  document.addEventListener("visibilitychange", checkPlacement);
   const typesContainer = document.getElementById("type-chips");
   const typesStatus = document.getElementById("types-status");
   const areaSearchForm = document.getElementById("area-search-form");
@@ -44,7 +81,24 @@ if (page) {
   const typesUrl = page.dataset.placeTypesUrl;
   const geocodeUrl = page.dataset.geocodeUrl;
 
-  let state = stateFromUrl(window.location.href);
+  const layout = page.querySelector(".find-care-layout");
+  const defaults = { radius: Number(layout.dataset.radiusDefault), listView: layout.dataset.viewDefault === "list" };
+  let state = stateFromUrl(window.location.href, defaults);
+  const categorySelect = document.getElementById("category-filter");
+  const speciesSelect = document.getElementById("species-filter");
+  const nearbySort = document.getElementById("nearby-sort");
+  const serviceInputs = [...page.querySelectorAll('input[name="service"]')];
+  const typeCategories = JSON.parse(document.getElementById("type-categories").textContent);
+  const careFilters = document.getElementById("care-filters");
+
+  function validKey(select, key) {
+    return select && [...select.options].some(o => o.value === key) ? key : "";
+  }
+  state.category = validKey(categorySelect, state.category);
+  state.species = validKey(speciesSelect, state.species);
+  state.services = state.services.filter(key => serviceInputs.some(i => i.value === key)).slice(0, 12);
+  if (state.category && typeCategories[state.type] !== state.category) state.type = "";
+  if (careFilters) careFilters.open = Boolean(state.species || state.services.length);
   let map = null;
   let mapReady = false;
   let buildingsAdded = false;
@@ -52,6 +106,24 @@ if (page) {
   let searchMarker = null;
   let placeMarkers = [];
   let popup = null;
+  let selectedId = null;
+  let gpsVersion = 0;
+  const searchViewButton = document.getElementById("search-view");
+  const viewHint = document.getElementById("view-hint");
+  const panel = setupPanel(layout, list => {
+    if (Boolean(state.listView) === list) return;
+    state.listView = list;
+    syncUrl();
+    popup?.remove();
+    if (!list && mapReady) {
+      map.resize();
+      restoreBounds();
+      renderMapResults(state.results);
+    }
+    if (state.results.length) renderResults(state.results, state.total);
+  });
+  panel.setView(Boolean(state.listView), false);
+  searchViewButton.addEventListener("click", searchView);
   let debounceTimer = null;
   let typesController = null;
   const nearbyRequests = createRequestCoordinator();
@@ -66,6 +138,26 @@ if (page) {
     mapMessage.textContent = message;
     mapMessage.hidden = !message;
   }
+
+  function updateNetwork() {
+    network.hidden = navigator.onLine;
+    network.textContent = navigator.onLine ? "" : "Offline · Results may be outdated. Reconnect and search again.";
+    if (!navigator.onLine) {
+      nearbyRequests.cancel();
+      window.clearTimeout(debounceTimer);
+      popup?.remove();
+      panel.setSheet("half");
+      panel.scrollToTop();
+      renderSponsored(null);
+      setSearchStatus("Offline. Reconnect to refresh the map.", true);
+    } else if (state.lat != null || state.bounds) {
+      scheduleSearch();
+    } else {
+      setSearchStatus("Back online. Choose a location to search.");
+    }
+  }
+  window.addEventListener("offline", updateNetwork);
+  window.addEventListener("online", updateNetwork);
 
   function setAreaSearchStatus(message, isError = false) {
     areaSearchStatus.textContent = message;
@@ -85,19 +177,35 @@ if (page) {
   }
 
   function syncUrl() {
-    const nextUrl = stateToUrl(state, window.location.href);
+    const nextUrl = stateToUrl(state, window.location.href, defaults);
     window.history.replaceState({}, "", nextUrl);
   }
 
   function renderControls() {
-    applyRadiusSelection(document, state.radius);
+    nearbySort.disabled = Boolean(state.bounds);
+    nearbySort.value = state.sort || "distance";
+    if (categorySelect) categorySelect.value = state.category || "";
+    if (speciesSelect) speciesSelect.value = state.species || "";
+    for (const input of serviceInputs) {
+      input.checked = Boolean(state.services?.includes(input.value));
+      input.disabled = !input.checked && state.services?.length >= 12;
+    }
+    if (careFilters) {
+      const count = (state.species ? 1 : 0) + (state.services?.length || 0);
+      document.getElementById("filter-count").textContent = count ? `(${count})` : "";
+    }
+    typesContainer.querySelectorAll("[data-type]").forEach(button => {
+      const key = button.dataset.type;
+      button.hidden = Boolean(key && state.category && typeCategories[key] !== state.category);
+    });
+    applyRadiusSelection(document, state.bounds ? null : state.radius);
     applyTypeSelection(document, state.type);
     document.querySelectorAll("[data-map-mode]").forEach((button) => {
       const selected = button.dataset.mapMode === state.mapMode;
       button.classList.toggle("is-selected", selected);
       button.setAttribute("aria-pressed", String(selected));
     });
-    radiusLabel.textContent = `${state.radius} km radius`;
+    radiusLabel.textContent = state.bounds ? "Map area" : `${state.radius} km radius`;
   }
 
   function createCircle(center, radiusKm, pointCount = 64) {
@@ -148,12 +256,7 @@ if (page) {
   }
 
   function removeMapObjects() {
-    placeMarkers.forEach(({ marker }) => marker.remove());
-    placeMarkers = [];
-    if (popup) {
-      popup.remove();
-      popup = null;
-    }
+    clearPins();
     if (userMarker) {
       userMarker.remove();
       userMarker = null;
@@ -194,18 +297,34 @@ if (page) {
     updateRadiusCircle();
   }
 
-  function openPlace(place) {
+  function showPreview(place) {
     if (!mapReady) return;
-    if (popup) popup.remove();
-    const popupContent = createPlaceCard(document, place, {
-      onSelect: openPlaceDetails,
-      onHighlight: highlightPlace,
-    });
-    popup = new maplibregl.Popup({ closeButton: true, closeOnClick: true })
+    popup?.remove();
+    selectedId = place.id;
+    if (!state.showAll && state.results.indexOf(place) >= highlightCount) {
+      state.showAll = true;
+      renderResults(state.results, state.total);
+    }
+    const selectedCard = resultsContainer.querySelector(`[data-place-id="${Number(place.id)}"]`);
+    selectedCard?.classList.add("is-current");
+    if (panel.mobile.matches) panel.setSheet("collapsed");
+    else if (selectedCard) panel.reveal(selectedCard);
+    map.resize();
+    const content = createPlaceCard(document, place, { onSelect: openPlaceDetails });
+    const detach = attachArrival(map, place, content, layout.dataset.arrivalUrl);
+    popup = new maplibregl.Popup({ offset: 23, maxWidth: "270px", closeOnClick: true })
       .setLngLat([place.lng, place.lat])
-      .setDOMContent(popupContent)
+      .setDOMContent(content)
+      .on("close", () => {
+        detach();
+        selectedCard?.classList.remove("is-current");
+        selectedId = null;
+        highlightPlace(place, false);
+        popup = null;
+      })
       .addTo(map);
-    map.easeTo({ center: [place.lng, place.lat], zoom: Math.max(map.getZoom(), 13), duration: 350 });
+    highlightPlace(place, true);
+    map.easeTo({ center: [place.lng, place.lat], zoom: Math.max(map.getZoom(), 14), duration: cameraTime(300) });
   }
 
   function openPlaceDetails(place) {
@@ -213,46 +332,151 @@ if (page) {
   }
 
   function highlightPlace(place, highlighted) {
-    const match = placeMarkers.find(({ place: markerPlace }) => markerPlace.id === place.id);
-    if (match) match.marker.getElement().classList.toggle("is-highlighted", highlighted);
+    const match = placeMarkers.find(group => group.places.some(item => item.id === place.id));
+    match?.marker.getElement().classList.toggle("is-highlighted",
+      highlighted || match.places.some(item => item.id === selectedId));
+  }
+
+  function openCluster(places) {
+    popup?.remove();
+    const first = places[0];
+    const separate = places.some(p => p.lat !== first.lat || p.lng !== first.lng);
+    if (separate && map.getZoom() < map.getMaxZoom() - 0.1) {
+      const bounds = new maplibregl.LngLatBounds();
+      places.forEach(p => bounds.extend([p.lng, p.lat]));
+      map.fitBounds(bounds, { padding: 34, duration: cameraTime(350) });
+      return;
+    }
+    const menu = document.createElement("div");
+    menu.className = "cluster-options";
+    for (const place of places) {
+      const choice = document.createElement("button");
+      choice.type = "button";
+      choice.textContent = place.name;
+      choice.addEventListener("click", () => showPreview(place));
+      menu.append(choice);
+    }
+    popup = new maplibregl.Popup({ offset: 22 })
+      .setLngLat([first.lng, first.lat]).setDOMContent(menu).addTo(map);
+  }
+
+  function drawPins() {
+    if (!mapReady || state.listView) return;
+    const groups = groupPins(state.results, coords => map.project(coords));
+    const previous = new Map(placeMarkers.map(item => [item.key, item]));
+    placeMarkers = groups.map(({ places }) => {
+      const key = places.map(p => p.id).join(",");
+      const existing = previous.get(key);
+      if (existing) {
+        previous.delete(key);
+        return existing;
+      }
+      const place = places[0];
+      const clustered = places.length > 1;
+      const element = clustered ? document.createElement("button") : createPlaceMarkerElement(document, place);
+      if (clustered) {
+        element.type = "button";
+        element.className = "place-cluster";
+        element.textContent = String(places.length);
+        element.setAttribute("aria-label", `Explore ${places.length} places`);
+      }
+      element.classList.toggle("is-highlighted", places.some(p => p.id === selectedId));
+      element.addEventListener("click", event => {
+        event.stopPropagation();
+        if (clustered) openCluster(places);
+        else showPreview(place);
+      });
+      // MapLibre assigns a generic label during addTo. Restore the specific action.
+      const label = element.getAttribute("aria-label");
+      const marker = new maplibregl.Marker({ element }).setLngLat([place.lng, place.lat]).addTo(map);
+      element.setAttribute("aria-label", label);
+      return { key, marker, places };
+    });
+    previous.forEach(({ marker }) => marker.remove());
+  }
+
+  function clearPins() {
+    popup?.remove();
+    placeMarkers.forEach(({ marker }) => marker.remove());
+    placeMarkers = [];
   }
 
   function renderMapResults(results) {
-    if (!mapReady) return;
-    placeMarkers.forEach(({ marker }) => marker.remove());
-    placeMarkers = [];
-    results.forEach((place) => {
-      const markerElement = createPlaceMarkerElement(document, place);
-      const marker = new maplibregl.Marker({ element: markerElement })
-        .setLngLat([place.lng, place.lat])
-        .addTo(map);
-      markerElement.addEventListener("click", (event) => {
-        event.stopPropagation();
-        openPlace(place);
-      });
-      markerElement.addEventListener("mouseenter", () => highlightPlace(place, true));
-      markerElement.addEventListener("mouseleave", () => highlightPlace(place, false));
-      placeMarkers.push({ marker, place });
-    });
+    if (!mapReady || state.listView) return;
+    drawPins();
+    if (state.bounds) return;
     if (results.length === 1) {
-      map.easeTo({ center: [results[0].lng, results[0].lat], zoom: 14, duration: 350 });
+      map.easeTo({ center: [results[0].lng, results[0].lat], zoom: 14, duration: cameraTime(350) });
     } else if (results.length > 1) {
       const bounds = new maplibregl.LngLatBounds();
-      results.forEach((place) => bounds.extend([place.lng, place.lat]));
-      map.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: 450 });
+      results.forEach(place => bounds.extend([place.lng, place.lat]));
+      map.fitBounds(bounds, { padding: 36, maxZoom: 14, duration: cameraTime(450) });
+    } else if (state.lat != null) {
+      map.easeTo({ center: [state.lng, state.lat], zoom: 11, duration: cameraTime(300) });
+    }
+  }
+
+  function restoreBounds() {
+    if (!state.bounds || !mapReady || state.listView) return;
+    const { west, south, east, north } = state.bounds;
+    map.fitBounds([[west, south], [east, north]], { duration: 0 });
+  }
+
+  function searchView() {
+    if (!mapReady) return;
+    const bounds = parseBounds(map.getBounds().toArray().flat());
+    viewHint.hidden = Boolean(bounds);
+    if (!bounds) {
+      viewHint.textContent = "Zoom in to search a smaller area.";
+      return;
+    }
+    cancelLocation();
+    removeMapObjects();
+    areaSearchInput.value = "";
+    state = { ...state, lat: null, lng: null, originSource: null, bounds };
+    renderControls();
+    syncUrl();
+    scheduleSearch();
+  }
+
+  function chooseRadius(radius) {
+    state = setRadius(state, radius);
+    if (state.bounds) {
+      const { west, south, east, north } = state.bounds;
+      selectOrigin((north + south) / 2, (west + east) / 2);
+      return;
+    }
+    renderControls();
+    syncUrl();
+    updateRadiusCircle();
+    if (state.lat != null) scheduleSearch();
+  }
+
+  function appendPager(total) {
+    const start = state.offset || 0;
+    for (const [label, offset] of [["Previous page", start - 100], ["Next page", start + 100]]) {
+      if (offset < 0 || offset >= total) continue;
+      const button = document.createElement("button");
+      button.className = "button button-quiet";
+      button.type = "button";
+      button.textContent = label;
+      button.addEventListener("click", () => scheduleSearch(offset, true));
+      resultsContainer.append(button);
     }
   }
 
   function renderResults(results, totalCount) {
     resultsContainer.replaceChildren();
+    if (!results.length) renderSponsored(null);
+    panel.jump.textContent = totalCount ? `${totalCount} place${totalCount === 1 ? "" : "s"}` : "Search filters";
     if (!results.length) {
       const empty = document.createElement("div");
       empty.className = "empty-state compact-empty";
       const heading = document.createElement("h2");
-      heading.textContent = state.lat == null ? "No search yet" : "No places found nearby";
+      heading.textContent = state.bounds ? "No places in this area" : state.lat == null ? "No search yet" : "No places found nearby";
       const message = document.createElement("p");
       message.className = "muted";
-      message.textContent = state.lat == null
+      message.textContent = state.bounds ? "Move the map or try another service." : state.lat == null
         ? "Your results will appear here after you choose a location."
         : state.radius === 20
           ? "No places found within 20 km. Try a different location or type."
@@ -264,15 +488,22 @@ if (page) {
     }
     const summary = document.createElement("p");
     summary.className = "results-summary";
-    summary.textContent = `${totalCount} place${totalCount === 1 ? "" : "s"} found`;
+    const start = state.offset || 0;
+    summary.textContent = totalCount > results.length
+      ? `${start + 1}–${start + results.length} of ${totalCount} places${state.listView ? "" : " · Pins for this page"}`
+      : `${totalCount} place${totalCount === 1 ? "" : "s"} found`;
     resultsContainer.append(summary);
     const visibleResults = visibleResultsForPanel(results);
     visibleResults.forEach((place, index) => resultsContainer.append(createPlaceCard(document, place, {
       highlighted: index < highlightCount,
       onSelect: openPlaceDetails,
       onHighlight: highlightPlace,
+      onMap: mapReady ? selected => {
+        if (state.listView) panel.setView(false);
+        showPreview(selected);
+      } : null,
     })));
-    if (!state.showAll && results.length > highlightCount) {
+    if (!state.listView && !state.showAll && results.length > highlightCount) {
       const showMore = document.createElement("button");
       showMore.type = "button";
       showMore.className = "button button-quiet show-more-button";
@@ -283,6 +514,7 @@ if (page) {
       });
       resultsContainer.append(showMore);
     }
+    appendPager(totalCount);
     appendRadiusSuggestion(resultsContainer, totalCount);
   }
 
@@ -298,62 +530,91 @@ if (page) {
     button.type = "button";
     button.className = "button button-small button-quiet";
     button.textContent = `Search within ${suggestedRadius} km`;
-    button.addEventListener("click", () => {
-      state = setRadius(state, suggestedRadius);
-      renderControls();
-      updateRadiusCircle();
-      syncUrl();
-      scheduleSearch();
-    });
+    button.addEventListener("click", () => chooseRadius(suggestedRadius));
     suggestion.append(text, button);
     container.append(suggestion);
   }
 
   function visibleResultsForPanel(results) {
-    return state.showAll ? results : results.slice(0, highlightCount);
+    return state.listView || state.showAll ? results : results.slice(0, highlightCount);
   }
 
-  async function searchNearby() {
-    if (state.lat == null || state.lng == null) {
-      renderResults([], 0);
-      return;
-    }
+  async function searchNearby(reveal = false) {
     const request = nearbyRequests.start();
-    state = { ...state, loading: true, error: "" };
-    syncUrl();
-    setSearchStatus("Searching nearby…");
+    const params = state.bounds ? new URLSearchParams(state.bounds) : nearbyQuery(state);
+    if (state.bounds) appendFilters(params, state);
+    if (state.offset) params.set("offset", String(state.offset));
+    if (placement) params.set("include_sponsored", "1");
+    const url = state.bounds ? layout.dataset.viewportUrl : nearbyUrl;
     try {
-      const response = await fetch(`${nearbyUrl}?${nearbyQuery(state).toString()}`, { signal: request.signal });
+      const response = await fetch(`${url}?${params}`, { signal: request.signal });
       const payload = await response.json();
       if (!request.isCurrent()) return;
-      if (!response.ok) throw new Error(payload?.error?.message || "Nearby search failed.");
-      state = { ...state, loading: false, showAll: false, results: Array.isArray(payload.results) ? payload.results : [] };
-      renderResults(state.results, Number(payload.total_count || 0));
+      if (!response.ok) throw new Error(payload?.error?.message || "Search unavailable.");
+      const total = Number(payload.total_count);
+      if (!payload.results.length && state.offset > 0) {
+        scheduleSearch();
+        return;
+      }
+      state = { ...state, loading: false, showAll: false, results: payload.results, total };
+      renderSponsored(payload.sponsored);
+      renderResults(state.results, total);
       renderMapResults(state.results);
-      setSearchStatus(state.results.length ? "Results updated." : "No places found nearby.");
+      setSearchStatus(state.bounds ? "Map area · Sorted by name" : state.sort === "hours"
+        ? "Scheduled open, unknown, closed · Call to confirm" : "Nearby · Straight-line distance");
+      if (reveal) panel.reveal(resultsContainer.firstElementChild);
     } catch (error) {
       if (error.name === "AbortError" || !request.isCurrent()) return;
       state = { ...state, loading: false, error: error.message };
-      renderResults([], 0);
-      setSearchStatus(error.message || "Nearby search failed.", true);
+      panel.jump.textContent = "Search filters";
+      setSearchStatus("Search failed. Check your connection and try again.", true);
+      const retry = document.createElement("button");
+      retry.className = "button";
+      retry.type = "button";
+      retry.textContent = "Retry search";
+      retry.addEventListener("click", () => scheduleSearch(state.offset, true));
+      resultsContainer.replaceChildren(retry);
+      panel.reveal(retry);
     } finally {
       request.finish();
     }
   }
 
-  function scheduleSearch() {
+  function scheduleSearch(offset = 0, reveal = false) {
+    if (!navigator.onLine) {
+      setSearchStatus("Offline. Reconnect to refresh the map.", true);
+      return;
+    }
     nearbyRequests.cancel();
+    renderSponsored(null);
     window.clearTimeout(debounceTimer);
-    debounceTimer = window.setTimeout(() => searchNearby(), 250);
+    clearPins();
+    state = { ...state, offset, loading: true, error: "", results: [], total: 0 };
+    resultsContainer.replaceChildren();
+    panel.jump.textContent = "Searching…";
+    setSearchStatus("Searching…");
+    syncUrl();
+    debounceTimer = window.setTimeout(() => searchNearby(reveal), 250);
+  }
+
+  function cancelLocation() {
+    gpsVersion++;
+    geocodeRequests.cancel();
+    state = { ...state, searchMatches: [], searchLoading: false };
+    renderAreaSearchResults();
+    setAreaSearchStatus("");
   }
 
   function selectOrigin(lat, lng, source = "user") {
+    cancelLocation();
+    if (source !== "search") areaSearchInput.value = "";
     const next = setOrigin(state, lat, lng);
     if (next.lat == null) {
       setSearchStatus("That map point is not a valid coordinate.", true);
       return;
     }
     state = { ...next, originSource: source };
+    renderControls();
     syncUrl();
     if (source === "search") {
       if (userMarker) {
@@ -361,7 +622,7 @@ if (page) {
         userMarker = null;
       }
       updateSearchMarker();
-      if (mapReady) map.easeTo({ center: [state.lng, state.lat], zoom: 11, duration: 350 });
+      if (mapReady) map.easeTo({ center: [state.lng, state.lat], zoom: 11, duration: cameraTime(350) });
     } else {
       if (searchMarker) {
         searchMarker.remove();
@@ -376,13 +637,13 @@ if (page) {
   function selectSearchMatch(match) {
     state = { ...state, searchMatches: [], searchError: "", searchLoading: false };
     renderAreaSearchResults();
-    setAreaSearchStatus(`Searching near ${match.label}…`);
     selectOrigin(match.lat, match.lng, "search");
+    setAreaSearchStatus(`Near ${match.label}`);
   }
 
   async function searchArea(event) {
     event.preventDefault();
-    geocodeRequests.cancel();
+    cancelLocation();
     const request = geocodeRequests.start();
     state = {
       ...state,
@@ -419,10 +680,14 @@ if (page) {
   }
 
   function clearAll() {
+    resetPhrase();
     nearbyRequests.cancel();
-    geocodeRequests.cancel();
+    cancelLocation();
+    viewHint.hidden = true;
+    panel.setView(defaults.listView, false);
+    panel.scrollToTop();
     window.clearTimeout(debounceTimer);
-    state = clearState();
+    state = { ...clearState(), ...defaults };
     removeMapObjects();
     renderControls();
     renderResults([], 0);
@@ -431,7 +696,12 @@ if (page) {
     setAreaSearchStatus("");
     window.history.replaceState({}, "", window.location.pathname);
     setSearchStatus("Choose a point on the map to search.");
-    if (mapReady) map.easeTo({ center: defaultCenter, zoom: 5.2, pitch: 0, bearing: 0, duration: 350 });
+    if (mapReady) {
+      map.resize();
+      if (buildingsAdded) map.setLayoutProperty("care-3d-buildings", "visibility", "none");
+      capability.hidden = !lightMode;
+      map.easeTo({ center: defaultCenter, zoom: 5.2, pitch: 0, bearing: 0, duration: cameraTime(350) });
+    }
   }
 
   function addBuildingsIfSupported() {
@@ -447,32 +717,50 @@ if (page) {
         minzoom: 14,
         paint: {
           "fill-extrusion-color": "#b7c8bb",
-          "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6],
-          "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+          "fill-extrusion-height": ["to-number", ["get", "render_height"], 0],
+          "fill-extrusion-base": ["to-number", ["get", "render_min_height"], 0],
           "fill-extrusion-opacity": 0.75,
         },
       });
-      buildingsAdded = true;
+      buildingsAdded = Boolean(map.getLayer("care-3d-buildings"));
     } catch (error) {
       // A style without compatible building data is valid; 3D remains optional.
     }
   }
 
   function setMapMode(mode) {
+    if (!mapReady || (mode === "3d" && lightMode)) return;
     state = { ...state, mapMode: mode === "3d" ? "3d" : "2d" };
     renderControls();
-    if (!mapReady) return;
-    map.easeTo({ pitch: state.mapMode === "3d" ? 50 : 0, bearing: state.mapMode === "3d" ? -15 : 0, duration: 450 });
+    map.easeTo({ pitch: state.mapMode === "3d" ? 50 : 0, bearing: state.mapMode === "3d" ? -15 : 0, duration: cameraTime(450) });
     if (state.mapMode === "3d") addBuildingsIfSupported();
+    if (buildingsAdded) map.setLayoutProperty("care-3d-buildings", "visibility", state.mapMode === "3d" ? "visible" : "none");
+    if (!lightMode) {
+      capability.hidden = state.mapMode !== "3d" || buildingsAdded;
+      capability.textContent = "Tilt only · No 3D building layer. Choose 2D for a flat map.";
+    }
+  }
+
+  function unavailable(message) {
+    mapReady = false;
+    clearPins();
+    state.mapMode = "2d";
+    searchViewButton.hidden = true;
+    capability.hidden = true;
+    modes.forEach(button => { button.disabled = true; });
+    renderControls();
+    if (state.results.length) renderResults(state.results, state.total);
+    setMapMessage(message + " Use List for search and directions.");
   }
 
   function initializeMap() {
+    modes.forEach(button => { button.disabled = true; });
     if (!window.maplibregl) {
-      setMapMessage("The map library could not load. You can still use the controls after the map is configured.");
+      unavailable("The map library could not load.");
       return;
     }
     if (!styleUrl) {
-      setMapMessage("Map style is not configured. Set MAPTILER_STYLE_URL and reload the page.");
+      unavailable("Map style is not configured.");
       return;
     }
     let style;
@@ -482,11 +770,11 @@ if (page) {
         style.searchParams.set("key", apiKey);
       }
       if (style.hostname.endsWith("maptiler.com") && !apiKey && !style.searchParams.has("key")) {
-        setMapMessage("MapTiler API key is missing. Configure MAPTILER_API_KEY and reload the page.");
+        unavailable("MapTiler API key is missing.");
         return;
       }
     } catch (error) {
-      setMapMessage("Map style URL is invalid. Configure MAPTILER_STYLE_URL and reload the page.");
+      unavailable("Map style URL is invalid.");
       return;
     }
     try {
@@ -496,12 +784,31 @@ if (page) {
         center: state.lat == null ? defaultCenter : [state.lng, state.lat],
         zoom: state.lat == null ? 5.2 : 13,
         pitch: 0,
+        maxPitch: lightMode ? 0 : 60,
+        fadeDuration: cameraTime(300),
         attributionControl: true,
       });
       installStyleImageFallback(map);
       map.addControl(new maplibregl.NavigationControl(), "top-right");
+      new ResizeObserver(() => {
+        if (mapReady && !state.listView) map.resize();
+      }).observe(mapContainer);
+      map.on("moveend", () => {
+        viewHint.hidden = true;
+        drawPins();
+      });
       map.on("load", () => {
         mapReady = true;
+        modes.forEach(button => { button.disabled = false; });
+        threeD.disabled = lightMode;
+        if (lightMode) {
+          capability.textContent = "2D only · Conserving device resources.";
+          capability.hidden = false;
+        }
+        searchViewButton.hidden = false;
+        map.resize();
+        restoreBounds();
+        if (state.results.length) renderResults(state.results, state.total);
         setMapMessage("");
         if (state.originSource === "search") updateSearchMarker();
         else updateUserMarker();
@@ -509,9 +816,12 @@ if (page) {
         if (state.mapMode === "3d") addBuildingsIfSupported();
       });
       map.on("click", (event) => selectOrigin(event.lngLat.lat, event.lngLat.lng));
-      map.on("error", () => setMapMessage("Map style failed to load. Check MAPTILER_STYLE_URL, MAPTILER_API_KEY, and provider access."));
+      map.on("webglcontextlost", () => unavailable("Graphics interrupted. Reload to retry the map."));
+      map.on("error", () => {
+        setMapMessage("Map imagery unavailable. Try List or reload when online.");
+      });
     } catch (error) {
-      setMapMessage("The map could not be initialized. Check the configured map provider.");
+      unavailable("WebGL map unavailable.");
     }
   }
 
@@ -523,13 +833,17 @@ if (page) {
       const payload = await response.json();
       if (!response.ok) throw new Error("Place types could not be loaded.");
       const types = Array.isArray(payload.place_types) ? payload.place_types : [];
-      if (state.type && !types.some((type) => type.key === state.type)) state = setType(state, "");
+      if (state.type && !types.some((type) => type.key === state.type)) {
+        state = setType(state, "");
+        syncUrl();
+        if (state.lat != null || state.bounds) scheduleSearch();
+      }
       typesContainer.replaceChildren();
       const allChip = createTypeChip(document, { key: "", label: "All types" }, state.type === "", (key) => {
         state = setType(state, key);
         renderControls();
         syncUrl();
-        if (state.lat != null) scheduleSearch();
+        if (state.lat != null || state.bounds) scheduleSearch();
       });
       typesContainer.append(allChip);
       types.forEach((type) => {
@@ -537,7 +851,7 @@ if (page) {
           state = setType(state, key);
           renderControls();
           syncUrl();
-          if (state.lat != null) scheduleSearch();
+          if (state.lat != null || state.bounds) scheduleSearch();
         }));
       });
       typesStatus.textContent = types.length ? "" : "No active place types are available yet.";
@@ -549,27 +863,68 @@ if (page) {
     }
   }
 
-  bindRadiusButtons(document, (radius) => {
-    state = setRadius(state, radius);
+  bindRadiusButtons(document, chooseRadius);
+  nearbySort.addEventListener("change", () => {
+    state.sort = nearbySort.value;
+    syncUrl();
+    if (state.lat != null && !state.bounds) scheduleSearch();
+  });
+  const resetPhrase = bindPhraseSearch(({ animal, services, area }) => {
+    if (area) {
+      nearbyRequests.cancel();
+      window.clearTimeout(debounceTimer);
+      removeMapObjects();
+      renderSponsored(null);
+      state = { ...state, bounds: null, lat: null, lng: null, originSource: null, results: [], total: 0, loading: false };
+      renderResults([], 0);
+      setSearchStatus("Choose an area or point to search.");
+    }
+    state = { ...state, type: "", category: "", species: animal, services, offset: 0 };
+    if (careFilters) careFilters.open = true;
     renderControls();
     syncUrl();
-    updateRadiusCircle();
-    if (state.lat != null) scheduleSearch();
+    if (area) {
+      areaSearchInput.value = area;
+      areaSearchForm.requestSubmit();
+    } else if (state.lat != null || state.bounds) scheduleSearch();
+    else areaSearchInput.focus();
   });
+  for (const control of [categorySelect, speciesSelect, ...serviceInputs]) {
+    control?.addEventListener("change", () => {
+      state.category = categorySelect?.value || "";
+      state.species = speciesSelect?.value || "";
+      state.services = serviceInputs.filter(input => input.checked).map(input => input.value);
+      if (state.category && typeCategories[state.type] !== state.category) state.type = "";
+      renderControls();
+      syncUrl();
+      if (state.lat != null || state.bounds) scheduleSearch();
+    });
+  }
+  areaSearchInput.addEventListener("input", cancelLocation);
   areaSearchForm.addEventListener("submit", searchArea);
+  page.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || !popup) return;
+    const target = placeMarkers.find(group => group.places.some(item => item.id === selectedId));
+    popup.remove();
+    popup = null;
+    target?.marker.getElement().focus({ preventScroll: true });
+  });
   document.querySelectorAll("[data-map-mode]").forEach((button) => {
     button.addEventListener("click", () => setMapMode(button.dataset.mapMode));
   });
   document.getElementById("clear-map").addEventListener("click", clearAll);
   document.getElementById("use-location").addEventListener("click", () => {
+    cancelLocation();
+    const token = gpsVersion;
     if (!navigator.geolocation) {
       setSearchStatus("Location is unavailable in this browser. Click the map to drop a pin.", true);
       return;
     }
     setSearchStatus("Requesting your location…");
     navigator.geolocation.getCurrentPosition(
-      (position) => selectOrigin(position.coords.latitude, position.coords.longitude),
+      (position) => token === gpsVersion && selectOrigin(position.coords.latitude, position.coords.longitude),
       (error) => {
+        if (token !== gpsVersion) return;
         const message = error.code === 1
           ? "Location permission was denied. Click the map to drop a pin."
           : error.code === 3
@@ -586,5 +941,6 @@ if (page) {
   renderResults([], 0);
   loadPlaceTypes();
   initializeMap();
-  if (state.lat != null) scheduleSearch();
+  if (!navigator.onLine) updateNetwork();
+  if (state.lat != null || state.bounds) scheduleSearch(state.offset);
 }
