@@ -4,6 +4,7 @@ from flask.cli import with_appcontext
 
 from app.extensions import db
 from app.models.auth import Role, User, UserRole
+from app.services.geocoding import build_geocoding_service
 
 
 @click.command('create-admin')
@@ -224,6 +225,55 @@ def sync_plan_limits_command(clinic_id):
     click.echo(f"Synced plan limits: {fixed} clinic(s) updated out of {len(clinics)} checked.")
 
 
+@click.command('geocode-clinics')
+@click.option('--limit', default=None, type=int, help='Max clinics to geocode')
+@with_appcontext
+def geocode_clinics_command(limit):
+    """Fill missing clinic latitude/longitude from address via Nominatim.
+
+    Rate-limited inside the geocoding service (1 req/sec). Clinics
+    without an address are skipped; each clinic is committed on its
+    own so one failure does not roll back the rest.
+    """
+    from app.models.clinic import Clinic
+
+    query = Clinic.query.filter(
+        Clinic.deleted_at.is_(None),
+        Clinic.is_active.is_(True),
+        (Clinic.latitude.is_(None)) | (Clinic.longitude.is_(None)),
+    ).order_by(Clinic.id.asc())
+    if limit:
+        query = query.limit(limit)
+    clinics = query.all()
+    if not clinics:
+        click.echo("All clinics already geocoded.")
+        return
+
+    svc = build_geocoding_service()
+    click.echo(f"Geocoding {len(clinics)} clinic(s)...")
+    ok = fail = 0
+    for clinic in clinics:
+        if not (clinic.address and clinic.address.strip()):
+            click.echo(f"  ! Clinic {clinic.id} ({clinic.name}) has no address - skipping")
+            fail += 1
+            continue
+        address = ", ".join(
+            part.strip() for part in (clinic.address, clinic.city, "Pakistan")
+            if part and part.strip()
+        )
+        result = svc.geocode(address)
+        if result:
+            clinic.latitude, clinic.longitude = result
+            db.session.commit()
+            ok += 1
+            click.echo(f"  OK {clinic.name} -> ({result[0]:.4f}, {result[1]:.4f})")
+        else:
+            db.session.rollback()
+            fail += 1
+            click.echo(f"  X {clinic.name} - geocode failed")
+    click.echo(f"Done: {ok} geocoded, {fail} failed.")
+
+
 def register_commands(app):
     app.cli.add_command(create_admin_command)
     app.cli.add_command(seed_demo_command)
@@ -233,3 +283,4 @@ def register_commands(app):
     app.cli.add_command(send_reminders_command)
     app.cli.add_command(check_inventory_alerts_command)
     app.cli.add_command(sync_plan_limits_command)
+    app.cli.add_command(geocode_clinics_command)

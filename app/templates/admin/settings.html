@@ -2,6 +2,10 @@
 {% from "macros/ui.html" import page_header, status_badge %}
 {% block title %}Clinic Settings{% endblock %}
 
+{% block styles %}
+<link href="{{ url_for('static', filename='vendor/maplibre-gl.css') }}" rel="stylesheet">
+{% endblock %}
+
 {% block content %}
 <div class="container-fluid px-0">
   {{ page_header('Veterinary Clinic Settings', 'Configure clinic branding, billing rules, invoice prefixes, working hours, and payment methods.') }}
@@ -53,6 +57,34 @@
                 <label class="form-label fw-semibold">{{ form.city.label.text }} <span class="text-danger">*</span></label>
                 {{ form.city(class="form-control" + (" is-invalid" if form.city.errors else "")) }}
                 {% for err in form.city.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+              </div>
+
+              <!-- Map Location (Find a Clinic) -->
+              <div class="col-12"><hr class="my-3 text-muted opacity-25"></div>
+              <div class="col-12">
+                <h6 class="fw-bold text-dark mb-1"><i class="bi bi-geo-alt-fill me-2"></i> Map Location</h6>
+                <p class="small text-muted mb-2">
+                  Set coordinates so your clinic appears on the public
+                  <strong>Find a Clinic</strong> map. Click the map to drop
+                  the pin, or type latitude/longitude manually — manual
+                  entry works even if map tiles do not load. Leave both
+                  empty to stay off the map.
+                </p>
+                <div id="clinicPinMap" class="rounded-3 border mb-2" style="height: 280px;"
+                     role="application" aria-label="Map pin picker for clinic location"></div>
+                <p class="small text-muted" id="pinMapFallback" hidden>
+                  Map tiles load nahi ho sakin — latitude/longitude manually likh dein.
+                </p>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">{{ form.latitude.label.text }}</label>
+                {{ form.latitude(class="form-control" + (" is-invalid" if form.latitude.errors else ""), step="any", placeholder="e.g. 33.7200") }}
+                {% for err in form.latitude.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">{{ form.longitude.label.text }}</label>
+                {{ form.longitude(class="form-control" + (" is-invalid" if form.longitude.errors else ""), step="any", placeholder="e.g. 73.0550") }}
+                {% for err in form.longitude.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
               </div>
 
               <div class="col-12"><hr class="my-3 text-muted opacity-25"></div>
@@ -209,4 +241,50 @@
     </div>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/maplibre-gl.js') }}"></script>
+<script>
+(function () {
+  var latInput = document.getElementById('latitude');
+  var lngInput = document.getElementById('longitude');
+  var fallback = document.getElementById('pinMapFallback');
+  if (!window.maplibregl) { fallback.hidden = false; return; }
+  var startLat = parseFloat(latInput.value), startLng = parseFloat(lngInput.value);
+  var hasPin = !isNaN(startLat) && !isNaN(startLng);
+  try {
+    var map = new maplibregl.Map({
+      container: 'clinicPinMap',
+      style: 'https://tiles.openfreemap.org/styles/liberty',
+      center: hasPin ? [startLng, startLat] : [73.05, 33.68],
+      zoom: hasPin ? 14 : 10.5,
+      attributionControl: { compact: true }
+    });
+    map.addControl(new maplibregl.NavigationControl(), 'top-right');
+    var marker = null;
+    function setPin(lat, lng) {
+      latInput.value = lat.toFixed(6);
+      lngInput.value = lng.toFixed(6);
+      if (!marker) {
+        marker = new maplibregl.Marker({ color: '#145C3D', draggable: true })
+          .setLngLat([lng, lat]).addTo(map);
+        marker.on('dragend', function () {
+          var pos = marker.getLngLat();
+          setPin(pos.lat, pos.lng);
+        });
+      } else {
+        marker.setLngLat([lng, lat]);
+      }
+    }
+    if (hasPin) setPin(startLat, startLng);
+    map.on('click', function (e) { setPin(e.lngLat.lat, e.lngLat.lng); });
+    var loaded = false;
+    map.on('load', function () { loaded = true; });
+    setTimeout(function () { if (!loaded) fallback.hidden = false; }, 6000);
+  } catch (e) {
+    fallback.hidden = false;
+  }
+})();
+</script>
 {% endblock %}

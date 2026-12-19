@@ -12,6 +12,13 @@
       </a>
     {% endcall %}
 
+    {% if selected_clinic %}
+    <div class="alert alert-success d-flex align-items-center gap-2" role="status">
+      <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
+      <span>Booking at <strong>{{ selected_clinic.name }}</strong>{% if selected_clinic.city %} · {{ selected_clinic.city }}{% endif %}</span>
+    </div>
+    {% endif %}
+
     <form method="POST" novalidate>
       {{ form.hidden_tag() }}
 

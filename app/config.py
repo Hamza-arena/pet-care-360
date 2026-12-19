@@ -40,6 +40,10 @@ class BaseConfig:
     REMEMBER_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = 'Lax'
 
+    # Geocoding (Nominatim) — set a contactable User-Agent in production,
+    # e.g. GEOCODER_USER_AGENT="PetCare360/1.0 (ops@yourdomain)".
+    GEOCODER_USER_AGENT = os.environ.get('GEOCODER_USER_AGENT', 'PetCare360/1.0')
+
     # Notification & Mail Service Defaults
     MAIL_BACKEND = os.environ.get('MAIL_BACKEND', 'console')  # 'console' or 'smtp'
     MAIL_SERVER = os.environ.get('MAIL_SERVER', 'localhost')

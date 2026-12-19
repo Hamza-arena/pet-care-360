@@ -4,6 +4,10 @@ except ImportError:
     from datetime import datetime, timezone
     UTC = timezone.utc
 
+from math import asin, cos, radians, sin, sqrt
+
+from sqlalchemy.orm import validates
+
 from app.extensions import db
 from app.models.base import SoftDeleteMixin, TenantMixin, TimestampMixin
 
@@ -32,6 +36,11 @@ class Clinic(SoftDeleteMixin, TimestampMixin, db.Model):
     cancellation_notice_hours = db.Column(db.Integer, default=0, nullable=False)
     working_hours_start = db.Column(db.Time, nullable=True)
     working_hours_end = db.Column(db.Time, nullable=True)
+    # Public discovery location (Find a Clinic map). Nullable: a clinic
+    # only appears on the map once real coordinates are set (admin pin
+    # picker or `flask geocode-clinics`); never fake a pin.
+    latitude = db.Column(db.Float, nullable=True, index=True)
+    longitude = db.Column(db.Float, nullable=True, index=True)
     allow_admin_as_doctor = db.Column(db.Boolean, default=False, nullable=False)
     strict_schedule_mode = db.Column(db.Boolean, default=False, nullable=False)
 
@@ -42,6 +51,32 @@ class Clinic(SoftDeleteMixin, TimestampMixin, db.Model):
     subscription_ends_at = db.Column(db.DateTime, nullable=True)
     max_pets = db.Column(db.Integer, nullable=True, default=None)
     max_users = db.Column(db.Integer, nullable=True, default=None)
+
+    @validates('latitude')
+    def _validate_latitude(self, key, value):
+        if value is not None and not -90.0 <= float(value) <= 90.0:
+            raise ValueError('Latitude must be between -90 and 90.')
+        return value
+
+    @validates('longitude')
+    def _validate_longitude(self, key, value):
+        if value is not None and not -180.0 <= float(value) <= 180.0:
+            raise ValueError('Longitude must be between -180 and 180.')
+        return value
+
+    @property
+    def has_coordinates(self) -> bool:
+        return self.latitude is not None and self.longitude is not None
+
+    def distance_from(self, lat: float, lng: float) -> float:
+        """Haversine distance in km from (lat, lng); inf if unlocated."""
+        if not self.has_coordinates:
+            return float('inf')
+        dlat = radians(self.latitude - lat)
+        dlng = radians(self.longitude - lng)
+        a = (sin(dlat / 2) ** 2
+             + cos(radians(lat)) * cos(radians(self.latitude)) * sin(dlng / 2) ** 2)
+        return 2 * 6371.0 * asin(sqrt(a))
 
     departments = db.relationship('Department', backref='clinic', lazy='dynamic')
     rooms = db.relationship('Room', backref='clinic', lazy='dynamic')

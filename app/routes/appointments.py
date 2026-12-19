@@ -347,15 +347,37 @@ def _render_conflict_form(form: AppointmentForm, conflict_msg: str, clinic_id: i
     ), 200
 
 
+def _validated_bookable_clinic(clinic_id):
+    """Return the Clinic if it exists, is active and not deleted."""
+    if not clinic_id:
+        return None
+    clinic = db.session.get(Clinic, clinic_id)
+    if clinic and clinic.is_active and clinic.deleted_at is None:
+        return clinic
+    return None
+
+
 @appointments_bp.route('/new', methods=['GET', 'POST'])
 @login_required
 def create():
-    clinic_id = get_current_tenant_id()
+    # Clinic chosen on the public map / clinic profile (?clinic_id=),
+    # validated server-side; unknown/inactive ids are ignored safely.
+    # Login redirect preserves the full URL via ?next=, so the chosen
+    # clinic/doctor survive sign-in.
+    tenant_clinic_id = get_current_tenant_id()
     form = AppointmentForm()
+    if request.method == 'POST':
+        chosen = _validated_bookable_clinic(form.clinic_id.data)
+    else:
+        chosen = _validated_bookable_clinic(request.args.get('clinic_id', type=int))
+    clinic_id = chosen.id if chosen else tenant_clinic_id
     _populate_appointment_form_choices(form, clinic_id)
+    if request.method == 'GET' and clinic_id:
+        form.clinic_id.data = clinic_id
 
     # Pre-select doctor if passed in query param (e.g. from a doctor
-    # profile window's Book button); only if they are a bookable choice.
+    # profile window's Book button); only if they are a bookable choice
+    # at the chosen clinic.
     pre_doctor = request.args.get('doctor_id', type=int)
     if pre_doctor and request.method == 'GET':
         if pre_doctor in [choice_id for choice_id, _ in form.doctor_id.choices]:
@@ -382,16 +404,25 @@ def create():
         hydrate_lookup_choice(form.pet_id, Pet, lambda p: f"{p.name} ({p.species.name})")
 
     if form.validate_on_submit():
-        return _book_appointment_from_form(
-            form,
-            clinic_id=clinic_id,
-            title='Book New Appointment',
-            initial_status='Scheduled',
-            enforce_past_check=True,
-            audit_prefix='Booked appointment',
-        )
+        # Doctor must belong to the chosen clinic.
+        if form.doctor_id.data not in [cid for cid, _ in form.doctor_id.choices]:
+            form.doctor_id.errors.append('Please choose a doctor at the selected clinic.')
+            flash('Please choose a doctor at the selected clinic.', 'danger')
+        else:
+            return _book_appointment_from_form(
+                form,
+                clinic_id=clinic_id,
+                title='Book New Appointment',
+                initial_status='Scheduled',
+                enforce_past_check=True,
+                audit_prefix='Booked appointment',
+            )
 
-    return render_template('appointments/form.html', form=form, title='Book New Appointment')
+    selected_clinic = _validated_bookable_clinic(clinic_id)
+    return render_template(
+        'appointments/form.html', form=form, title='Book New Appointment',
+        selected_clinic=selected_clinic,
+    )
 
 
 @appointments_bp.route('/<int:id>')

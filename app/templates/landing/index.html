@@ -21,7 +21,7 @@
         </p>
 
         <div class="d-flex flex-wrap gap-3">
-          <a href="{{ url_for('appointments.create') }}" class="btn btn-forest btn-lg px-4">
+          <a href="{{ url_for('appointments.create', clinic_id=clinic.id) if clinic else url_for('appointments.create') }}" class="btn btn-forest btn-lg px-4">
             <i class="bi bi-calendar2-check me-2"></i>Book Appointment
           </a>
           <a href="#services" class="btn btn-mint-outline btn-lg px-4">
@@ -120,7 +120,7 @@
           Explore the clinical services and departments available at {{ display_name }}.
         </p>
       </div>
-      <a href="{{ url_for('appointments.create') }}" class="btn btn-forest flex-shrink-0">
+      <a href="{{ url_for('appointments.create', clinic_id=clinic.id) if clinic else url_for('appointments.create') }}" class="btn btn-forest flex-shrink-0">
         <i class="bi bi-calendar-plus me-1"></i> Schedule a Visit
       </a>
     </div>
@@ -149,7 +149,7 @@
             </p>
             <div class="d-flex justify-content-between align-items-center pt-3 border-top">
               <span class="small text-muted"><i class="bi bi-clock me-1"></i>{{ svc.duration_minutes or 30 }} mins</span>
-              <a href="{{ url_for('appointments.create') }}" class="fw-semibold small text-decoration-none text-success">
+              <a href="{{ url_for('appointments.create', clinic_id=clinic.id) if clinic else url_for('appointments.create') }}" class="fw-semibold small text-decoration-none text-success">
                 Book Service <i class="bi bi-arrow-right"></i>
               </a>
             </div>
@@ -179,7 +179,7 @@
             </div>
             <h4 class="h5 fw-bold mb-2">{{ title }}</h4>
             <p class="small text-muted mb-4 flex-grow-1">{{ desc }}</p>
-            <a href="{{ url_for('appointments.create') }}" class="fw-semibold small text-decoration-none text-success">
+            <a href="{{ url_for('appointments.create', clinic_id=clinic.id) if clinic else url_for('appointments.create') }}" class="fw-semibold small text-decoration-none text-success">
               Learn More &amp; Book <i class="bi bi-arrow-right"></i>
             </a>
           </div>
@@ -490,7 +490,7 @@
       </div>
       <div class="col-lg-4 text-lg-end">
         <div class="d-grid d-sm-flex d-lg-grid gap-3 justify-content-lg-end">
-          <a href="{{ url_for('appointments.create') }}" class="btn btn-light btn-lg fw-bold text-success px-4">
+          <a href="{{ url_for('appointments.create', clinic_id=clinic.id) if clinic else url_for('appointments.create') }}" class="btn btn-light btn-lg fw-bold text-success px-4">
             <i class="bi bi-calendar2-check me-2"></i>Book Appointment
           </a>
           <a href="{{ url_for('auth.register') }}" class="btn btn-outline-light btn-lg px-4">
@@ -571,7 +571,7 @@
           <div class="pt-4 mt-4 border-top border-white border-opacity-25">
             <div class="small opacity-75 mb-2">Quick Actions</div>
             <div class="d-flex flex-wrap gap-2">
-              <a href="{{ url_for('appointments.create') }}" class="btn btn-light btn-sm text-success fw-semibold">Book Visit</a>
+              <a href="{{ url_for('appointments.create', clinic_id=clinic.id) if clinic else url_for('appointments.create') }}" class="btn btn-light btn-sm text-success fw-semibold">Book Visit</a>
               <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light btn-sm">Client Portal</a>
             </div>
           </div>
@@ -655,7 +655,7 @@
         <p class="mb-0" id="teamDetailBio"></p>
       </div>
       <div class="modal-footer border-top">
-        <a href="{{ url_for('appointments.create') }}" class="btn btn-forest btn-sm" id="teamDetailBook">Book Appointment</a>
+        <a href="{{ url_for('appointments.create', clinic_id=clinic.id) if clinic else url_for('appointments.create') }}" class="btn btn-forest btn-sm" id="teamDetailBook">Book Appointment</a>
         <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
       </div>
     </div>

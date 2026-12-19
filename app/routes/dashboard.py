@@ -5,7 +5,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user, login_required
 from sqlalchemy import func
 
-from app.extensions import db
+from app.extensions import db, limiter
 from app.forms.public import ContactForm
 from app.models import (
     Appointment,
@@ -68,9 +68,10 @@ def _schedule_label(schedules):
     return ' · '.join(parts)
 
 
-def _render_public_landing(contact_form=None):
+def _render_public_landing(contact_form=None, clinic=None):
     """Render the public clinic landing page using real database clinic, service, and team data."""
-    clinic = get_current_clinic() or Clinic.query.filter_by(is_active=True, deleted_at=None).first()
+    if clinic is None:
+        clinic = get_current_clinic() or Clinic.query.filter_by(is_active=True, deleted_at=None).first()
     services = []
     appointment_types = []
     team_members = []
@@ -143,8 +144,9 @@ def _render_public_landing(contact_form=None):
                         if category == 'doctor' else ''
                     ),
                     'book_url': (
-                        url_for('appointments.create', doctor_id=u.id)
-                        if category == 'doctor' else url_for('appointments.create')
+                        url_for('appointments.create', clinic_id=clinic.id, doctor_id=u.id)
+                        if category == 'doctor'
+                        else url_for('appointments.create', clinic_id=clinic.id)
                     ),
                     '_rank': min(role_rank[r] for r in role_names if r in role_rank),
                 })
@@ -162,8 +164,77 @@ def _render_public_landing(contact_form=None):
         appointment_types=appointment_types,
         team_members=team_members,
         contact_form=contact_form,
-        clinic_slug=slugify(clinic.name) if clinic else None,
+        clinic_slug=_clinic_public_slug(clinic) if clinic else None,
     )
+
+
+
+def _clinic_public_slug(clinic):
+    """Public profile slug (name-based, stable for existing links)."""
+    return slugify(clinic.name)
+
+
+def _real_clinic_listings():
+    """Bookable real clinics that have coordinates, in demo-card shape.
+
+    Clinics without coordinates are excluded (no fake pins). Services
+    come from the clinic's own active ClinicService categories; hours
+    only from configured working/opening times.
+    """
+    clinics = (
+        Clinic.query.filter(
+            Clinic.is_active.is_(True),
+            Clinic.deleted_at.is_(None),
+            Clinic.latitude.isnot(None),
+            Clinic.longitude.isnot(None),
+        )
+        .order_by(Clinic.name.asc())
+        .all()
+    )
+    if not clinics:
+        return []
+    services_by_clinic = {}
+    for svc in (
+        ClinicService.query.filter(
+            ClinicService.clinic_id.in_([c.id for c in clinics]),
+            ClinicService.is_active.is_(True),
+            ClinicService.deleted_at.is_(None),
+        ).all()
+    ):
+        services_by_clinic.setdefault(svc.clinic_id, set()).add(svc.category)
+
+    listings = []
+    for clinic in clinics:
+        opens = clinic.working_hours_start or clinic.opening_time
+        closes = clinic.working_hours_end or clinic.closing_time
+        if opens and closes:
+            hours_label = f"{opens.strftime('%-I:%M %p')} \u2013 {closes.strftime('%-I:%M %p')}"
+            open_hour, close_hour = opens.hour, closes.hour
+        else:
+            hours_label = "Call for timings"
+            open_hour = close_hour = None
+        listings.append({
+            "slug": _clinic_public_slug(clinic),
+            "clinic_id": clinic.id,
+            "is_demo": False,
+            "name": clinic.name,
+            "area": clinic.address or clinic.city or "",
+            "city": clinic.city or "",
+            "address": clinic.address or "",
+            "lat": clinic.latitude,
+            "lng": clinic.longitude,
+            "phone": clinic.phone or "",
+            "hours_label": hours_label,
+            "open_hour": open_hour,
+            "close_hour": close_hour,
+            "emergency_24_7": False,
+            "services": sorted(services_by_clinic.get(clinic.id, [])),
+            "bookable": True,
+            "badge": "Bookable clinic",
+            "book_url": url_for("appointments.create", clinic_id=clinic.id),
+            "blurb": "",
+        })
+    return listings
 
 
 @dashboard_bp.route('/')
@@ -175,23 +246,27 @@ def index():
             demo_clinics=DEMO_CLINICS[:3],
             demo_notice=DEMO_NOTICE,
             clinic=clinic,
-            clinic_slug=slugify(clinic.name) if clinic else None,
+            clinic_slug=_clinic_public_slug(clinic) if clinic else None,
         )
     return _render_authenticated_dashboard()
 
 
 @dashboard_bp.route('/find-a-clinic')
+@limiter.limit('60 per minute')
 def find_a_clinic():
-    """Public clinic discovery: list-first map with demo listings (Phase 1)."""
+    """Public clinic discovery: real bookable clinics (with coordinates)
+    first, then clearly-labelled demo listings."""
+    demo = [dict(c, is_demo=True) for c in DEMO_CLINICS]
     return render_template(
         'public/find_clinic.html',
-        clinics=DEMO_CLINICS,
+        clinics=_real_clinic_listings() + demo,
         areas=AREAS,
         demo_notice=DEMO_NOTICE,
     )
 
 
 @dashboard_bp.route('/clinics/<slug>')
+@limiter.limit('60 per minute')
 def clinic_profile(slug):
     """Public profile for one clinic.
 
@@ -203,9 +278,22 @@ def clinic_profile(slug):
         return render_template(
             'public/clinic_profile.html', clinic=demo, demo_notice=DEMO_NOTICE
         )
-    clinic = get_current_clinic() or Clinic.query.filter_by(is_active=True, deleted_at=None).first()
-    if clinic and slugify(clinic.name) == slug:
-        return _render_public_landing()
+    # Real clinic by name slug; "<name-slug>-<id>" also accepted.
+    clinic = None
+    tail = slug.rsplit('-', 1)[-1]
+    if tail.isdigit():
+        candidate = db.session.get(Clinic, int(tail))
+        if (candidate and candidate.is_active and candidate.deleted_at is None
+                and slug == f"{slugify(candidate.name)}-{candidate.id}"):
+            clinic = candidate
+    if clinic is None:
+        for candidate in Clinic.query.filter_by(
+                is_active=True, deleted_at=None).order_by(Clinic.id.asc()).all():
+            if slugify(candidate.name) == slug:
+                clinic = candidate
+                break
+    if clinic:
+        return _render_public_landing(clinic=clinic)
     abort(404)
 
 
@@ -216,6 +304,7 @@ def dashboard_home():
 
 
 @dashboard_bp.route('/contact', methods=['POST'])
+@limiter.limit('10 per minute')
 def contact_submit():
     form = ContactForm()
     if form.validate_on_submit():
@@ -229,7 +318,7 @@ def contact_submit():
         log_activity('CONTACT_INQUIRY', 'Clinic', clinic.id if clinic else None, detail)
         db.session.commit()
         flash('Thank you for contacting us! Our clinic team will reply to you shortly.', 'success')
-        target = url_for('dashboard.clinic_profile', slug=slugify(clinic.name)) if clinic else url_for('dashboard.index')
+        target = url_for('dashboard.clinic_profile', slug=_clinic_public_slug(clinic)) if clinic else url_for('dashboard.index')
         return redirect(target + '#contact')
 
     flash('Please check the highlighted fields in the contact form and try again.', 'danger')

@@ -107,6 +107,8 @@ class ClinicSettingsForm(FlaskForm):
     invoice_prefix = StringField('Invoice Prefix', validators=[DataRequired(), Length(max=15)], default='INV-')
     appointment_slot_length = IntegerField('Default Appointment Slot (Minutes)', validators=[DataRequired(), NumberRange(min=5, max=180)], default=30)
     cancellation_notice_hours = IntegerField('Minimum Cancellation Notice (Hours)', validators=[Optional(), NumberRange(min=0, max=168)], default=0)
+    latitude = FloatField('Map Latitude', validators=[Optional(), NumberRange(min=-90, max=90, message='Latitude must be between -90 and 90.')])
+    longitude = FloatField('Map Longitude', validators=[Optional(), NumberRange(min=-180, max=180, message='Longitude must be between -180 and 180.')])
     working_hours_start = TimeField('Clinic Opening Time', validators=[Optional()])
     working_hours_end = TimeField('Clinic Closing Time', validators=[Optional()])
     receipt_footer = TextAreaField('Receipt Footer Notice / Instructions', validators=[Optional()])
@@ -115,6 +117,16 @@ class ClinicSettingsForm(FlaskForm):
         FileAllowed(['png', 'jpg', 'jpeg', 'webp'], 'Images only!')
     ])
     submit = SubmitField('Save Clinic Settings')
+
+    def validate(self, extra_validators=None):
+        if not super().validate(extra_validators=extra_validators):
+            return False
+        if (self.latitude.data is None) != (self.longitude.data is None):
+            msg = 'Latitude and longitude must be set together (or both left empty).'
+            self.latitude.errors.append(msg)
+            self.longitude.errors.append(msg)
+            return False
+        return True
 
 
 class PaymentMethodForm(FlaskForm):

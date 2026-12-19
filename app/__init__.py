@@ -292,6 +292,38 @@ def create_app(config_name=None):
     def not_found(e):
         return render_template('errors/404.html'), 404
 
+    # Cache headers: anonymous public discovery/marketing pages are
+    # briefly cacheable; everything authenticated or app-internal is
+    # no-store. Static assets keep their default caching.
+    _PUBLIC_CACHEABLE_ENDPOINTS = {
+        'dashboard.index',
+        'dashboard.find_a_clinic',
+        'dashboard.clinic_profile',
+        'saas.for_clinics',
+        'saas.pricing',
+        'saas.terms',
+        'saas.privacy',
+    }
+
+    @app.after_request
+    def add_cache_headers(response):
+        from flask import request
+        from flask_login import current_user
+
+        endpoint = request.endpoint or ''
+        if endpoint.startswith('static'):
+            return response
+        if (
+            endpoint in _PUBLIC_CACHEABLE_ENDPOINTS
+            and request.method == 'GET'
+            and response.status_code == 200
+            and not current_user.is_authenticated
+        ):
+            response.headers['Cache-Control'] = 'public, max-age=300'
+        else:
+            response.headers['Cache-Control'] = 'no-store, private'
+        return response
+
     @app.errorhandler(500)
     def internal_error(e):
         db.session.rollback()
