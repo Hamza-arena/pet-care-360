@@ -87,7 +87,12 @@
                 {% for err in form.longitude.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
               </div>
                 <div class="col-md-6">
-                  <label class="form-label fw-semibold">{{ form.species_served.label.text }}</label>
+                  <div class="col-md-12">
+                  <label class="form-label fw-semibold">{{ form.google_review_url.label.text }}</label>
+                  {{ form.google_review_url(class="form-control") }}
+                  <div class="form-text">Visit ke baad owner ko review ki darkhwast isi link se jayegi. Khali chhoda to review ask nahi hoga.</div>
+                </div>
+                <label class="form-label fw-semibold">{{ form.species_served.label.text }}</label>
                   {{ form.species_served(class="form-select") }}
                   <div class="form-text">Map par category: Cat, Dog ya dono. Filter aur pin isi se banta hai.</div>
                 </div>

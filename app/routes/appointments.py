@@ -997,3 +997,41 @@ def mark_notification_read(id):
     notif.read_at = datetime.now(UTC)
     db.session.commit()
     return redirect(url_for('appointments.notifications'))
+
+
+@appointments_bp.route('/review-requests')
+@login_required
+def review_requests():
+    """Post-visit Google review asks for completed visits (last 14 days).
+
+    Honest by design: every completed visit is listed the same way, the
+    message asks for an honest review, no rating gating, no incentives.
+    Assisted WhatsApp click-to-chat from the clinic's own number.
+    """
+    from urllib.parse import quote
+
+    from app.utils.tenant import get_current_clinic
+
+    clinic = get_current_clinic()
+    since = date.today() - timedelta(days=14)
+    q = scope_pet_related_query(Appointment.query_active(), Appointment.pet_id)
+    visits = (
+        q.filter(Appointment.status == 'Completed',
+                 Appointment.appointment_date >= since)
+        .order_by(Appointment.appointment_date.desc()).all()
+    )
+    review_url = getattr(clinic, 'google_review_url', None)
+    rows = []
+    for visit in visits:
+        owner = visit.pet.owner
+        phone = ''.join(ch for ch in (owner.phone or '') if ch.isdigit())
+        msg = (f"Assalamualaikum {owner.full_name}, {visit.pet.name} ki visit "
+               f"ke liye shukriya. Agar waqt mile to Google par apna honest "
+               f"review zaroor dein: {review_url} [REVIEW]")
+        rows.append({
+            'visit': visit,
+            'wa_url': f"https://wa.me/{phone}?text={quote(msg)}"
+                      if phone and review_url else None,
+        })
+    return render_template('appointments/review_requests.html',
+                           rows=rows, review_url=review_url)

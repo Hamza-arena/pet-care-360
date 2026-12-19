@@ -60,6 +60,15 @@ def for_clinics():
     )
 
 
+@saas_bp.route('/sample-tour')
+def sample_tour():
+    """No-signup sample-clinic tour for clinic buyers (labelled demo)."""
+    return render_template(
+        'saas/sample_tour.html',
+        whatsapp_demo_url=_whatsapp_demo_url(),
+    )
+
+
 @saas_bp.route('/claim-clinic', methods=['GET', 'POST'])
 @limiter.limit('10 per minute')
 def claim_clinic():

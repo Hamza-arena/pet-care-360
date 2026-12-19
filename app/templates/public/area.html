@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Vet Clinics in {{ area.name }}, {{ area.city }} — PetCare360{% endblock %}
+{% block meta_description %}{{ area.name }}, {{ area.city }} mein vet clinics: timings, cat/dog category, 24/7 emergency aur WhatsApp booking.{% endblock %}
+{% if not clinics %}{% block robots %}<meta name="robots" content="noindex">{% endblock %}{% endif %}
+{% macro area_body() %}
+<section class="hero-section"><div class="container">
+  <span class="eyebrow"><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ area.city }}</span>
+  <h1 class="hero-title font-editorial">Vet clinics in {{ area.name }}</h1>
+  {% if clinics %}
+  <p class="hero-desc">{{ clinics|length }} verified bookable clinic{{ 's' if clinics|length != 1 }} {{ area.name }} ke qareeb.</p>
+  {% else %}
+  <p class="hero-desc">Abhi {{ area.name }} mein koi verified clinic live nahi hai.
+    Aapki clinic yahan hai? Claim karein, verification ke baad asal pin lagega.</p>
+  <a class="btn btn-forest btn-lg" href="{{ url_for('saas.claim_clinic') }}">Apni clinic claim karein</a>
+  <a class="fw-semibold ms-3" href="{{ url_for('dashboard.find_a_clinic') }}">Map par sab clinics dekhein</a>
+  {% endif %}
+</div></section>
+{% if clinics %}
+<section class="container pb-5"><div class="row g-4">
+  {% for c in clinics %}
+  <div class="col-md-6 col-lg-4">{% include "public/_clinic_card.html" %}</div>
+  {% endfor %}
+</div></section>
+{% endif %}
+{% endmacro %}
+{% block content %}{{ area_body() }}{% endblock %}
+{% block unauthenticated_content %}{{ area_body() }}{% endblock %}

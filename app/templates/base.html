@@ -195,6 +195,12 @@
         <a href="{{ url_for('vaccination.index') }}" class="nav-link {% if request.blueprint == 'vaccination' %}active{% endif %}">
           <i class="bi bi-shield-check"></i> Vaccines &amp; Deworming
         </a>
+        <a href="{{ url_for('vaccination.recalls') }}" class="nav-link {% if request.endpoint == 'vaccination.recalls' %}active{% endif %}">
+          <i class="bi bi-whatsapp"></i> Vaccine Recalls
+        </a>
+        <a href="{{ url_for('appointments.review_requests') }}" class="nav-link {% if request.endpoint == 'appointments.review_requests' %}active{% endif %}">
+          <i class="bi bi-star"></i> Review Requests
+        </a>
       </div>
 
       {% set sec_ops_active = request.blueprint in ['pharmacy', 'laboratory', 'billing', 'reports'] %}

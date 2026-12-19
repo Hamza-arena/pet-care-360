@@ -301,11 +301,42 @@ def sitemap_xml():
             Clinic.latitude.isnot(None), Clinic.longitude.isnot(None)).all():
         urls.append(url_for('dashboard.clinic_profile',
                             slug=_clinic_public_slug(clinic), _external=True))
+    for area in AREAS:
+        if _clinics_near_area(area):
+            urls.append(url_for('dashboard.area_page',
+                                slug=slugify(area['name']), _external=True))
     items = ''.join(f'<url><loc>{u}</loc></url>' for u in urls)
     xml = ('<?xml version="1.0" encoding="UTF-8"?>'
            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
            f'{items}</urlset>')
     return current_app.response_class(xml, mimetype='application/xml')
+
+
+def _clinics_near_area(area, radius_km=5.0):
+    """Real listings within radius of an area centre (demo excluded)."""
+    from math import asin, cos, radians, sin, sqrt
+    out = []
+    for listing in _real_clinic_listings():
+        dlat = radians(listing['lat'] - area['lat'])
+        dlng = radians(listing['lng'] - area['lng'])
+        a = (sin(dlat / 2) ** 2 + cos(radians(area['lat']))
+             * cos(radians(listing['lat'])) * sin(dlng / 2) ** 2)
+        km = 2 * 6371.0 * asin(sqrt(a))
+        if km <= radius_km:
+            out.append(dict(listing, distance_km=round(km, 1)))
+    return sorted(out, key=lambda c: c['distance_km'])
+
+
+@dashboard_bp.route('/vet-clinics/<slug>')
+@limiter.limit('60 per minute')
+def area_page(slug):
+    """Area SEO page. Indexed only when real clinics exist nearby;
+    otherwise noindex with a claim CTA (never index demo/empty pages)."""
+    area = next((a for a in AREAS if slugify(a['name']) == slug), None)
+    if area is None:
+        abort(404)
+    clinics = _clinics_near_area(area)
+    return render_template('public/area.html', area=area, clinics=clinics)
 
 
 @dashboard_bp.route('/find-a-clinic')

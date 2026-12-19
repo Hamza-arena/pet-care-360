@@ -1,4 +1,5 @@
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
+from urllib.parse import quote
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import login_required
@@ -145,3 +146,65 @@ def create_deworming():
 
     return render_template('vaccination/deworming_form.html', form=form)
 
+
+
+@vaccination_bp.route('/recalls')
+@login_required
+def recalls():
+    """Recall worklist: vaccine/deworming due in next 30 days or overdue.
+
+    Assisted WhatsApp only: one click opens click-to-chat to the owner's
+    own number with a prefilled message tagged [RECALL]; staff send it
+    themselves from the clinic number. No bulk/automated sending.
+    """
+    today = date.today()
+    horizon = today + timedelta(days=30)
+    rows = []
+    reminders = (
+        scope_pet_related_query(VaccinationReminder.query, VaccinationReminder.pet_id)
+        .filter(VaccinationReminder.status == 'Pending',
+                VaccinationReminder.reminder_date <= horizon)
+        .order_by(VaccinationReminder.reminder_date.asc()).all()
+    )
+    for rem in reminders:
+        rows.append({'kind': 'vaccine', 'id': rem.id, 'pet': rem.pet,
+                     'label': rem.vaccine.name, 'due': rem.reminder_date})
+    deworm = (
+        scope_pet_related_query(DewormingRecord.query_active(), DewormingRecord.pet_id)
+        .filter(DewormingRecord.next_due_date.isnot(None),
+                DewormingRecord.next_due_date <= horizon)
+        .order_by(DewormingRecord.next_due_date.asc()).all()
+    )
+    for rec in deworm:
+        rows.append({'kind': 'deworming', 'id': rec.id, 'pet': rec.pet,
+                     'label': rec.medication_name, 'due': rec.next_due_date})
+    rows.sort(key=lambda r: r['due'])
+    for row in rows:
+        owner = row['pet'].owner
+        row['overdue_days'] = (today - row['due']).days
+        phone = ''.join(ch for ch in (owner.phone or '') if ch.isdigit())
+        msg = (f"Assalamualaikum {owner.full_name}, {row['pet'].name} ki "
+               f"{row['label']} due hai ({row['due'].strftime('%d %b %Y')}). "
+               f"Appointment ke liye reply karein. [RECALL]")
+        row['wa_url'] = f"https://wa.me/{phone}?text={quote(msg)}" if phone else None
+    overdue = sum(1 for r in rows if r['overdue_days'] > 0)
+    return render_template('vaccination/recalls.html', rows=rows,
+                           overdue=overdue, today=today)
+
+
+@vaccination_bp.route('/recalls/<int:reminder_id>/sent', methods=['POST'])
+@login_required
+def recall_sent(reminder_id):
+    rem = scope_pet_related_query(
+        VaccinationReminder.query, VaccinationReminder.pet_id
+    ).filter(VaccinationReminder.id == reminder_id).first()
+    if rem is None:
+        flash('Reminder not found.', 'danger')
+        return redirect(url_for('vaccination.recalls'))
+    rem.status = 'Sent'
+    rem.sent_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    log_activity('UPDATE', 'VaccinationReminder', rem.id,
+                 'Recall WhatsApp sent (assisted click-to-chat)')
+    db.session.commit()
+    flash('Recall marked as sent.', 'success')
+    return redirect(url_for('vaccination.recalls'))

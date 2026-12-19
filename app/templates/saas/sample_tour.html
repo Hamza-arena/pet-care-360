@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Sample Clinic Tour — PetCare360{% endblock %}
+{% block meta_description %}Bina signup ke PetCare360 sample clinic ka tour: map listing, booking, queue, vaccine recalls aur billing — sab demo data ke saath saaf labelled.{% endblock %}
+{% macro tour_body() %}
+<section class="hero-section">
+  <div class="container">
+    <span class="eyebrow"><i class="bi bi-map" aria-hidden="true"></i> Sample clinic tour</span>
+    <h1 class="hero-title font-editorial">Ek din sample clinic ke saath.</h1>
+    <p class="hero-desc">Signup ke baghair dekhein ke PetCare360 aapki clinic mein
+      kaisay chalega. Neeche sab <strong>demo data</strong> hai — asal clinic,
+      asal rating ya asal customer ka dawa nahi.</p>
+    <span class="badge-soft tone-warning">Demo data — sample clinic</span>
+  </div>
+</section>
+<section class="container pb-5">
+  {% set steps = [
+    ('icon-pet-hospital.png', '1 · Map par listing', 'Aapki clinic Find a Clinic map par cat/dog category, timings aur 24/7 emergency nishan ke saath. Owner Book, Call ya WhatsApp ek tap mein karta hai.'),
+    ('icon-cat-pin.png', '2 · Booking aur queue token', 'Appointment confirm hotay hi queue token banta hai. Reception ko register book nahi kholna parta — aaj ki queue screen par saaf dikhti hai.'),
+    ('icon-dog-pin.png', '3 · Doctor ki consult screen', 'Pet ki poori history, vaccine record aur pichli visits ek jagah. Doctor dobara wohi sawal nahi poochta jo reception likh chuka hai.'),
+    ('icon-vaccination.png', '4 · Vaccine recall worklist', 'Due aur overdue vaccines ki list, har owner ke liye WhatsApp button. Message aap apne clinic number se khud bhejte hain — koi bulk spam nahi.'),
+    ('icon-grooming.png', '5 · Billing aur day collection', 'Invoice, pharmacy dispense aur din ki collection cash/Easypaisa/Raast ke hisaab se. Raat ko register milanay ki tension khatam.'),
+  ] %}
+  <div class="row g-4">
+    {% for icon, title, text in steps %}
+    <div class="col-md-6 col-lg-4">
+      <div class="card h-100 p-4">
+        <img src="{{ url_for('static', filename='img/' + icon) }}" alt="" width="72" height="72" style="object-fit:contain">
+        <h2 class="h5 fw-bold mt-3">{{ title }}</h2>
+        <p class="text-muted mb-0">{{ text }}</p>
+      </div>
+    </div>
+    {% endfor %}
+    <div class="col-md-6 col-lg-4">
+      <div class="card h-100 p-4">
+        <h2 class="h5 fw-bold">Apni clinic ke saath dekhein</h2>
+        <p class="text-muted">15 minute demo mein hum aapki services aur fees ke saath
+          yehi flow dikhate hain — generic slides nahi.</p>
+        {% if whatsapp_demo_url %}
+        <a class="btn btn-forest" href="{{ whatsapp_demo_url }}" target="_blank" rel="noopener">
+          <i class="bi bi-whatsapp me-2" aria-hidden="true"></i>Book a demo on WhatsApp</a>
+        {% else %}
+        <a class="btn btn-forest" href="{{ url_for('saas.claim_clinic') }}">Clinic claim karein</a>
+        {% endif %}
+        <a class="fw-semibold mt-3" href="{{ url_for('saas.pricing') }}">Pricing dekhein</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endmacro %}
+{% block content %}{{ tour_body() }}{% endblock %}
+{% block unauthenticated_content %}{{ tour_body() }}{% endblock %}
