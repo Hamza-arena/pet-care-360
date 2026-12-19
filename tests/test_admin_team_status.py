@@ -13,7 +13,9 @@ from app.models import (
     DoctorSchedule,
     Owner,
     Pet,
+    QueueToken,
     Role,
+    StaffProfile,
     Species,
     User,
     UserRole,
@@ -103,10 +105,46 @@ def team_seed(app):
         appt_type = AppointmentType(name='Consultation', base_fee=Decimal('2500'))
         db.session.add(appt_type)
         db.session.flush()
-        db.session.add(Appointment(
+        db.session.add(StaffProfile(
+            user_id=doctor.id, specialization='Small Animal Medicine & Surgery',
+            qualification='DVM, MPhil (Clinical Medicine)', experience_years=8,
+            consultation_fee=Decimal('2500'),
+            bio='Preventive care and soft-tissue surgery.',
+        ))
+        db.session.add(StaffProfile(
+            user_id=inactive_doctor.id, specialization='Dental Care',
+            qualification='DVM', experience_years=5,
+            consultation_fee=Decimal('2000'),
+        ))
+        # Weekly schedule beyond today so the detail view shows slots.
+        for day in range(5):
+            if day != today.weekday():
+                db.session.add(DoctorSchedule(
+                    doctor_id=doctor.id, clinic_id=clinic.id, day_of_week=day,
+                    start_time=time(9, 0), end_time=time(17, 0),
+                    is_available=True,
+                ))
+        in_consult = Appointment(
             pet_id=pet.id, doctor_id=doctor.id, clinic_id=clinic.id,
             appointment_type_id=appt_type.id, appointment_date=today,
             appointment_time=time(10, 0), status='In-Consultation',
+        )
+        waiting = Appointment(
+            pet_id=pet.id, doctor_id=doctor.id, clinic_id=clinic.id,
+            appointment_type_id=appt_type.id, appointment_date=today,
+            appointment_time=time(11, 0), status='Checked-In',
+            created_by=staff.id,
+        )
+        cancelled = Appointment(
+            pet_id=pet.id, doctor_id=doctor.id, clinic_id=clinic.id,
+            appointment_type_id=appt_type.id, appointment_date=today,
+            appointment_time=time(12, 0), status='Cancelled',
+        )
+        db.session.add_all([in_consult, waiting, cancelled])
+        db.session.flush()
+        db.session.add(QueueToken(
+            clinic_id=clinic.id, appointment_id=waiting.id,
+            token_date=today, token_number='Q-002', status='Waiting',
         ))
 
         db.session.commit()
@@ -193,3 +231,84 @@ def test_inactive_doctor_not_on_public_clinic_page(app, team_seed):
     html = res.get_data(as_text=True)
     assert 'Old Doctor' not in html
     assert 'Ayesha Khan' in html
+
+
+def test_team_cards_clickable_with_detail_and_specialty(app, team_seed):
+    client = _login(app, team_seed['admin'])
+    html = client.get('/dashboard').get_data(as_text=True)
+    assert f"data-team-detail-url=\"/dashboard/team/{team_seed['doctor']}/detail\"" in html
+    assert 'id="teamDetailModal"' in html
+    assert 'Small Animal Medicine &amp; Surgery' in html  # specialty on card
+    assert 'View detail' in html
+    assert 'data-team-manage' in html  # Manage link stays separate
+
+
+def test_doctor_detail_full(app, team_seed):
+    client = _login(app, team_seed['admin'])
+    res = client.get(f"/dashboard/team/{team_seed['doctor']}/detail")
+    assert res.status_code == 200
+    d = res.get_json()
+    assert d['name'] == 'Dr. Ayesha Khan'
+    assert d['is_active'] is True and d['status_label'] == 'Active'
+    assert d['is_doctor'] is True
+    assert d['photo_url'] is None  # no uploaded photo -> initials, no fake photo
+    assert d['initials']
+    assert d['profile']['specialization'] == 'Small Animal Medicine & Surgery'
+    assert d['profile']['qualification'] == 'DVM, MPhil (Clinical Medicine)'
+    assert d['profile']['experience_years'] == 8
+    assert d['profile']['fee_label'] == 'PKR 2,500'
+    assert d['schedule']['today_label'] == '9:00 AM–5:00 PM'
+    assert '9:00 AM–5:00 PM' in d['schedule']['weekly_label']
+    # Mon–Fri plus today (if today is a weekend day it is added too).
+    assert len(d['schedule']['rows']) == (5 if date.today().weekday() < 5 else 6)
+    # Booked today excludes the cancelled appointment.
+    assert d['appointments']['booked_today'] == 2
+    assert d['appointments']['waiting_now'] == 1
+    assert d['appointments']['in_consultation_now'] == 1
+    items = d['appointments']['items']
+    assert [i['time'] for i in items] == ['10:00 AM', '11:00 AM']
+    assert items[1]['token'] == 'Q-002'
+    assert items[0]['pet'] == 'Bruno' and items[0]['owner'] == 'Fatima Noor'
+    assert d['manage_url'] == f"/admin/staff/{team_seed['doctor']}/edit"
+
+
+def test_inactive_doctor_detail(app, team_seed):
+    client = _login(app, team_seed['admin'])
+    d = client.get(
+        f"/dashboard/team/{team_seed['inactive_doctor']}/detail"
+    ).get_json()
+    assert d['is_active'] is False and d['status_label'] == 'Inactive'
+    assert d['profile']['specialization'] == 'Dental Care'
+    assert d['appointments']['booked_today'] == 0
+    assert d['appointments']['items'] == []
+    assert d['schedule']['today_label'] == ''
+    assert d['schedule']['rows'] == []
+
+
+def test_staff_detail(app, team_seed):
+    client = _login(app, team_seed['admin'])
+    d = client.get(f"/dashboard/team/{team_seed['staff']}/detail").get_json()
+    assert d['is_doctor'] is False
+    assert d['role_label'] == 'Staff'
+    assert d['appointments'] is None
+    assert d['handled_today'] == 1  # booked the waiting appointment
+
+
+def test_detail_blocked_for_non_admin_and_outsiders(app, team_seed):
+    for key in ('doctor', 'nurse', 'staff', 'owner_user'):
+        client = _login(app, team_seed[key])
+        res = client.get(f"/dashboard/team/{team_seed['doctor']}/detail")
+        assert res.status_code == 403, key
+    admin = _login(app, team_seed['admin'])
+    # Other clinic's doctor and pet-owner account are not team members here.
+    assert admin.get(
+        f"/dashboard/team/{team_seed['outsider']}/detail"
+    ).status_code == 404
+    assert admin.get(
+        f"/dashboard/team/{team_seed['owner_user']}/detail"
+    ).status_code == 404
+    assert admin.get('/dashboard/team/999999/detail').status_code == 404
+    # Anonymous is redirected to login, never served detail JSON.
+    assert app.test_client().get(
+        f"/dashboard/team/{team_seed['doctor']}/detail"
+    ).status_code in (302, 401)

@@ -49,7 +49,9 @@
     <div class="row g-2" id="teamStatusList">
       {% for m in team_status.members %}
       <div class="col-md-6 col-xl-4" data-team-member data-group="{{ m.group }}" data-status="{{ 'active' if m.is_active else 'inactive' }}">
-        <div class="d-flex align-items-center gap-2 border rounded-3 px-3 py-2 h-100 {{ '' if m.is_active else 'opacity-75' }}">
+        <div class="d-flex align-items-center gap-2 border rounded-3 px-3 py-2 h-100 team-member-card {{ '' if m.is_active else 'opacity-75' }}"
+             role="button" tabindex="0" title="View {{ m.name }} details"
+             data-team-detail-url="{{ m.detail_url }}" data-team-name="{{ m.name }}">
           {% if m.photo_filename %}
           <img src="{{ url_for('static', filename='uploads/staff/' + m.photo_filename) }}" class="avatar-photo" alt="{{ m.name }}">
           {% else %}
@@ -57,12 +59,16 @@
           {% endif %}
           <div class="flex-grow-1" style="min-width:0">
             <div class="cell-title text-truncate">{{ m.name }}</div>
+            {% if m.is_doctor and m.specialization %}
+            <div class="cell-sub text-truncate text-success fw-semibold"><i class="bi bi-patch-check me-1"></i>{{ m.specialization }}</div>
+            {% endif %}
             <div class="cell-sub text-truncate">{{ m.role_label }}{% if m.detail %} · {{ m.detail }}{% endif %}</div>
           </div>
           <div class="d-flex flex-column align-items-end gap-1 flex-shrink-0">
             {{ status_badge('Active' if m.is_active else 'Inactive') }}
             {% if m.on_leave_today %}<span class="badge-soft tone-warning">On leave</span>{% endif %}
-            <a href="{{ m.manage_url }}" class="small text-decoration-none">Manage</a>
+            <span class="small text-primary">View detail <i class="bi bi-chevron-right"></i></span>
+            <a href="{{ m.manage_url }}" class="small text-decoration-none" data-team-manage>Manage</a>
           </div>
         </div>
       </div>
@@ -72,6 +78,29 @@
     {% else %}
     <p class="cell-sub text-center py-3 mb-0">No team members yet. Add staff or doctors to see their status here.</p>
     {% endif %}
+  </div>
+</div>
+<style>
+  .team-member-card{cursor:pointer;transition:border-color .15s,box-shadow .15s}
+  .team-member-card:hover,.team-member-card:focus-visible{border-color:var(--bs-primary)!important;box-shadow:0 2px 10px rgba(20,92,61,.12);outline:none}
+  .team-detail-avatar{width:72px;height:72px;border-radius:999px;object-fit:cover;flex-shrink:0}
+  .team-detail-initials{width:72px;height:72px;border-radius:999px;display:grid;place-items:center;font-size:1.4rem;font-weight:700;flex-shrink:0}
+</style>
+<div class="modal fade" id="teamDetailModal" tabindex="-1" aria-labelledby="teamDetailTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 rounded-4 shadow">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold" id="teamDetailTitle">Team member detail</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="teamDetailBody">
+        <p class="cell-sub text-center py-4 mb-0">Loading…</p>
+      </div>
+      <div class="modal-footer border-top">
+        <a href="#" class="btn btn-outline-secondary btn-sm d-none" id="teamDetailManage">Manage</a>
+        <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
   </div>
 </div>
 {% endif %}
@@ -240,6 +269,154 @@
         b.classList.toggle('active', b === btn);
       });
       apply();
+    });
+  });
+
+  // Clickable cards -> detail modal (fetched on click, admin-only JSON).
+  var modalEl = document.getElementById('teamDetailModal');
+  var body = document.getElementById('teamDetailBody');
+  var manageBtn = document.getElementById('teamDetailManage');
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function badge(text, tone) { return el('span', 'badge-soft tone-' + tone, text); }
+  function fact(label, value) {
+    var row = el('div', 'd-flex justify-content-between gap-3 py-1 border-bottom');
+    row.appendChild(el('span', 'cell-sub', label));
+    row.appendChild(el('span', 'fw-semibold text-end', value || 'Not set'));
+    return row;
+  }
+  function section(title) {
+    var s = el('div', 'mt-3');
+    s.appendChild(el('h6', 'fw-bold mb-2', title));
+    return s;
+  }
+  function render(d) {
+    body.textContent = '';
+    var head = el('div', 'd-flex align-items-center gap-3 flex-wrap');
+    if (d.photo_url) {
+      var img = el('img', 'team-detail-avatar');
+      img.src = d.photo_url; img.alt = d.name;
+      head.appendChild(img);
+    } else {
+      head.appendChild(el('span',
+        'team-detail-initials ' + (d.is_active ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'),
+        d.initials));
+    }
+    var titleBox = el('div', 'flex-grow-1');
+    titleBox.appendChild(el('h5', 'fw-bold mb-1', d.name));
+    var badges = el('div', 'd-flex flex-wrap gap-1');
+    badges.appendChild(badge(d.status_label, d.is_active ? 'success' : 'neutral'));
+    if (d.on_leave_today) badges.appendChild(badge('On leave today', 'warning'));
+    if (d.is_doctor && d.profile.specialization) {
+      badges.appendChild(badge('✚ ' + d.profile.specialization, 'info'));
+    }
+    titleBox.appendChild(badges);
+    titleBox.appendChild(el('div', 'cell-sub mt-1', d.role_label));
+    head.appendChild(titleBox);
+    body.appendChild(head);
+    if (!d.is_active) {
+      body.appendChild(el('div', 'alert alert-secondary py-2 mt-3 mb-0',
+        'Account deactivated — this team member is inactive.'));
+    }
+
+    var cols = el('div', 'row g-3');
+    var left = el('div', 'col-md-6');
+    var prof = section(d.is_doctor ? 'Doctor profile' : 'Profile');
+    if (d.is_doctor) {
+      prof.appendChild(fact('Specialization', d.profile.specialization));
+      prof.appendChild(fact('Qualification', d.profile.qualification));
+      prof.appendChild(fact('Experience',
+        d.profile.experience_years != null ? d.profile.experience_years + ' years' : ''));
+      prof.appendChild(fact('Consultation fee', d.profile.fee_label));
+    } else {
+      prof.appendChild(fact('Department', d.profile.department));
+      prof.appendChild(fact('Specialization', d.profile.specialization));
+      prof.appendChild(fact('Qualification', d.profile.qualification));
+      prof.appendChild(fact('Experience',
+        d.profile.experience_years != null ? d.profile.experience_years + ' years' : ''));
+    }
+    prof.appendChild(fact('Last login', d.last_login_label));
+    if (d.profile.bio) prof.appendChild(el('p', 'cell-sub mt-2 mb-0', d.profile.bio));
+    left.appendChild(prof);
+
+    var sched = section('Timings / slots');
+    sched.appendChild(fact('Today', d.schedule.today_label || 'No schedule today'));
+    if (d.schedule.rows.length) {
+      d.schedule.rows.forEach(function (r) {
+        sched.appendChild(fact(r.day + (r.is_today ? ' (today)' : ''), r.label));
+      });
+    } else {
+      sched.appendChild(el('p', 'cell-sub mb-0', 'No weekly schedule set.'));
+    }
+    left.appendChild(sched);
+    cols.appendChild(left);
+
+    var right = el('div', 'col-md-6');
+    if (d.appointments) {
+      var ap = section("Today's appointments");
+      var stats = el('div', 'd-flex flex-wrap gap-1 mb-2');
+      stats.appendChild(badge(d.appointments.booked_today + ' booked today', 'info'));
+      stats.appendChild(badge(d.appointments.waiting_now + ' waiting now', 'warning'));
+      if (d.appointments.in_consultation_now) {
+        stats.appendChild(badge('In consultation now', 'success'));
+      }
+      ap.appendChild(stats);
+      if (!d.appointments.items.length) {
+        ap.appendChild(el('p', 'cell-sub mb-0', 'No appointments booked today.'));
+      }
+      d.appointments.items.forEach(function (a) {
+        var row = el('div', 'border rounded-3 px-3 py-2 mb-2');
+        var top = el('div', 'd-flex justify-content-between gap-2');
+        top.appendChild(el('span', 'fw-semibold',
+          (a.token ? a.token + ' · ' : '') + a.time + ' — ' + a.pet));
+        top.appendChild(badge(a.status, 'neutral'));
+        row.appendChild(top);
+        row.appendChild(el('div', 'cell-sub',
+          [a.owner, a.type].filter(Boolean).join(' · ')));
+        ap.appendChild(row);
+      });
+      right.appendChild(ap);
+    } else if (d.handled_today != null) {
+      var hd = section("Today's work");
+      hd.appendChild(fact('Appointments booked by them today', String(d.handled_today)));
+      right.appendChild(hd);
+    }
+    cols.appendChild(right);
+    body.appendChild(cols);
+
+    manageBtn.href = d.manage_url;
+    manageBtn.classList.remove('d-none');
+  }
+  function openDetail(card) {
+    document.getElementById('teamDetailTitle').textContent =
+      (card.dataset.teamName || 'Team member') + ' — detail';
+    body.textContent = '';
+    body.appendChild(el('p', 'cell-sub text-center py-4 mb-0', 'Loading…'));
+    manageBtn.classList.add('d-none');
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    fetch(card.dataset.teamDetailUrl, {headers: {'Accept': 'application/json'}})
+      .then(function (r) {
+        if (!r.ok) throw new Error('detail ' + r.status);
+        return r.json();
+      })
+      .then(render)
+      .catch(function () {
+        body.textContent = '';
+        body.appendChild(el('p', 'text-danger text-center py-4 mb-0',
+          'Detail load nahi ho saki. Dobara try karein.'));
+      });
+  }
+  document.querySelectorAll('[data-team-detail-url]').forEach(function (card) {
+    card.addEventListener('click', function (e) {
+      if (e.target.closest('[data-team-manage]')) return;  // Manage navigates
+      openDetail(card);
+    });
+    card.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(card); }
     });
   });
 })();

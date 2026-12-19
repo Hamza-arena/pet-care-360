@@ -1,7 +1,9 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import (
+    Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for,
+)
 from flask_login import current_user, login_required
 from sqlalchemy import func
 
@@ -34,7 +36,7 @@ from app.models import (
 )
 from app.public_demo import AREAS, DEMO_CLINICS, DEMO_NOTICE, demo_clinic_by_slug, slugify
 from app.utils.display import doctor_display_name, person_initials, strip_dr_prefix
-from app.utils.tenant import get_current_clinic, tenant_filter
+from app.utils.tenant import get_current_clinic, get_current_tenant_id, tenant_filter
 
 dashboard_bp = Blueprint('dashboard', __name__)
 
@@ -480,6 +482,9 @@ def _team_status(today, today_appointments):
             'initials': person_initials(user.first_name, user.last_name, user.username),
             'photo_filename': prof.photo_filename if prof else None,
             'role_label': ', '.join(role_names) if role_names else 'No role assigned',
+            'is_doctor': is_doctor,
+            'specialization': (prof.specialization or '').strip() if prof else '',
+            'detail_url': url_for('dashboard.team_member_detail', user_id=user.id),
             'group': group,
             'is_active': bool(user.is_active),
             'on_leave_today': bool(user.is_active and user.id in on_leave_ids),
@@ -513,6 +518,195 @@ def _team_status(today, today_appointments):
         'active': total_active,
         'inactive': len(members) - total_active,
     }
+
+
+@dashboard_bp.route('/dashboard/team/<int:user_id>/detail')
+@login_required
+def team_member_detail(user_id):
+    """Admin-only JSON detail for one Team Status card, fetched on click.
+
+    Clinic-scoped: a member of another clinic, a pet-owner account, or a
+    deleted user is a 404; non-admin requesters get 403. All values come
+    from real records — missing profile/schedule data is reported as
+    empty so the UI can show an honest "Not set" state.
+    """
+    if not (current_user.has_role('Admin') or current_user.has_role('SuperAdmin')):
+        return jsonify({'error': 'Admin access required.'}), 403
+
+    user = (
+        User.query.options(db.joinedload(User.staff_profile))
+        .filter(User.id == user_id, User.deleted_at.is_(None))
+        .first()
+    )
+    tenant_id = get_current_tenant_id()
+    if user is None or (tenant_id and user.clinic_id != tenant_id):
+        return jsonify({'error': 'Team member not found.'}), 404
+
+    role_names = [
+        name for (name,) in (
+            db.session.query(Role.name)
+            .join(UserRole, UserRole.role_id == Role.id)
+            .filter(UserRole.user_id == user.id)
+            .all()
+        )
+        if name != 'User'
+    ]
+    # Pet-owner-only accounts are not team members.
+    if not role_names and user.user_roles.count():
+        return jsonify({'error': 'Team member not found.'}), 404
+
+    is_doctor = 'Doctor' in role_names
+    raw_name = f"{user.first_name or ''} {user.last_name or ''}".strip() or user.username
+    name = doctor_display_name(raw_name) if is_doctor else strip_dr_prefix(raw_name)
+    prof = user.staff_profile
+    clinic = db.session.get(Clinic, user.clinic_id) if user.clinic_id else None
+    fee = prof.consultation_fee if prof else None
+
+    today = date.today()
+    schedules = (
+        DoctorSchedule.query.filter(
+            DoctorSchedule.doctor_id == user.id,
+            DoctorSchedule.clinic_id == user.clinic_id,
+            DoctorSchedule.deleted_at.is_(None),
+        )
+        .order_by(DoctorSchedule.day_of_week.asc(), DoctorSchedule.start_time.asc())
+        .all()
+    )
+    available_schedules = [s for s in schedules if s.is_available]
+    today_schedules = [
+        s for s in available_schedules if s.day_of_week == today.weekday()
+    ]
+
+    def _times(rows):
+        return ' · '.join(
+            f"{s.start_time.strftime('%-I:%M %p')}–{s.end_time.strftime('%-I:%M %p')}"
+            for s in rows
+        )
+
+    weekly_rows = []
+    for day in range(7):
+        rows = [s for s in schedules if s.day_of_week == day]
+        if not rows:
+            continue
+        weekly_rows.append({
+            'day': ['Monday', 'Tuesday', 'Wednesday', 'Thursday',
+                    'Friday', 'Saturday', 'Sunday'][day],
+            'is_today': day == today.weekday(),
+            'label': _times([s for s in rows if s.is_available]) or 'Not available',
+        })
+
+    on_leave_today = bool(
+        user.is_active and (
+            DoctorLeave.query.filter(
+                DoctorLeave.doctor_id == user.id,
+                DoctorLeave.clinic_id == user.clinic_id,
+                DoctorLeave.start_date <= today,
+                DoctorLeave.end_date >= today,
+                DoctorLeave.deleted_at.is_(None),
+            ).first()
+            or DoctorScheduleException.query.filter(
+                DoctorScheduleException.doctor_id == user.id,
+                DoctorScheduleException.clinic_id == user.clinic_id,
+                DoctorScheduleException.exception_type.in_(_LEAVE_EXCEPTION_TYPES),
+                DoctorScheduleException.status == 'Approved',
+                DoctorScheduleException.start_date <= today,
+                DoctorScheduleException.end_date >= today,
+                DoctorScheduleException.deleted_at.is_(None),
+            ).first()
+        )
+    )
+
+    appointments_payload = None
+    if is_doctor:
+        todays = (
+            Appointment.query_active()
+            .options(
+                db.joinedload(Appointment.pet).joinedload(Pet.owner),
+                db.joinedload(Appointment.appointment_type),
+                db.joinedload(Appointment.queue_token),
+            )
+            .filter(
+                Appointment.doctor_id == user.id,
+                Appointment.clinic_id == user.clinic_id,
+                Appointment.appointment_date == today,
+                Appointment.status.notin_(['Cancelled', 'No-Show']),
+            )
+            .order_by(Appointment.appointment_time.asc())
+            .all()
+        )
+        waiting = sum(
+            1 for a in todays
+            if a.status == 'Checked-In' or (
+                a.queue_token and a.queue_token.status in ('Waiting', 'Issued')
+                and a.status != 'In-Consultation'
+            )
+        )
+        appointments_payload = {
+            'booked_today': len(todays),
+            'waiting_now': waiting,
+            'in_consultation_now': sum(
+                1 for a in todays if a.status == 'In-Consultation'
+            ),
+            'items': [{
+                'token': a.queue_token.token_number if a.queue_token else '',
+                'time': a.appointment_time.strftime('%-I:%M %p'),
+                'pet': a.pet.name if a.pet else '',
+                'owner': a.pet.owner.full_name if a.pet and a.pet.owner else '',
+                'type': a.appointment_type.name if a.appointment_type else '',
+                'status': a.status,
+            } for a in todays],
+        }
+
+    handled_today = None
+    if not is_doctor and any(r in role_names for r in ('Staff', 'Receptionist')):
+        handled_today = (
+            Appointment.query_active()
+            .filter(
+                Appointment.created_by == user.id,
+                Appointment.clinic_id == user.clinic_id,
+                Appointment.appointment_date == today,
+            )
+            .count()
+        )
+
+    return jsonify({
+        'id': user.id,
+        'name': name,
+        'initials': person_initials(user.first_name, user.last_name, user.username),
+        'photo_url': (
+            url_for('static', filename='uploads/staff/' + prof.photo_filename)
+            if prof and prof.photo_filename else None
+        ),
+        'roles': role_names,
+        'role_label': ', '.join(role_names) if role_names else 'No role assigned',
+        'is_doctor': is_doctor,
+        'is_active': bool(user.is_active),
+        'status_label': 'Active' if user.is_active else 'Inactive',
+        'on_leave_today': on_leave_today,
+        'last_login_label': (
+            user.last_login.strftime('%b %d, %Y, %I:%M %p')
+            if user.last_login else ''
+        ),
+        'manage_url': url_for('admin.edit_staff', id=user.id),
+        'profile': {
+            'specialization': (prof.specialization or '').strip() if prof else '',
+            'qualification': (prof.qualification or '').strip() if prof else '',
+            'experience_years': prof.experience_years if prof else None,
+            'department': (prof.department or '').strip() if prof else '',
+            'fee_label': (
+                f"{(clinic.currency if clinic else None) or 'PKR'} {fee:,.0f}"
+                if is_doctor and fee and fee > 0 else ''
+            ),
+            'bio': (prof.bio or '').strip() if prof else '',
+        },
+        'schedule': {
+            'today_label': _times(today_schedules),
+            'weekly_label': _schedule_label(available_schedules),
+            'rows': weekly_rows,
+        },
+        'appointments': appointments_payload,
+        'handled_today': handled_today,
+    })
 
 
 def _render_authenticated_dashboard():
