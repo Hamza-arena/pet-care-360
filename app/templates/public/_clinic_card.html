@@ -1,0 +1,42 @@
+{# One clinic card. Expects `c` (demo clinic dict). #}
+<article class="clinic-card" data-clinic-card
+         data-name="{{ c.name|lower }}" data-area="{{ c.area|lower }}" data-city="{{ c.city|lower }}"
+         data-services="{{ c.services|join(',')|lower }}"
+         data-emergency="{{ '1' if c.emergency_24_7 else '0' }}"
+         data-open-hour="{{ c.open_hour }}" data-close-hour="{{ c.close_hour }}"
+         data-lat="{{ c.lat }}" data-lng="{{ c.lng }}">
+  <div class="d-flex justify-content-between align-items-start gap-2">
+    <h3 class="h5 fw-bold mb-1">
+      <a class="clinic-card-title" href="{{ url_for('dashboard.clinic_profile', slug=c.slug) }}">{{ c.name }}</a>
+    </h3>
+    <span class="badge-soft tone-warning flex-shrink-0">{{ c.badge }}</span>
+  </div>
+  <p class="small text-muted mb-2">
+    <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>{{ c.area }}, {{ c.city }}
+    <span class="clinic-distance" data-distance hidden></span>
+  </p>
+  <p class="small mb-2">
+    <i class="bi bi-clock me-1" aria-hidden="true"></i>{{ c.hours_label }}
+    {% if c.emergency_24_7 %}<span class="badge-soft tone-danger ms-1">24/7 Emergency</span>{% endif %}
+    <span class="badge-soft tone-success ms-1" data-open-badge hidden>Open now</span>
+  </p>
+  <div class="d-flex flex-wrap gap-1 mb-3">
+    {% for s in c.services %}<span class="chip">{{ s }}</span>{% endfor %}
+  </div>
+  <div class="clinic-card-actions">
+    {% if c.bookable %}
+    <a class="btn btn-forest btn-sm" href="{{ url_for('appointments.create') }}">
+      <i class="bi bi-calendar2-check me-1" aria-hidden="true"></i>Book
+    </a>
+    {% endif %}
+    <a class="btn btn-mint-outline btn-sm" href="tel:{{ c.phone }}" aria-label="Call {{ c.name }}">
+      <i class="bi bi-telephone me-1" aria-hidden="true"></i>Call
+    </a>
+    <a class="btn btn-mint-outline btn-sm" href="https://wa.me/{{ c.phone|replace('+','') }}" target="_blank" rel="noopener" aria-label="WhatsApp {{ c.name }}">
+      <i class="bi bi-whatsapp me-1" aria-hidden="true"></i>WhatsApp
+    </a>
+    <a class="btn btn-mint-outline btn-sm" href="https://www.google.com/maps/dir/?api=1&amp;destination={{ c.lat }},{{ c.lng }}" target="_blank" rel="noopener" aria-label="Directions to {{ c.name }}">
+      <i class="bi bi-signpost-2 me-1" aria-hidden="true"></i>Directions
+    </a>
+  </div>
+</article>

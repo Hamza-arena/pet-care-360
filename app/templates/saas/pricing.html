@@ -1,44 +1,53 @@
 {% extends "base.html" %}
-{% block title %}Pricing &amp; Plans - PetCare 360{% endblock %}
+{% block title %}Pricing for Clinics — PetCare360{% endblock %}
 
-{% macro pricing_body(plans) %}
-<div class="container py-5">
-  <div class="text-center mb-5">
-    <h1 class="page-title mb-2">Simple, Transparent Pricing</h1>
-    <p class="text-muted mb-0">Choose the plan that fits your veterinary practice. All plans include a 14-day free trial.</p>
-  </div>
+{% macro pricing_body() %}
+<section class="section-pad bg-white">
+  <div class="container">
+    <div class="text-center mx-auto mb-5" style="max-width: 720px;">
+      <span class="eyebrow"><i class="bi bi-hospital" aria-hidden="true"></i> For Clinics</span>
+      <h1 class="section-heading font-editorial">Simple pricing, clinic ke size ke hisaab se</h1>
+      <p class="section-lead mx-auto">
+        Har plan mein core complete hai — appointments, records, vaccines aur
+        billing kabhi hostage nahi. 14-day free trial, cancel anytime.
+      </p>
+    </div>
+    {% include 'saas/_pricing_cards.html' %}
 
-  <div class="row g-4 justify-content-center">
-    {% for plan_name, spec in plans.items() %}
-    <div class="col-md-4">
-      <div class="card h-100 {% if plan_name == 'Professional' %}pricing-card-featured{% endif %}">
-        {% if plan_name == 'Professional' %}
-        <div class="card-header bg-primary text-white text-center py-2 fw-semibold">
-          Most Popular
-        </div>
-        {% endif %}
-        <div class="card-body text-center p-4 d-flex flex-column">
-          <h3 class="fw-bold">{{ plan_name }}</h3>
-          <div class="my-4">
-            <span class="fs-1 fw-bold text-primary">PKR {{ "{:,}".format(spec.price_pkr) }}</span>
-            <span class="text-muted">/ month</span>
+    <div class="row g-4 mt-5">
+      <div class="col-lg-8 mx-auto">
+        <h2 class="h4 fw-bold font-editorial mb-3">Aksar pooche jaane wale sawal</h2>
+        <div class="accordion" id="pricingFaq">
+          {% set faqs = [
+            ('Kya main kabhi bhi cancel kar sakta hoon?',
+             'Ji haan. Billing monthly hai, koi lamba contract nahi. Cancel karne par aapka data export karke diya jata hai.'),
+            ('Mera data kis ka hai?',
+             'Clinic ka data clinic ka hai. Owners, pets, records aur invoices export ho sakte hain — lock-in nahi hai.'),
+            ('Payment kaise hogi?',
+             'Bank transfer, Easypaisa, JazzCash ya Raast se. Card lazmi nahi hai.'),
+            ('Staff ko training milegi?',
+             'Onboarding mein services, doctors aur timings setup karne mein madad milti hai, aur reception staff ko pehle train kiya jata hai — wahi roz software use karte hain.'),
+            ('Pet owners ko kya pay karna hoga?',
+             'Kuch nahi. Owner portal aur WhatsApp reminders clinic ke plan mein shamil hain; owner hamesha free hai.')
+          ] %}
+          {% for q, a in faqs %}
+          <div class="accordion-item">
+            <h3 class="accordion-header">
+              <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                      data-bs-target="#faq{{ loop.index }}" aria-expanded="false" aria-controls="faq{{ loop.index }}">
+                {{ q }}
+              </button>
+            </h3>
+            <div id="faq{{ loop.index }}" class="accordion-collapse collapse" data-bs-parent="#pricingFaq">
+              <div class="accordion-body text-muted">{{ a }}</div>
+            </div>
           </div>
-          <ul class="list-unstyled text-start my-4">
-            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i> Up to <strong>{{ "{:,}".format(spec.max_pets) }}</strong> Patient Pets</li>
-            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i> Up to <strong>{{ spec.max_users }}</strong> Staff Users</li>
-            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i> Automated Invoicing &amp; Reminders</li>
-            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i> Multi-user RBAC &amp; Audit Trails</li>
-            <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i> Daily Database Backups</li>
-          </ul>
-          <a href="{{ url_for('saas.register_clinic') }}" class="btn btn-{% if plan_name == 'Professional' %}primary{% else %}outline-primary{% endif %} w-100 mt-auto">
-            Start 14-Day Free Trial
-          </a>
+          {% endfor %}
         </div>
       </div>
     </div>
-    {% endfor %}
   </div>
-</div>
+</section>
 {% endmacro %}
-{% block content %}{{ pricing_body(plans) }}{% endblock %}
-{% block unauthenticated_content %}{{ pricing_body(plans) }}{% endblock %}
+{% block content %}{{ pricing_body() }}{% endblock %}
+{% block unauthenticated_content %}{{ pricing_body() }}{% endblock %}

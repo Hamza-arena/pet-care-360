@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% from "macros/ui.html" import page_header, status_badge, avatar, empty_state %}
 {% import "macros/pagination.html" as pg %}
-{% block title %}Laboratory Diagnostics{% endblock %}
+{% block title %}Lab &amp; Tests{% endblock %}
 
 {% block content %}
-{% call page_header('Laboratory Diagnostics', 'Track specimen orders, hematology, biochemistry, and urinalysis findings.') %}
+{% call page_header('Lab &amp; Tests', 'Track specimen orders, hematology, biochemistry, and urinalysis findings.') %}
   <a href="{{ url_for('laboratory.test_catalog') }}" class="btn btn-outline-secondary"><i class="bi bi-card-checklist me-1"></i> Test catalog</a>
   <a href="{{ url_for('laboratory.surgeries') }}" class="btn btn-outline-secondary"><i class="bi bi-heart-pulse me-1"></i> Surgeries</a>
   <a href="{{ url_for('laboratory.create_order') }}" class="btn btn-primary"><i class="bi bi-moisture me-1"></i> Order lab test</a>

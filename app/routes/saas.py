@@ -1,4 +1,6 @@
 import json
+import os
+import re
 try:
     from datetime import UTC, datetime, timedelta
 except ImportError:
@@ -33,9 +35,36 @@ from app.utils.plans import PLAN_SPECS, PUBLIC_PLAN_SPECS, apply_clinic_plan, co
 saas_bp = Blueprint('saas', __name__)
 
 
+def _whatsapp_demo_url():
+    """WhatsApp demo link from configured clinic phone; never invent a number."""
+    clinic = get_current_clinic()
+    phone = os.environ.get("PETCARE360_WHATSAPP_NUMBER") or (
+        getattr(clinic, "phone", None) if clinic else None
+    )
+    digits = re.sub(r"\D", "", phone or "")
+    if len(digits) < 10:
+        return None
+    text = "Assalam-o-Alaikum, I run a vet clinic and want a 15-minute PetCare360 demo."
+    from urllib.parse import quote
+    return f"https://wa.me/{digits}?text={quote(text)}"
+
+
+@saas_bp.route('/for-clinics')
+def for_clinics():
+    return render_template(
+        'saas/for_clinics.html',
+        plans=PUBLIC_PLAN_SPECS,
+        whatsapp_demo_url=_whatsapp_demo_url(),
+    )
+
+
 @saas_bp.route('/pricing')
 def pricing():
-    return render_template('saas/pricing.html', plans=PUBLIC_PLAN_SPECS)
+    return render_template(
+        'saas/pricing.html',
+        plans=PUBLIC_PLAN_SPECS,
+        whatsapp_demo_url=_whatsapp_demo_url(),
+    )
 
 
 @saas_bp.route('/terms')

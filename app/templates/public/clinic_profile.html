@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ clinic.name }} — {{ clinic.area }}, {{ clinic.city }}{% endblock %}
+
+{% block unauthenticated_content %}
+<section class="hero-section">
+  <div class="container">
+    <nav aria-label="Breadcrumb" class="small mb-3">
+      <a href="{{ url_for('dashboard.find_a_clinic') }}">Find a Clinic</a>
+      <span aria-hidden="true"> / </span><span aria-current="page">{{ clinic.area }}, {{ clinic.city }}</span>
+    </nav>
+    <div class="row g-4 align-items-start">
+      <div class="col-lg-7">
+        <span class="badge-soft tone-warning mb-2">{{ clinic.badge }}</span>
+        <h1 class="hero-title font-editorial">{{ clinic.name }}</h1>
+        <p class="hero-desc">{{ clinic.blurb }}</p>
+        <p class="demo-notice" role="note"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ demo_notice }}</p>
+        <dl class="kv clinic-profile-facts">
+          <dt><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Address</dt>
+          <dd>{{ clinic.address }}</dd>
+          <dt><i class="bi bi-clock me-1" aria-hidden="true"></i>Timings</dt>
+          <dd>{{ clinic.hours_label }}{% if clinic.emergency_24_7 %} · <span class="badge-soft tone-danger">24/7 Emergency</span>{% endif %}</dd>
+          <dt><i class="bi bi-telephone me-1" aria-hidden="true"></i>Phone</dt>
+          <dd><a href="tel:{{ clinic.phone }}">{{ clinic.phone }}</a></dd>
+        </dl>
+        <h2 class="h5 fw-bold mt-4">Services</h2>
+        <div class="d-flex flex-wrap gap-1">
+          {% for s in clinic.services %}<span class="chip">{{ s }}</span>{% endfor %}
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="card clinic-profile-cta">
+          <div class="card-body p-4">
+            <h2 class="h5 fw-bold mb-3">Appointment chahiye?</h2>
+            {% if clinic.bookable %}
+            <a class="btn btn-forest btn-lg w-100 mb-2" href="{{ url_for('appointments.create') }}">
+              <i class="bi bi-calendar2-check me-2" aria-hidden="true"></i>Book Appointment
+            </a>
+            {% else %}
+            <p class="small text-muted">
+              Ye clinic abhi PetCare360 par online booking nahi leti.
+              Call ya WhatsApp par rabta karein.
+            </p>
+            {% endif %}
+            <div class="d-grid gap-2">
+              <a class="btn btn-mint-outline" href="https://wa.me/{{ clinic.phone|replace('+','') }}" target="_blank" rel="noopener">
+                <i class="bi bi-whatsapp me-2" aria-hidden="true"></i>WhatsApp karein
+              </a>
+              <a class="btn btn-mint-outline" href="tel:{{ clinic.phone }}">
+                <i class="bi bi-telephone me-2" aria-hidden="true"></i>Call karein
+              </a>
+              <a class="btn btn-mint-outline" href="https://www.google.com/maps/dir/?api=1&amp;destination={{ clinic.lat }},{{ clinic.lng }}" target="_blank" rel="noopener">
+                <i class="bi bi-signpost-2 me-2" aria-hidden="true"></i>Directions
+              </a>
+            </div>
+            <hr>
+            <p class="small text-muted mb-2">Kya ye aapki clinic hai?</p>
+            <a class="fw-semibold small" href="{{ url_for('saas.for_clinics') }}#demo">
+              Listing claim karein aur online booking shuru karein
+              <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}PetCare360 — Find a Vet Clinic Near You{% endblock %}
+
+{% block unauthenticated_content %}
+<!-- Pet-owner-first homepage: two clear doors -->
+<section class="hero-section home-hero">
+  <div class="container">
+    <div class="row align-items-center g-4 g-lg-5">
+      <div class="col-lg-6">
+        <span class="eyebrow"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i> Islamabad · Rawalpindi · Pakistan</span>
+        <h1 class="hero-title font-editorial">Apne pet ke liye qareebi vet clinic dhoondein.</h1>
+        <p class="hero-desc">
+          Find a trusted vet clinic near you, check timings and services,
+          and book on WhatsApp — no app download, no long forms.
+        </p>
+        <form class="home-search" action="{{ url_for('dashboard.find_a_clinic') }}" method="get" role="search">
+          <label class="visually-hidden" for="homeAreaSearch">Search by area or sector, for example F-7 or Bahria Town</label>
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input id="homeAreaSearch" name="q" type="search" class="form-control"
+                 placeholder="Area ya sector likhein — F-7, G-9, Bahria Town…" autocomplete="off">
+          <button class="btn btn-forest" type="submit">Find a Clinic</button>
+        </form>
+        <div class="d-flex flex-wrap gap-2 mt-3" aria-label="Popular areas">
+          {% for area in ['F-7', 'G-9', 'F-10', 'Bahria Town'] %}
+          <a class="chip" href="{{ url_for('dashboard.find_a_clinic') }}?q={{ area|urlencode }}">{{ area }}</a>
+          {% endfor %}
+          <a class="chip" href="{{ url_for('dashboard.find_a_clinic') }}?filter=emergency">24/7 Emergency</a>
+        </div>
+        <div class="hero-trust-strip">
+          <div class="hero-trust-item"><i class="bi bi-whatsapp" aria-hidden="true"></i><span>WhatsApp par booking aur reminders</span></div>
+          <div class="hero-trust-item"><i class="bi bi-shield-check" aria-hidden="true"></i><span>Vaccine card aur records ek jagah</span></div>
+          <div class="hero-trust-item"><i class="bi bi-clock-history" aria-hidden="true"></i><span>Open-now aur emergency filters</span></div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="hero-image-frame">
+          <img src="{{ url_for('static', filename='img/hero-clinic.jpg') }}"
+               alt="Veterinarian gently examining a dog and cat">
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section-pad bg-white">
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-lg-6">
+        <div class="door-card door-card-owner h-100">
+          <span class="eyebrow"><i class="bi bi-heart-pulse-fill" aria-hidden="true"></i> Pet owners ke liye</span>
+          <h2 class="h3 fw-bold font-editorial">Clinic dhoondein, book karein, reminder payein</h2>
+          <ol class="door-steps">
+            <li><strong>Find</strong> — area search ya map par qareebi clinic dekhein.</li>
+            <li><strong>Book</strong> — clinic profile se appointment ya WhatsApp karein.</li>
+            <li><strong>Yaad-dihani</strong> — appointment aur vaccine due ka WhatsApp reminder.</li>
+          </ol>
+          <a class="btn btn-forest btn-lg" href="{{ url_for('dashboard.find_a_clinic') }}">
+            <i class="bi bi-geo-alt me-2" aria-hidden="true"></i>Find a Clinic Near Me
+          </a>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="door-card door-card-clinic h-100">
+          <span class="eyebrow"><i class="bi bi-hospital" aria-hidden="true"></i> Vet clinics ke liye</span>
+          <h2 class="h3 fw-bold font-editorial">Run your clinic without the register book</h2>
+          <p class="text-muted">
+            Appointments, queue tokens, patient records, vaccine reminders,
+            pharmacy, billing aur reports — ek hi software mein, Pakistani
+            clinics ke daily kaam ke hisaab se.
+          </p>
+          <ul class="door-points">
+            <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Reception se doctor tak ek hi flow</li>
+            <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i> WhatsApp reminders jo client parhta hai</li>
+            <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Din ki collection ek tap mein</li>
+          </ul>
+          <a class="btn btn-mint-outline btn-lg" href="{{ url_for('saas.for_clinics') }}">
+            PetCare360 for Clinics <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section-pad section-mint border-top border-bottom">
+  <div class="container">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
+      <div>
+        <span class="eyebrow"><i class="bi bi-geo-alt" aria-hidden="true"></i> Clinic discovery</span>
+        <h2 class="section-heading font-editorial mb-2">Clinics near you</h2>
+        <p class="section-lead mb-0">{{ demo_notice }}</p>
+      </div>
+      <a class="btn btn-forest flex-shrink-0" href="{{ url_for('dashboard.find_a_clinic') }}">Map par dekhein</a>
+    </div>
+    <div class="row g-4">
+      {% for c in demo_clinics %}
+      <div class="col-md-6 col-lg-4">{% include 'public/_clinic_card.html' %}</div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="section-pad bg-white">
+  <div class="container">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-7">
+        <span class="eyebrow"><i class="bi bi-journal-medical" aria-hidden="true"></i> Owner portal</span>
+        <h2 class="section-heading font-editorial">Pet ki vaccine card, records aur bills — hamesha aapke paas</h2>
+        <p class="section-lead">
+          Agar aapki clinic PetCare360 use karti hai to aap apne pet ki
+          appointments, vaccination history aur invoices online dekh sakte hain.
+        </p>
+      </div>
+      <div class="col-lg-5 d-flex flex-column flex-sm-row gap-2 justify-content-lg-end">
+        <a class="btn btn-forest btn-lg" href="{{ url_for('auth.login') }}">Owner Sign In</a>
+        <a class="btn btn-mint-outline btn-lg" href="{{ url_for('auth.register') }}">Register as Pet Owner</a>
+      </div>
+    </div>
+    {% if clinic and clinic_slug %}
+    <p class="small text-muted mt-4 mb-0">
+      Looking for <a href="{{ url_for('dashboard.clinic_profile', slug=clinic_slug) }}">{{ clinic.name }}</a>?
+      Uski profile, services aur timings yahan hain.
+    </p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

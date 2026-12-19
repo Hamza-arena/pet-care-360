@@ -630,3 +630,78 @@
     animation: none !important;
   }
 }
+
+/* ---------- Phase 1: two-door public surfaces ---------- */
+.home-search{display:flex;align-items:center;gap:.5rem;background:#fff;border:1.5px solid var(--pc-border);
+  border-radius:14px;padding:.4rem .4rem .4rem 1rem;box-shadow:var(--pc-shadow-card);max-width:560px}
+.home-search>i{color:var(--pc-green);font-size:1.05rem;flex:none}
+.home-search .form-control{border:0;box-shadow:none!important;padding:.55rem .25rem;font-size:1rem;min-width:0}
+.home-search .btn{flex:none}
+.door-card{border:1px solid var(--pc-border);border-radius:var(--pc-radius-lg);padding:clamp(1.5rem,3vw,2.25rem);
+  background:#fff;box-shadow:var(--pc-shadow-card)}
+.door-card-owner{background:linear-gradient(160deg,var(--pc-mint),#fff 65%)}
+.door-card-clinic{background:linear-gradient(160deg,#fff,var(--pc-soft-green) 130%)}
+.door-steps{padding-left:1.2rem;color:var(--pc-text-muted);display:grid;gap:.55rem;margin:1rem 0 1.5rem}
+.door-points{list-style:none;padding:0;display:grid;gap:.55rem;margin:1rem 0 1.5rem;color:var(--pc-text)}
+.door-points i{color:var(--pc-green);margin-right:.5rem}
+.demo-notice{display:inline-flex;gap:.25rem;align-items:flex-start;background:#FFFBEB;border:1px solid #FDE68A;
+  color:#92400E;border-radius:10px;padding:.55rem .8rem;font-size:.85rem;font-weight:500}
+
+/* Clinic cards + discovery */
+.clinic-card{background:#fff;border:1px solid var(--pc-border);border-radius:var(--pc-radius-lg);
+  padding:1.25rem;box-shadow:var(--pc-shadow-card);height:100%;display:flex;flex-direction:column}
+.clinic-card-title{color:var(--pc-forest);text-decoration:none}
+.clinic-card-title:hover{text-decoration:underline}
+.clinic-card-actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:auto}
+.clinic-list{display:grid;gap:1rem}
+.find-clinic-head{background:linear-gradient(180deg,var(--pc-mint),#fff);padding:clamp(2rem,4vw,3.5rem) 0 1.5rem}
+.find-toolbar{border-radius:var(--pc-radius-lg);box-shadow:var(--pc-shadow-card)}
+.filter-chip{border:1.5px solid var(--pc-border);background:#fff;color:var(--pc-text);border-radius:999px;
+  padding:.4rem .9rem;font-weight:600}
+.filter-chip:hover{border-color:var(--pc-green);color:var(--pc-forest)}
+.filter-chip.active{background:var(--pc-forest);border-color:var(--pc-forest);color:#fff}
+.map-shell{position:sticky;top:96px;background:#fff;border:1px solid var(--pc-border);
+  border-radius:var(--pc-radius-lg);overflow:hidden;box-shadow:var(--pc-shadow-card)}
+.map-toolbar{display:flex;justify-content:space-between;align-items:center;padding:.7rem 1rem;border-bottom:1px solid var(--pc-border)}
+.clinic-map{height:560px;width:100%;background:var(--pc-soft-green)}
+.map-fallback{padding:1rem}
+.clinic-profile-facts{margin-top:1.25rem}
+.clinic-profile-cta{border-radius:var(--pc-radius-lg);box-shadow:var(--pc-shadow-hover)}
+
+/* Marketing: product preview, steps, pricing */
+.product-preview{background:#fff;border:1px solid var(--pc-border);border-radius:var(--pc-radius-lg);
+  box-shadow:var(--pc-shadow-hover);overflow:hidden}
+.product-preview-bar{display:flex;align-items:center;gap:.4rem;padding:.7rem 1rem;border-bottom:1px solid var(--pc-border);background:var(--pc-mint)}
+.preview-dot{width:10px;height:10px;border-radius:50%;background:#C7DCD0}
+.product-preview-body{padding:1.25rem;display:grid;grid-template-columns:repeat(3,1fr);gap:.9rem}
+.preview-stat{border:1px solid var(--pc-border);border-radius:var(--pc-radius-md);padding:.9rem;background:#fff}
+.preview-stat span{display:block;font-size:.75rem;font-weight:600;color:var(--pc-text-muted);text-transform:uppercase;letter-spacing:.05em}
+.preview-stat strong{display:block;font-size:1.25rem;color:var(--pc-forest);margin:.15rem 0}
+.preview-stat small{color:var(--pc-text-muted)}
+.preview-row{grid-column:1/-1;display:flex;align-items:center;gap:.6rem;border:1px solid var(--pc-border);
+  border-radius:var(--pc-radius-md);padding:.75rem .9rem;font-size:.92rem;background:#fff}
+.preview-row i{color:var(--pc-green)}
+.step-card{background:#fff;border:1px solid var(--pc-border);border-radius:var(--pc-radius-lg);padding:1.5rem;box-shadow:var(--pc-shadow-card)}
+.step-number{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--pc-forest);
+  color:#fff;font-weight:700;font-size:1.1rem;margin-bottom:1rem}
+.pricing-card{border-radius:var(--pc-radius-lg);position:relative;overflow:hidden}
+.pricing-card-flag{background:var(--pc-forest);color:#fff;text-align:center;font-weight:700;
+  font-size:.85rem;padding:.55rem;letter-spacing:.02em}
+.pricing-amount{font-size:1.9rem;font-weight:800;color:var(--pc-forest);letter-spacing:-.02em}
+.pricing-points{display:grid;gap:.6rem;margin-bottom:1.5rem}
+.pricing-points li{display:flex;gap:.55rem;align-items:flex-start;color:var(--pc-text)}
+.pricing-points i{color:var(--pc-green);margin-top:.2rem;flex:none}
+
+/* Accessibility + responsive */
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--pc-green);outline-offset:2px}
+@media (max-width:991.98px){
+  .map-shell{position:static}
+  .clinic-map{height:380px}
+  .product-preview-body{grid-template-columns:1fr}
+  .home-search{flex-wrap:wrap;padding:.6rem}
+  .home-search .form-control{flex:1 1 100%;order:2}
+  .home-search .btn{flex:1 1 100%;order:3}
+}
+@media (prefers-reduced-motion:reduce){
+  .btn-forest:hover,.btn-mint-outline:hover,.public-brand:hover .public-brand-mark{transform:none}
+}

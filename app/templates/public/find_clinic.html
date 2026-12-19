@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Find a Clinic — PetCare360{% endblock %}
+
+{% block styles %}
+<link href="{{ url_for('static', filename='vendor/maplibre-gl.css') }}" rel="stylesheet">
+{% endblock %}
+
+{% block unauthenticated_content %}
+<section class="find-clinic-head">
+  <div class="container">
+    <span class="eyebrow"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i> Find a Clinic</span>
+    <h1 class="section-heading font-editorial mb-2">Qareebi vet clinic dhoondein</h1>
+    <p class="section-lead mb-3">
+      Area search karein, filters lagayein, phir clinic ko call, WhatsApp
+      ya book karein. Map na khule to list phir bhi kaam karegi.
+    </p>
+    <p class="demo-notice" role="note"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ demo_notice }}</p>
+
+    <div class="find-toolbar card">
+      <div class="card-body">
+        <div class="row g-3 align-items-end">
+          <div class="col-lg-5">
+            <label class="form-label" for="clinicSearch">Area, sector ya clinic ka naam</label>
+            <div class="search-field">
+              <i class="bi bi-search" aria-hidden="true"></i>
+              <input id="clinicSearch" type="search" class="form-control"
+                     placeholder="F-7, G-9, Bahria Town…" autocomplete="off"
+                     list="areaSuggestions" value="{{ request.args.get('q', '') }}">
+              <datalist id="areaSuggestions">
+                {% for a in areas %}<option value="{{ a.name }}">{{ a.name }}, {{ a.city }}</option>{% endfor %}
+              </datalist>
+            </div>
+          </div>
+          <div class="col-lg-7">
+            <span class="form-label d-block" id="filterLabel">Filters</span>
+            <div class="d-flex flex-wrap gap-2" role="group" aria-labelledby="filterLabel">
+              <button type="button" class="btn btn-sm filter-chip" data-filter="open-now" aria-pressed="false">Open now</button>
+              <button type="button" class="btn btn-sm filter-chip" data-filter="emergency" aria-pressed="{{ 'true' if request.args.get('filter') == 'emergency' else 'false' }}">24/7 Emergency</button>
+              <button type="button" class="btn btn-sm filter-chip" data-filter="vaccination" aria-pressed="false">Vaccination</button>
+              <button type="button" class="btn btn-sm filter-chip" data-filter="surgery" aria-pressed="false">Surgery</button>
+              <button type="button" class="btn btn-sm filter-chip" data-filter="grooming" aria-pressed="false">Grooming</button>
+            </div>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <button type="button" class="btn btn-mint-outline btn-sm" id="useLocationBtn">
+            <i class="bi bi-crosshair me-1" aria-hidden="true"></i>Use my location
+          </button>
+          <span class="small text-muted align-self-center" id="locationStatus" role="status">
+            Location sirf button dabane par use hogi, save nahi hogi.
+          </span>
+          <span class="small fw-semibold ms-auto align-self-center" id="resultCount" role="status"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="container pb-5">
+  <div class="row g-4">
+    <div class="col-lg-5 order-2 order-lg-1">
+      <div class="clinic-list" id="clinicList">
+        {% for c in clinics %}
+        {% include 'public/_clinic_card.html' %}
+        {% endfor %}
+      </div>
+      <div class="empty-state card" id="clinicEmpty" hidden>
+        <div class="icon"><i class="bi bi-geo-alt" aria-hidden="true"></i></div>
+        <h3>Is search mein koi clinic nahi mili</h3>
+        <p>Filters kam karke ya qareebi area likh kar dobara try karein.</p>
+        <button type="button" class="btn btn-forest" id="clearFiltersBtn">Filters clear karein</button>
+      </div>
+    </div>
+    <div class="col-lg-7 order-1 order-lg-2">
+      <div class="map-shell">
+        <div class="map-toolbar">
+          <span class="fw-semibold small"><i class="bi bi-map me-1" aria-hidden="true"></i>Map</span>
+          <div class="btn-group btn-group-sm" role="group" aria-label="Map view">
+            <button type="button" class="btn btn-outline-secondary active" id="map2dBtn" aria-pressed="true">2D</button>
+            <button type="button" class="btn btn-outline-secondary" id="map3dBtn" aria-pressed="false">3D</button>
+          </div>
+        </div>
+        <div id="clinicMap" class="clinic-map" role="application"
+             aria-label="Map of demo clinic listings in Islamabad and Rawalpindi"></div>
+        <p class="map-fallback small text-muted mb-0" id="mapFallback" hidden>
+          Map load nahi ho saka — koi baat nahi, left wali list se clinic
+          choose karke call, WhatsApp ya directions le lein.
+        </p>
+      </div>
+      <p class="small text-muted mt-2">
+        Map tiles © OpenStreetMap contributors, served by OpenFreeMap.
+        Directions Google Maps mein khulti hain.
+      </p>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/maplibre-gl.js') }}"></script>
+<script id="clinicData" type="application/json">
+{{ clinics|tojson }}
+</script>
+<script src="{{ url_for('static', filename='js/find-clinic.js') }}"></script>
+{% endblock %}

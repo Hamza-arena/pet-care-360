@@ -57,8 +57,20 @@ def landing_seed(app):
     yield
 
 
-def test_public_landing_page_renders_all_sections(client, landing_seed):
+def test_homepage_is_pet_owner_first_with_two_doors(client, landing_seed):
     resp = client.get("/")
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    assert "Find a Clinic" in html
+    assert "For Clinics" in html
+    assert "Run your clinic without the register book" in html
+    assert "Demo listings" in html
+    # SaaS pricing must not be dumped on pet owners on the homepage.
+    assert "PKR 15,000" not in html
+
+
+def test_clinic_profile_keeps_full_clinic_landing(client, landing_seed):
+    resp = client.get("/clinics/greenpaws-veterinary-clinic")
     assert resp.status_code == 200
     html = resp.data.decode("utf-8")
     assert "Book Appointment" in html
@@ -69,6 +81,36 @@ def test_public_landing_page_renders_all_sections(client, landing_seed):
     assert "Clinic Facilities" in html
     assert "Contact &amp; Opening Hours" in html
     assert "landing.css" in html
+
+
+def test_find_a_clinic_and_demo_profile(client, landing_seed):
+    resp = client.get("/find-a-clinic")
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    assert "maplibre" in html.lower()
+    assert "Demo listing" in html
+    assert "Use my location" in html
+
+    profile = client.get("/clinics/demo-greenpaws-f7")
+    assert profile.status_code == 200
+    assert b"Book Appointment" in profile.data
+
+    missing = client.get("/clinics/no-such-clinic")
+    assert missing.status_code == 404
+
+
+def test_for_clinics_marketing_and_pricing_reframe(client, landing_seed):
+    resp = client.get("/for-clinics")
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    assert "Run your clinic without the register book" in html
+    assert "PKR 5,000" in html
+    assert "PKR 15,000" in html
+    assert "Multi-branch" in html
+
+    pricing = client.get("/pricing")
+    assert pricing.status_code == 200
+    assert b"clinic ke size" in pricing.data
 
 
 def test_dashboard_alias_requires_login(client, landing_seed):
@@ -97,7 +139,7 @@ def test_contact_form_validation_and_submission(client, app, landing_seed):
         follow_redirects=False,
     )
     assert good.status_code == 302
-    assert "#contact" in good.headers.get("Location", "")
+    assert "/clinics/greenpaws-veterinary-clinic#contact" in good.headers.get("Location", "")
 
     with app.app_context():
         entry = AuditLog.query.filter_by(action="CONTACT_INQUIRY").order_by(AuditLog.id.desc()).first()

@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import func
 
@@ -27,6 +27,7 @@ from app.models import (
     VaccinationRecord,
     log_activity,
 )
+from app.public_demo import AREAS, DEMO_CLINICS, DEMO_NOTICE, demo_clinic_by_slug, slugify
 from app.utils.tenant import get_current_clinic, tenant_filter
 
 dashboard_bp = Blueprint('dashboard', __name__)
@@ -92,14 +93,51 @@ def _render_public_landing(contact_form=None):
         appointment_types=appointment_types,
         team_members=team_members,
         contact_form=contact_form,
+        clinic_slug=slugify(clinic.name) if clinic else None,
     )
 
 
 @dashboard_bp.route('/')
 def index():
     if not current_user.is_authenticated:
-        return _render_public_landing()
+        clinic = get_current_clinic() or Clinic.query.filter_by(is_active=True, deleted_at=None).first()
+        return render_template(
+            'public/home.html',
+            demo_clinics=DEMO_CLINICS[:3],
+            demo_notice=DEMO_NOTICE,
+            clinic=clinic,
+            clinic_slug=slugify(clinic.name) if clinic else None,
+        )
     return _render_authenticated_dashboard()
+
+
+@dashboard_bp.route('/find-a-clinic')
+def find_a_clinic():
+    """Public clinic discovery: list-first map with demo listings (Phase 1)."""
+    return render_template(
+        'public/find_clinic.html',
+        clinics=DEMO_CLINICS,
+        areas=AREAS,
+        demo_notice=DEMO_NOTICE,
+    )
+
+
+@dashboard_bp.route('/clinics/<slug>')
+def clinic_profile(slug):
+    """Public profile for one clinic.
+
+    The configured clinic keeps its full landing content here; demo
+    listings get the standard profile layout. Unknown slugs 404.
+    """
+    demo = demo_clinic_by_slug(slug)
+    if demo:
+        return render_template(
+            'public/clinic_profile.html', clinic=demo, demo_notice=DEMO_NOTICE
+        )
+    clinic = get_current_clinic() or Clinic.query.filter_by(is_active=True, deleted_at=None).first()
+    if clinic and slugify(clinic.name) == slug:
+        return _render_public_landing()
+    abort(404)
 
 
 @dashboard_bp.route('/dashboard')
@@ -122,7 +160,8 @@ def contact_submit():
         log_activity('CONTACT_INQUIRY', 'Clinic', clinic.id if clinic else None, detail)
         db.session.commit()
         flash('Thank you for contacting us! Our clinic team will reply to you shortly.', 'success')
-        return redirect(url_for('dashboard.index') + '#contact')
+        target = url_for('dashboard.clinic_profile', slug=slugify(clinic.name)) if clinic else url_for('dashboard.index')
+        return redirect(target + '#contact')
 
     flash('Please check the highlighted fields in the contact form and try again.', 'danger')
     return _render_public_landing(contact_form=form), 400
