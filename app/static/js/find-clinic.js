@@ -600,6 +600,14 @@
   function popupNode(c) {
     var node = document.createElement('div');
     node.className = 'clinic-popup';
+    var hospitalIcon = mapEl && mapEl.dataset.hospitalIcon;
+    if (hospitalIcon) {
+      var art = document.createElement('img');
+      art.src = hospitalIcon;
+      art.alt = '';
+      art.className = 'clinic-popup-hospital';
+      node.appendChild(art);
+    }
     var title = document.createElement('strong');
     title.textContent = c.name;
     node.appendChild(title);
@@ -684,6 +692,15 @@
     el.type = 'button';
     el.className = 'clinic-pin';
     el.setAttribute('aria-label', name);
+    var pinIcon = mapEl && mapEl.dataset.pinIcon;
+    if (pinIcon) {
+      var img = document.createElement('img');
+      img.src = pinIcon;
+      img.alt = '';
+      img.className = 'clinic-pin-img';
+      el.appendChild(img);
+      return el;
+    }
     el.innerHTML =
       '<svg width="38" height="46" viewBox="0 0 38 46" aria-hidden="true">' +
       '<path class="pin-body" d="M19 45C19 45 3 29.5 3 17.5A16 16 0 1 1 35 17.5C35 29.5 19 45 19 45Z"/>' +

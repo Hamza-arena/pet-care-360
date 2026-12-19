@@ -110,7 +110,7 @@
           </div>
         </div>
         <div class="map-stage">
-          <div id="clinicMap" class="clinic-map" role="application"
+          <div id="clinicMap" class="clinic-map" data-pin-icon="{{ url_for('static', filename='img/map-pin-chibi.png') }}" data-hospital-icon="{{ url_for('static', filename='img/pet-hospital-chibi.png') }}" role="application"
                aria-label="Map of demo clinic listings in Islamabad and Rawalpindi"></div>
           <svg id="drawOverlay" class="draw-overlay" aria-hidden="true" hidden>
             <polygon id="drawPolygon" points=""></polygon>

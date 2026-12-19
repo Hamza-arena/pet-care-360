@@ -501,3 +501,12 @@ a{color:var(--brand-teal)} a:hover{color:var(--brand-ink)}
 [data-theme="dark"] .home-map-section{background:linear-gradient(180deg,var(--pc-bg),#0D2925 140%)}
 [data-theme="dark"] .find-toolbar{background:#1A423B;border-color:var(--pc-line);color:var(--pc-ink-2)}
 [data-theme="dark"] .clinic-popup strong{color:#8FD3C2}
+
+/* Chibi clinic markers: cat+dog pin on the map, pet-hospital art in
+   the popup. Selected pin grows with a coral glow. */
+.clinic-pin-img{width:54px;height:auto;display:block;cursor:pointer;
+  filter:drop-shadow(0 4px 6px rgba(18,51,47,.35));transition:transform .18s ease}
+.clinic-pin-img:hover{transform:scale(1.12)}
+.maplibregl-marker.clinic-marker-selected .clinic-pin-img{transform:scale(1.28);
+  filter:drop-shadow(0 0 10px rgba(242,107,78,.85)) drop-shadow(0 5px 7px rgba(18,51,47,.4))}
+.clinic-popup-hospital{width:92px;height:auto;display:block;margin:0 auto 4px}
