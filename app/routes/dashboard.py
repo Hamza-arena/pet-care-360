@@ -13,7 +13,9 @@ from app.models import (
     AppointmentType,
     Clinic,
     ClinicService,
+    DoctorLeave,
     DoctorSchedule,
+    DoctorScheduleException,
     Invoice,
     LabOrder,
     MedicalRecord,
@@ -24,12 +26,14 @@ from app.models import (
     Payment,
     Pet,
     QueueToken,
+    Role,
     User,
+    UserRole,
     VaccinationRecord,
     log_activity,
 )
 from app.public_demo import AREAS, DEMO_CLINICS, DEMO_NOTICE, demo_clinic_by_slug, slugify
-from app.utils.display import person_initials, strip_dr_prefix
+from app.utils.display import doctor_display_name, person_initials, strip_dr_prefix
 from app.utils.tenant import get_current_clinic, tenant_filter
 
 dashboard_bp = Blueprint('dashboard', __name__)
@@ -325,6 +329,192 @@ def contact_submit():
     return _render_public_landing(contact_form=form), 400
 
 
+# Team groups for the admin Team Status view, in display order.
+_TEAM_GROUPS = [
+    ('doctors', 'Doctors', ('Doctor',)),
+    ('clinical', 'Nurse & Pharmacist', ('Nurse', 'Pharmacist')),
+    ('staff', 'Staff & Reception', ('Staff', 'Receptionist')),
+    ('admin', 'Admin & Others', ('Admin', 'SuperAdmin')),
+]
+_LEAVE_EXCEPTION_TYPES = ('full_day_leave', 'partial_day_leave', 'emergency_unavailable')
+
+
+def _team_status(today, today_appointments):
+    """Admin Team Status: every team member of this clinic, active or not.
+
+    Status detail comes only from real data: account is_active, today's
+    doctor schedule, approved leave/exceptions covering today, and today's
+    appointments. Pet-owner (User role only) accounts are not team members.
+    """
+    users = (
+        tenant_filter(User.query, User)
+        .options(db.joinedload(User.staff_profile))
+        .filter(User.deleted_at.is_(None))
+        .order_by(User.first_name.asc(), User.last_name.asc(), User.username.asc())
+        .all()
+    )
+    if not users:
+        return {'members': [], 'groups': [], 'total': 0, 'active': 0, 'inactive': 0}
+
+    roles_by_user = {}
+    for user_id, role_name in (
+        db.session.query(UserRole.user_id, Role.name)
+        .join(Role, UserRole.role_id == Role.id)
+        .filter(UserRole.user_id.in_([u.id for u in users]))
+        .all()
+    ):
+        roles_by_user.setdefault(user_id, []).append(role_name)
+
+    # Keep team members only: anyone with a non-owner role, plus role-less
+    # clinic accounts (shown under Admin & Others so nobody is hidden).
+    team = [
+        u for u in users
+        if set(roles_by_user.get(u.id, [])) - {'User'} or not roles_by_user.get(u.id)
+    ]
+    if not team:
+        return {'members': [], 'groups': [], 'total': 0, 'active': 0, 'inactive': 0}
+    team_ids = [u.id for u in team]
+
+    today_schedules = {}
+    scheduled_doctor_ids = set()
+    for sched in (
+        tenant_filter(DoctorSchedule.query, DoctorSchedule)
+        .filter(
+            DoctorSchedule.doctor_id.in_(team_ids),
+            DoctorSchedule.deleted_at.is_(None),
+        )
+        .all()
+    ):
+        scheduled_doctor_ids.add(sched.doctor_id)
+        if sched.day_of_week == today.weekday() and sched.is_available:
+            today_schedules.setdefault(sched.doctor_id, []).append(sched)
+
+    on_leave_ids = set()
+    for leave in (
+        tenant_filter(DoctorLeave.query, DoctorLeave)
+        .filter(
+            DoctorLeave.doctor_id.in_(team_ids),
+            DoctorLeave.start_date <= today,
+            DoctorLeave.end_date >= today,
+            DoctorLeave.deleted_at.is_(None),
+        )
+        .all()
+    ):
+        on_leave_ids.add(leave.doctor_id)
+    for exc in (
+        tenant_filter(DoctorScheduleException.query, DoctorScheduleException)
+        .filter(
+            DoctorScheduleException.doctor_id.in_(team_ids),
+            DoctorScheduleException.exception_type.in_(_LEAVE_EXCEPTION_TYPES),
+            DoctorScheduleException.status == 'Approved',
+            DoctorScheduleException.start_date <= today,
+            DoctorScheduleException.end_date >= today,
+            DoctorScheduleException.deleted_at.is_(None),
+        )
+        .all()
+    ):
+        on_leave_ids.add(exc.doctor_id)
+
+    appt_stats = {}
+    for apt in today_appointments:
+        if apt.status in ('Cancelled', 'No-Show'):
+            continue
+        stats = appt_stats.setdefault(
+            apt.doctor_id, {'total': 0, 'waiting': 0, 'in_consult': 0}
+        )
+        stats['total'] += 1
+        if apt.status == 'In-Consultation':
+            stats['in_consult'] += 1
+        elif apt.status == 'Checked-In' or (
+            apt.queue_token and apt.queue_token.status in ('Waiting', 'Issued')
+        ):
+            stats['waiting'] += 1
+
+    group_of_role = {
+        role: key for key, _label, roles in _TEAM_GROUPS for role in roles
+    }
+    group_rank = {key: i for i, (key, _l, _r) in enumerate(_TEAM_GROUPS)}
+
+    members = []
+    for user in team:
+        role_names = [r for r in roles_by_user.get(user.id, []) if r != 'User']
+        group = next(
+            (group_of_role[r] for r in role_names if r in group_of_role), 'admin'
+        )
+        is_doctor = 'Doctor' in role_names
+        raw_name = f"{user.first_name or ''} {user.last_name or ''}".strip() or user.username
+        name = doctor_display_name(raw_name) if is_doctor else strip_dr_prefix(raw_name)
+        prof = user.staff_profile
+
+        details = []
+        if not user.is_active:
+            details.append('Account deactivated')
+        elif is_doctor:
+            if user.id in on_leave_ids:
+                details.append('On leave today')
+            elif today_schedules.get(user.id):
+                times = ' · '.join(
+                    f"{s.start_time.strftime('%-I:%M %p')}–{s.end_time.strftime('%-I:%M %p')}"
+                    for s in sorted(
+                        today_schedules[user.id], key=lambda s: s.start_time
+                    )
+                )
+                details.append(f'Today {times}')
+            elif user.id in scheduled_doctor_ids:
+                details.append('No schedule today')
+            stats = appt_stats.get(user.id)
+            if stats:
+                if stats['in_consult']:
+                    details.append('In consultation now')
+                if stats['waiting']:
+                    details.append(f"{stats['waiting']} waiting")
+                details.append(
+                    f"{stats['total']} appointment{'s' if stats['total'] != 1 else ''} today"
+                )
+        if user.is_active and user.last_login:
+            details.append(f"Last login {user.last_login.strftime('%b %d, %I:%M %p')}")
+
+        members.append({
+            'user': user,
+            'name': name,
+            'initials': person_initials(user.first_name, user.last_name, user.username),
+            'photo_filename': prof.photo_filename if prof else None,
+            'role_label': ', '.join(role_names) if role_names else 'No role assigned',
+            'group': group,
+            'is_active': bool(user.is_active),
+            'on_leave_today': bool(user.is_active and user.id in on_leave_ids),
+            'detail': ' · '.join(details),
+            'manage_url': url_for('admin.edit_staff', id=user.id),
+            '_rank': group_rank[group],
+        })
+    members.sort(key=lambda m: (m['_rank'], not m['is_active'], m['name'].lower()))
+    for member in members:
+        member.pop('_rank', None)
+
+    groups = []
+    for key, label, _roles in _TEAM_GROUPS:
+        in_group = [m for m in members if m['group'] == key]
+        if not in_group:
+            continue
+        active = sum(1 for m in in_group if m['is_active'])
+        groups.append({
+            'key': key,
+            'label': label,
+            'total': len(in_group),
+            'active': active,
+            'inactive': len(in_group) - active,
+        })
+
+    total_active = sum(1 for m in members if m['is_active'])
+    return {
+        'members': members,
+        'groups': groups,
+        'total': len(members),
+        'active': total_active,
+        'inactive': len(members) - total_active,
+    }
+
+
 def _render_authenticated_dashboard():
     today = date.today()
 
@@ -568,8 +758,16 @@ def _render_authenticated_dashboard():
         )
 
     # Persona 4: Admin Executive Overview (Default)
+    # Team Status is admin-only; other roles reaching this template
+    # (e.g. Nurse/Pharmacist) do not get the team list.
+    team_status = (
+        _team_status(today, today_appointments)
+        if current_user.has_role('Admin') or current_user.has_role('SuperAdmin')
+        else None
+    )
     return render_template(
         'dashboard/index.html',
+        team_status=team_status,
         total_pets=total_pets,
         total_owners=total_owners,
         today_appointments=today_appointments,

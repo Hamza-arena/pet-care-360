@@ -18,6 +18,64 @@
   <div class="col-sm-6 col-xl-3">{{ stat_tile('receipt-cutoff', "Payments received today", currency ~ ' ' ~ ('%.2f'|format(revenue_today)), 'warning', unpaid_invoices_count ~ ' unpaid · ' ~ pending_labs ~ ' labs pending', url_for('billing.index')) }}</div>
 </div>
 
+{% if team_status %}
+<div class="card mb-4" id="teamStatus">
+  <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span><i class="bi bi-people text-primary me-2"></i>Team status
+      <span class="cell-sub ms-1">{{ team_status.active }} active · {{ team_status.inactive }} inactive · {{ team_status.total }} total</span>
+    </span>
+    <a href="{{ url_for('admin.staff') }}" class="btn btn-sm btn-outline-secondary">Manage staff &amp; doctors</a>
+  </div>
+  <div class="card-body pb-2">
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      {% for g in team_status.groups %}
+      <span class="badge-soft tone-info">{{ g.label }}: {{ g.active }} active · {{ g.inactive }} inactive</span>
+      {% endfor %}
+    </div>
+    <div class="d-flex flex-wrap gap-3 mb-3">
+      <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Filter by role">
+        <button type="button" class="btn btn-outline-primary active" data-team-role="all">All team</button>
+        {% for g in team_status.groups %}
+        <button type="button" class="btn btn-outline-primary" data-team-role="{{ g.key }}">{{ g.label }}</button>
+        {% endfor %}
+      </div>
+      <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Filter by status">
+        <button type="button" class="btn btn-outline-secondary active" data-team-status="all">All</button>
+        <button type="button" class="btn btn-outline-secondary" data-team-status="active">Active</button>
+        <button type="button" class="btn btn-outline-secondary" data-team-status="inactive">Inactive</button>
+      </div>
+    </div>
+    {% if team_status.members %}
+    <div class="row g-2" id="teamStatusList">
+      {% for m in team_status.members %}
+      <div class="col-md-6 col-xl-4" data-team-member data-group="{{ m.group }}" data-status="{{ 'active' if m.is_active else 'inactive' }}">
+        <div class="d-flex align-items-center gap-2 border rounded-3 px-3 py-2 h-100 {{ '' if m.is_active else 'opacity-75' }}">
+          {% if m.photo_filename %}
+          <img src="{{ url_for('static', filename='uploads/staff/' + m.photo_filename) }}" class="avatar-photo" alt="{{ m.name }}">
+          {% else %}
+          <span class="avatar tone-{{ 'primary' if m.is_active else 'neutral' }}" aria-hidden="true">{{ m.initials }}</span>
+          {% endif %}
+          <div class="flex-grow-1" style="min-width:0">
+            <div class="cell-title text-truncate">{{ m.name }}</div>
+            <div class="cell-sub text-truncate">{{ m.role_label }}{% if m.detail %} · {{ m.detail }}{% endif %}</div>
+          </div>
+          <div class="d-flex flex-column align-items-end gap-1 flex-shrink-0">
+            {{ status_badge('Active' if m.is_active else 'Inactive') }}
+            {% if m.on_leave_today %}<span class="badge-soft tone-warning">On leave</span>{% endif %}
+            <a href="{{ m.manage_url }}" class="small text-decoration-none">Manage</a>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="cell-sub text-center py-3 mb-0 d-none" id="teamStatusEmpty">No team members match this filter.</p>
+    {% else %}
+    <p class="cell-sub text-center py-3 mb-0">No team members yet. Add staff or doctors to see their status here.</p>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
 <div class="row g-4">
   <div class="col-lg-8">
     <div class="card h-100">
@@ -147,4 +205,44 @@
     </div>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+{% if team_status %}
+<script>
+(function () {
+  var role = 'all', status = 'all';
+  var members = document.querySelectorAll('[data-team-member]');
+  var empty = document.getElementById('teamStatusEmpty');
+  function apply() {
+    var visible = 0;
+    members.forEach(function (el) {
+      var show = (role === 'all' || el.dataset.group === role) &&
+                 (status === 'all' || el.dataset.status === status);
+      el.classList.toggle('d-none', !show);
+      if (show) visible++;
+    });
+    if (empty) empty.classList.toggle('d-none', visible !== 0);
+  }
+  document.querySelectorAll('[data-team-role]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      role = btn.dataset.teamRole;
+      document.querySelectorAll('[data-team-role]').forEach(function (b) {
+        b.classList.toggle('active', b === btn);
+      });
+      apply();
+    });
+  });
+  document.querySelectorAll('[data-team-status]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      status = btn.dataset.teamStatus;
+      document.querySelectorAll('[data-team-status]').forEach(function (b) {
+        b.classList.toggle('active', b === btn);
+      });
+      apply();
+    });
+  });
+})();
+</script>
+{% endif %}
 {% endblock %}
