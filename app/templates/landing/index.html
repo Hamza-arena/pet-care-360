@@ -319,10 +319,10 @@
         <div class="team-card d-flex flex-column">
           <div class="team-avatar-stage">
             <div class="team-avatar-circle">
-              {% if prof and prof.photo_filename %}
-              <img src="{{ url_for('static', filename='uploads/' ~ prof.photo_filename) }}" alt="{{ member.full_name }}">
+              {% if member.photo_filename %}
+              <img src="{{ url_for('static', filename='uploads/' ~ member.photo_filename) }}" alt="{{ member.full_name }}">
               {% else %}
-              {{ (u.first_name[0] if u.first_name else u.username[0])|upper }}{{ (u.last_name[0] if u.last_name else '')|upper }}
+              {{ member.initials }}
               {% endif %}
             </div>
           </div>
@@ -356,6 +356,11 @@
                     data-qual="{{ prof.qualification if prof and prof.qualification else '' }}"
                     data-spec="{{ prof.specialization if prof and prof.specialization else '' }}"
                     data-exp="{{ prof.experience_years if prof and prof.experience_years else '' }}"
+                    data-initials="{{ member.initials }}"
+                    data-photo="{{ url_for('static', filename='uploads/' ~ member.photo_filename) if member.photo_filename else '' }}"
+                    data-fee="{{ member.fee_label }}"
+                    data-schedule="{{ member.schedule_label }}"
+                    data-book-url="{{ member.book_url }}"
                     data-bio="{{ prof.bio if prof and prof.bio else 'Active member of the veterinary care team at ' ~ display_name ~ '.' }}">
               View Profile
             </button>
@@ -622,19 +627,35 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content border-0 rounded-4 shadow">
       <div class="modal-header border-bottom">
-        <div>
-          <span class="team-role-badge mb-1" id="teamDetailRole"></span>
-          <h5 class="modal-title fw-bold" id="teamDetailName"></h5>
+        <div class="d-flex align-items-center gap-3">
+          <div class="team-avatar-circle team-modal-avatar" id="teamDetailAvatar" aria-hidden="true">
+            <img id="teamDetailPhoto" src="" alt="" class="d-none">
+            <span id="teamDetailInitials"></span>
+          </div>
+          <div>
+            <span class="team-role-badge mb-1" id="teamDetailRole"></span>
+            <h5 class="modal-title fw-bold" id="teamDetailName"></h5>
+          </div>
         </div>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
         <p class="small text-success fw-semibold mb-1" id="teamDetailQual"></p>
         <p class="small text-muted mb-3" id="teamDetailSpec"></p>
+        <dl class="team-detail-facts mb-3 d-none" id="teamDetailFacts">
+          <div class="d-none" id="teamDetailFeeRow">
+            <dt><i class="bi bi-cash-coin me-1"></i>Consultation fee</dt>
+            <dd id="teamDetailFee"></dd>
+          </div>
+          <div class="d-none" id="teamDetailScheduleRow">
+            <dt><i class="bi bi-clock me-1"></i>Clinic days &amp; timings</dt>
+            <dd id="teamDetailSchedule"></dd>
+          </div>
+        </dl>
         <p class="mb-0" id="teamDetailBio"></p>
       </div>
       <div class="modal-footer border-top">
-        <a href="{{ url_for('appointments.create') }}" class="btn btn-forest btn-sm">Book Appointment</a>
+        <a href="{{ url_for('appointments.create') }}" class="btn btn-forest btn-sm" id="teamDetailBook">Book Appointment</a>
         <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
       </div>
     </div>
@@ -692,6 +713,32 @@
       document.getElementById('teamDetailQual').textContent = qual;
       document.getElementById('teamDetailSpec').textContent = [spec, exp].filter(Boolean).join(' · ');
       document.getElementById('teamDetailBio').textContent = btn.dataset.bio || '';
+      // Photo if the doctor has one, otherwise initials avatar.
+      const photo = document.getElementById('teamDetailPhoto');
+      const initials = document.getElementById('teamDetailInitials');
+      if (btn.dataset.photo) {
+        photo.src = btn.dataset.photo;
+        photo.alt = btn.dataset.name || '';
+        photo.classList.remove('d-none');
+        initials.classList.add('d-none');
+      } else {
+        photo.removeAttribute('src');
+        photo.classList.add('d-none');
+        initials.textContent = btn.dataset.initials || '';
+        initials.classList.remove('d-none');
+      }
+      // Fee / timings rows only when real data exists for this doctor.
+      const fee = btn.dataset.fee || '';
+      const schedule = btn.dataset.schedule || '';
+      document.getElementById('teamDetailFee').textContent = fee;
+      document.getElementById('teamDetailFeeRow').classList.toggle('d-none', !fee);
+      document.getElementById('teamDetailSchedule').textContent = schedule;
+      document.getElementById('teamDetailScheduleRow').classList.toggle('d-none', !schedule);
+      document.getElementById('teamDetailFacts').classList.toggle('d-none', !fee && !schedule);
+      // Book with this doctor pre-selected.
+      if (btn.dataset.bookUrl) {
+        document.getElementById('teamDetailBook').href = btn.dataset.bookUrl;
+      }
     });
   });
 

@@ -26,7 +26,10 @@ def weekday_name(day_of_week) -> str:
 
 def format_doctor_label(doctor) -> str:
     """Format doctor display label as 'Dr. First Last - Specialization'."""
-    name = f"Dr. {doctor.first_name or ''} {doctor.last_name or ''}".strip()
+    from app.utils.display import doctor_display_name
+    name = doctor_display_name(
+        f"{doctor.first_name or ''} {doctor.last_name or ''}".strip()
+    )
     spec = (
         doctor.staff_profile.specialization.strip()
         if doctor.staff_profile and doctor.staff_profile.specialization

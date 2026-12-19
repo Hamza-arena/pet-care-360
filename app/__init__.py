@@ -83,8 +83,10 @@ def create_app(config_name=None):
     # Register custom CLI commands
     register_commands(app)
 
+    from app.utils.display import doctor_display_name
     from app.utils.staff import weekday_name
     app.jinja_env.filters['weekday_name'] = weekday_name
+    app.jinja_env.filters['doctor_name'] = doctor_display_name
 
     # User loader required by Flask-Login
     @login_manager.user_loader

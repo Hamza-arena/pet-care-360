@@ -13,6 +13,7 @@ from app.models import (
     AppointmentType,
     Clinic,
     ClinicService,
+    DoctorSchedule,
     Invoice,
     LabOrder,
     MedicalRecord,
@@ -28,9 +29,43 @@ from app.models import (
     log_activity,
 )
 from app.public_demo import AREAS, DEMO_CLINICS, DEMO_NOTICE, demo_clinic_by_slug, slugify
+from app.utils.display import person_initials, strip_dr_prefix
 from app.utils.tenant import get_current_clinic, tenant_filter
 
 dashboard_bp = Blueprint('dashboard', __name__)
+
+_DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+
+def _schedule_label(schedules):
+    """'Mon–Fri 9:00 AM–5:00 PM · Sat 10:00 AM–2:00 PM' from DoctorSchedule rows."""
+    if not schedules:
+        return ''
+    by_time = {}
+    for sched in sorted(schedules, key=lambda s: s.day_of_week):
+        key = (sched.start_time, sched.end_time)
+        by_time.setdefault(key, []).append(sched.day_of_week)
+    parts = []
+    for (start, end), days in by_time.items():
+        days = sorted(set(days))
+        # Collapse consecutive day runs, e.g. [0,1,2,3,4] -> Mon–Fri
+        runs = []
+        run_start = prev = days[0]
+        for day in days[1:]:
+            if day == prev + 1:
+                prev = day
+            else:
+                runs.append((run_start, prev))
+                run_start = prev = day
+        runs.append((run_start, prev))
+        day_label = ', '.join(
+            _DAY_NAMES[a] if a == b else f'{_DAY_NAMES[a]}–{_DAY_NAMES[b]}'
+            for a, b in runs
+        )
+        parts.append(
+            f"{day_label} {start.strftime('%-I:%M %p')}–{end.strftime('%-I:%M %p')}"
+        )
+    return ' · '.join(parts)
 
 
 def _render_public_landing(contact_form=None):
@@ -67,21 +102,55 @@ def _render_public_landing(contact_form=None):
             .order_by(User.first_name.asc(), User.last_name.asc())
             .all()
         )
+        schedules_by_doctor = {}
+        for sched in (
+            DoctorSchedule.query.filter(
+                DoctorSchedule.clinic_id == clinic.id,
+                DoctorSchedule.is_available.is_(True),
+                DoctorSchedule.deleted_at.is_(None),
+            ).all()
+        ):
+            schedules_by_doctor.setdefault(sched.doctor_id, []).append(sched)
+
+        # Doctors first, then clinical/support staff, receptionist last.
+        role_rank = {'Doctor': 0, 'Nurse': 1, 'Pharmacist': 1, 'Staff': 2, 'Receptionist': 2}
         for u in users:
             role_names = [r.name for r in u.roles]
-            if any(r in ('Doctor', 'Staff', 'Receptionist', 'Nurse', 'Pharmacist') for r in role_names):
+            if any(r in role_rank for r in role_names):
                 category = 'doctor' if 'Doctor' in role_names else 'staff'
                 display_role = 'Veterinary Doctor' if category == 'doctor' else next(
                     (r for r in role_names if r in ('Nurse', 'Pharmacist', 'Receptionist', 'Staff')),
                     'Clinic Staff',
                 )
+                prof = u.staff_profile
+                fee = prof.consultation_fee if prof else None
                 team_members.append({
                     'user': u,
-                    'profile': u.staff_profile,
+                    'profile': prof,
                     'category': category,
                     'display_role': display_role,
-                    'full_name': f"{u.first_name or ''} {u.last_name or ''}".strip() or u.username,
+                    'full_name': strip_dr_prefix(
+                        f"{u.first_name or ''} {u.last_name or ''}".strip() or u.username
+                    ),
+                    'initials': person_initials(u.first_name, u.last_name, u.username),
+                    'photo_filename': prof.photo_filename if prof else None,
+                    'fee_label': (
+                        f"{clinic.currency or 'PKR'} {fee:,.0f}"
+                        if category == 'doctor' and fee and fee > 0 else ''
+                    ),
+                    'schedule_label': (
+                        _schedule_label(schedules_by_doctor.get(u.id, []))
+                        if category == 'doctor' else ''
+                    ),
+                    'book_url': (
+                        url_for('appointments.create', doctor_id=u.id)
+                        if category == 'doctor' else url_for('appointments.create')
+                    ),
+                    '_rank': min(role_rank[r] for r in role_names if r in role_rank),
                 })
+        team_members.sort(key=lambda m: (m['_rank'], m['full_name'].lower()))
+        for member in team_members:
+            member.pop('_rank', None)
 
     if contact_form is None:
         contact_form = ContactForm()
@@ -303,20 +372,25 @@ def _render_authenticated_dashboard():
         .all()
     )
 
-    # Financial overview calculated via SQL aggregate (no in-memory summation)
-    revenue_today = (
+    # Payments actually received today (completed Payment rows dated today,
+    # scoped to this clinic through their invoice). A paid invoice with no
+    # payment recorded today correctly contributes 0 here.
+    revenue_query = (
         db.session.query(func.coalesce(func.sum(Payment.amount), Decimal('0.00')))
+        .join(Invoice, Payment.invoice_id == Invoice.id)
         .filter(Payment.deleted_at.is_(None))
+        .filter(Payment.status == 'Completed')
         .filter(func.date(Payment.payment_date) == today)
-        .scalar()
-    ) or Decimal('0.00')
+    )
+    revenue_today = tenant_filter(revenue_query, Invoice).scalar() or Decimal('0.00')
 
     unpaid_invoices_count = tenant_filter(
         Invoice.query_active().filter(Invoice.status.in_(['Draft', 'Unpaid', 'Partially-Paid'])),
         Invoice,
     ).count()
 
-    # Active Queue Tokens for today (with eager loading to avoid N+1 queries)
+    # Active queue tokens for today. Tokens are created as 'Waiting' and move
+    # to 'Serving' in consultation ('Issued'/'Called' are legacy spellings).
     queue_tokens = (
         tenant_filter(QueueToken.query, QueueToken)
         .options(
@@ -324,10 +398,12 @@ def _render_authenticated_dashboard():
         )
         .join(Appointment, QueueToken.appointment_id == Appointment.id)
         .filter(Appointment.appointment_date == today)
-        .filter(QueueToken.status.in_(['Issued', 'Called']))
+        .filter(Appointment.status.notin_(['Cancelled', 'No-Show', 'Completed']))
+        .filter(QueueToken.status.in_(['Waiting', 'Serving', 'Issued', 'Called']))
         .order_by(QueueToken.issued_at.asc())
         .all()
     )
+    waiting_tokens = [qt for qt in queue_tokens if qt.status in ('Waiting', 'Issued')]
 
     # Upcoming vaccinations due within 14 days
     upcoming_vaccinations = (
@@ -353,6 +429,9 @@ def _render_authenticated_dashboard():
             qt for qt in queue_tokens
             if qt.appointment and qt.appointment.doctor_id == current_user.id
         ]
+        doc_waiting_count = sum(
+            1 for qt in doc_queue_tokens if qt.status in ('Waiting', 'Issued')
+        )
 
         doc_recent_records = (
             tenant_filter(MedicalRecord.query_active(), MedicalRecord)
@@ -371,6 +450,7 @@ def _render_authenticated_dashboard():
             today_date=today,
             today_appointments=doc_today_appointments,
             queue_tokens=doc_queue_tokens,
+            waiting_count=doc_waiting_count,
             pending_labs=pending_labs,
             recent_records=doc_recent_records,
             upcoming_vaccinations=upcoming_vaccinations,
@@ -391,6 +471,7 @@ def _render_authenticated_dashboard():
             today_appointments=active_today,
             today_appointments_count=len(active_today),
             queue_tokens=queue_tokens,
+            waiting_count=len(waiting_tokens),
             unpaid_invoices_count=unpaid_invoices_count,
             alert_medicines=alert_medicines,
             upcoming_vaccinations=upcoming_vaccinations,

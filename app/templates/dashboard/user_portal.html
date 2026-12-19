@@ -82,12 +82,12 @@
                 <div class="cell-sub">{{ pet.species.name if pet.species else 'Pet' }}</div>
               </div>
             </div>
-            <a href="{{ url_for('pets.view', id=pet.id) }}" class="btn btn-sm btn-soft">Dossier</a>
+            <a href="{{ url_for('pets.view', id=pet.id) }}" class="btn btn-sm btn-soft">View pet</a>
           </li>
           {% endfor %}
         </ul>
         {% else %}
-        <div class="p-3 text-center cell-sub">No pets registered yet.</div>
+        <div class="p-3 text-center cell-sub">No pets added yet.</div>
         {% endif %}
       </div>
     </div>

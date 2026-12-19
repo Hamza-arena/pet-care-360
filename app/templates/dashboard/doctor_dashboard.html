@@ -3,7 +3,7 @@
 {% block title %}Doctor Clinical Cockpit{% endblock %}
 
 {% block content %}
-{% call page_header('Welcome, Dr. ' ~ (current_user.first_name or current_user.username), today_date.strftime('%A, %B %d, %Y') ~ ' · ' ~ clinic_name) %}
+{% call page_header('Welcome, ' ~ ((current_user.first_name or current_user.username)|doctor_name), today_date.strftime('%A, %B %d, %Y') ~ ' · ' ~ clinic_name) %}
   <a href="{{ url_for('appointments.notifications') }}" class="btn btn-outline-secondary"><i class="bi bi-bell me-1"></i> Notifications</a>
   <a href="{{ url_for('admin.create_schedule_exception') }}" class="btn btn-outline-secondary"><i class="bi bi-calendar-range me-1"></i> Request Leave / Exception</a>
   <a href="{{ url_for('medical.create') }}" class="btn btn-primary"><i class="bi bi-file-earmark-plus me-1"></i> New medical record</a>
@@ -12,7 +12,7 @@
 
 <div class="row g-3 mb-4">
   <div class="col-6 col-md-3">{{ stat_tile('calendar-event', "Today's appointments", today_appointments|length, 'purple', 'Assigned consultations', url_for('appointments.index')) }}</div>
-  <div class="col-6 col-md-3">{{ stat_tile('ticket-perforated', 'Queue patients', queue_tokens|length, 'primary', 'Waiting room', url_for('appointments.index')) }}</div>
+  <div class="col-6 col-md-3">{{ stat_tile('ticket-perforated', 'Waiting now', waiting_count, 'primary', queue_tokens|length ~ ' in queue today', url_for('appointments.index')) }}</div>
   <div class="col-6 col-md-3">{{ stat_tile('moisture', 'Pending labs', pending_labs, 'warning', 'Awaiting results', url_for('laboratory.index')) }}</div>
   <div class="col-6 col-md-3">{{ stat_tile('file-earmark-medical', 'Recent records', recent_records|length, 'info', 'Latest encounters', url_for('medical.index')) }}</div>
 </div>

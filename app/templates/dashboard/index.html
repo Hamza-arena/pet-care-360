@@ -15,7 +15,7 @@
   <div class="col-sm-6 col-xl-3">{{ stat_tile('heart-pulse', 'Active pets', total_pets, 'primary', 'Enrolled patients', url_for('patients.index')) }}</div>
   <div class="col-sm-6 col-xl-3">{{ stat_tile('people', 'Registered owners', total_owners, 'info', 'Client profiles', url_for('patients.index')) }}</div>
   <div class="col-sm-6 col-xl-3">{{ stat_tile('calendar2-check', "Today's visits", today_appointments_count, 'purple', 'Scheduled consultations', url_for('appointments.index')) }}</div>
-  <div class="col-sm-6 col-xl-3">{{ stat_tile('receipt-cutoff', "Today's receipts", currency ~ ' ' ~ ('%.2f'|format(revenue_today)), 'warning', unpaid_invoices_count ~ ' unpaid · ' ~ pending_labs ~ ' labs pending', url_for('billing.index')) }}</div>
+  <div class="col-sm-6 col-xl-3">{{ stat_tile('receipt-cutoff', "Payments received today", currency ~ ' ' ~ ('%.2f'|format(revenue_today)), 'warning', unpaid_invoices_count ~ ' unpaid · ' ~ pending_labs ~ ' labs pending', url_for('billing.index')) }}</div>
 </div>
 
 <div class="row g-4">

@@ -511,6 +511,38 @@
   border-radius: 999px;
 }
 
+.team-modal-avatar {
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  font-size: 1.25rem;
+}
+
+.team-detail-facts {
+  background-color: var(--pc-soft-green);
+  border-radius: 12px;
+  padding: 0.75rem 1rem;
+}
+
+.team-detail-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.25rem 0;
+}
+
+.team-detail-facts dt {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--pc-forest);
+}
+
+.team-detail-facts dd {
+  margin: 0;
+  font-size: 0.85rem;
+  text-align: right;
+}
+
 /* ---------- Facilities Gallery ---------- */
 .gallery-tile {
   position: relative;

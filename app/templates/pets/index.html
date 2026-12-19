@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% from "macros/ui.html" import page_header, avatar, empty_state %}
 {% import "macros/pagination.html" as pg %}
-{% block title %}Patients{% endblock %}
+{% set is_owner = current_user.has_role('User') %}
+{% block title %}{{ 'My Pets' if is_owner else 'Patients' }}{% endblock %}
 
 {% block content %}
-{% call page_header('Patients', 'Electronic pet dossiers, clinical histories and patient records.') %}
-  <a href="{{ url_for('pets.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i> Register pet</a>
+{% call page_header('My Pets' if is_owner else 'Patients', 'Your pets and their health records.' if is_owner else 'Electronic pet dossiers, clinical histories and patient records.') %}
+  <a href="{{ url_for('pets.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i> {{ 'Add pet' if is_owner else 'Register pet' }}</a>
 {% endcall %}
 
 <div class="card">
@@ -31,7 +32,7 @@
   <div class="table-responsive">
     <table class="table table-modern table-hover align-middle">
       <thead>
-        <tr><th>Patient</th><th>Owner</th><th>Gender</th><th>Weight</th><th>Microchip</th><th class="text-end">Actions</th></tr>
+        <tr><th>{{ 'Pet' if is_owner else 'Patient' }}</th>{% if not is_owner %}<th>Owner</th>{% endif %}<th>Gender</th><th>Weight</th><th>Microchip</th><th class="text-end">Actions</th></tr>
       </thead>
       <tbody>
         {% for pet in pagination.items %}
@@ -45,15 +46,17 @@
               </div>
             </div>
           </td>
+          {% if not is_owner %}
           <td>
             <a href="{{ url_for('owners.view', id=pet.owner.id) }}" class="cell-title">{{ pet.owner.full_name }}</a>
             <div class="cell-sub">{{ pet.owner.phone }}</div>
           </td>
+          {% endif %}
           <td>{{ pet.gender or '-' }}{% if pet.is_neutered %} <span class="chip ms-1">Neutered</span>{% endif %}</td>
           <td class="tabular">{{ (pet.weight ~ ' kg') if pet.weight else '-' }}</td>
           <td class="font-monospace small">{{ pet.microchip_number or '-' }}</td>
           <td class="text-end">
-            <a href="{{ url_for('pets.view', id=pet.id) }}" class="btn btn-sm btn-soft"><i class="bi bi-file-medical me-1"></i>Dossier</a>
+            <a href="{{ url_for('pets.view', id=pet.id) }}" class="btn btn-sm btn-soft"><i class="bi bi-file-medical me-1"></i>{{ 'View pet' if is_owner else 'Dossier' }}</a>
             <a href="{{ url_for('pets.edit', id=pet.id) }}" class="btn btn-sm btn-icon btn-outline-secondary" title="Edit" aria-label="Edit {{ pet.name }}"><i class="bi bi-pencil"></i></a>
           </td>
         </tr>
@@ -63,8 +66,8 @@
   </div>
   <div class="px-3 pb-3">{{ pg.render_pagination(pagination, 'pets.index', q=search_q, species_id=selected_species) }}</div>
   {% else %}
-    {% call empty_state('bug', 'No pets found', 'Try a different search or register a new patient.') %}
-      <a href="{{ url_for('pets.create') }}" class="btn btn-primary btn-sm">Register pet</a>
+    {% call empty_state('bug', 'No pets found', 'Try a different search or add your pet.' if is_owner else 'Try a different search or register a new patient.') %}
+      <a href="{{ url_for('pets.create') }}" class="btn btn-primary btn-sm">{{ 'Add pet' if is_owner else 'Register pet' }}</a>
     {% endcall %}
   {% endif %}
 </div>

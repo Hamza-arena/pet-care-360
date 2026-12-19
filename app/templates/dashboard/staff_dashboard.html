@@ -16,7 +16,7 @@
 {% endif %}
 
 <div class="row g-3 mb-4">
-  <div class="col-6 col-md-3">{{ stat_tile('ticket-perforated', 'Active queue', queue_tokens|length, 'primary', 'Waiting room', url_for('appointments.index')) }}</div>
+  <div class="col-6 col-md-3">{{ stat_tile('ticket-perforated', 'Waiting now', waiting_count, 'primary', queue_tokens|length ~ ' in queue today', url_for('appointments.index')) }}</div>
   <div class="col-6 col-md-3">{{ stat_tile('calendar-day', 'Appointments today', today_appointments_count, 'info', 'Scheduled visits', url_for('appointments.index')) }}</div>
   <div class="col-6 col-md-3">{{ stat_tile('receipt', 'Unpaid invoices', unpaid_invoices_count, 'danger', 'Pending collection', url_for('billing.index')) }}</div>
   <div class="col-6 col-md-3">{{ stat_tile('capsule', 'Low stock alerts', alert_medicines|length, 'warning', 'Pharmacy reorder', url_for('pharmacy.index')) }}</div>

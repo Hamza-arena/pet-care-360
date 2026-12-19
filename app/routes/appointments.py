@@ -354,6 +354,13 @@ def create():
     form = AppointmentForm()
     _populate_appointment_form_choices(form, clinic_id)
 
+    # Pre-select doctor if passed in query param (e.g. from a doctor
+    # profile window's Book button); only if they are a bookable choice.
+    pre_doctor = request.args.get('doctor_id', type=int)
+    if pre_doctor and request.method == 'GET':
+        if pre_doctor in [choice_id for choice_id, _ in form.doctor_id.choices]:
+            form.doctor_id.data = pre_doctor
+
     # Pre-select pet if passed in query param
     pre_pet = request.args.get('pet_id', type=int)
     if pre_pet and request.method == 'GET':
