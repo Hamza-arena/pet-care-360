@@ -486,3 +486,8 @@ a{color:var(--brand-teal)} a:hover{color:var(--brand-ink)}
 [data-theme="dark"] .btn-secondary{--bs-btn-bg:#315F55;--bs-btn-border-color:#315F55;color:#EEF7F4}
 [data-theme="dark"] .btn-outline-secondary.active,[data-theme="dark"] .btn-outline-secondary:active{
   background-color:var(--brand-teal)!important;border-color:#35B99B!important;color:#FFFFFF!important}
+
+/* Landing embedded map — dark mode */
+[data-theme="dark"] .home-map-section{background:linear-gradient(180deg,var(--pc-bg),#0D2925 140%)}
+[data-theme="dark"] .find-toolbar{background:#1A423B;border-color:var(--pc-line);color:var(--pc-ink-2)}
+[data-theme="dark"] .clinic-popup strong{color:#8FD3C2}

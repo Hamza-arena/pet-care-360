@@ -1,17 +1,24 @@
-/* Find a Clinic: list-first discovery with MapLibre + OpenFreeMap.
-   Rightmove-style draw-a-search area (freehand polygon), radius search
-   (5/10/20 km) with a nearest-clinic fallback instead of a dead empty
-   state. The list works without the map; location is used only on
-   button tap and is never sent to the server. */
+/* Clinic map shared by the landing page (embedded section) and the
+   full /find-a-clinic page: one data source, one logic.
+   Free map API: MapLibre GL (vendored) + OpenFreeMap vector tiles
+   (https://tiles.openfreemap.org) — free, no API key, commercial use
+   allowed, no per-request billing, unlike MapTiler/Google. If tiles
+   fail, the list/search still work and a fallback note shows.
+   Full page adds Rightmove-style draw-a-search + radius fallback;
+   those elements are optional here so the landing embed stays lean.
+   Location is used only on button tap and is never sent to the server. */
 (function () {
   'use strict';
 
   var core = window.PC360FindClinic || {};
   var cards = Array.prototype.slice.call(document.querySelectorAll('[data-clinic-card]'));
-  var searchInput = document.getElementById('clinicSearch');
-  var resultCount = document.getElementById('resultCount');
-  var emptyState = document.getElementById('clinicEmpty');
-  var fallbackPanel = document.getElementById('nearestFallback');
+  function $(id) { return document.getElementById(id); }
+  var searchInput = $('clinicSearch');
+  var resultCount = $('resultCount');
+  var emptyState = $('clinicEmpty');
+  var fallbackPanel = $('nearestFallback');
+  var fullMapLink = $('fullMapLink');
+  var fullMapBase = fullMapLink ? fullMapLink.getAttribute('href') : null;
   var activeFilters = new Set();
 
   var clinics = [];
@@ -130,7 +137,8 @@
       }
     });
     var label = 'Showing ' + visible + ' out of ' + cards.length + ' clinics';
-    resultCount.textContent = label;
+    if (resultCount) resultCount.textContent = label;
+    updateFullMapLink();
     var pill = document.getElementById('mapCountPill');
     if (pill) {
       pill.textContent = label;
@@ -145,9 +153,9 @@
      widen the search or jump to its city. */
   function updateEmptyStates(visible) {
     var geoActive = drawnPolygon || radiusKm != null;
-    if (visible !== 0 || !geoActive) {
-      emptyState.hidden = visible !== 0;
-      fallbackPanel.hidden = true;
+    if (visible !== 0 || !geoActive || !fallbackPanel) {
+      if (emptyState) emptyState.hidden = visible !== 0;
+      if (fallbackPanel) fallbackPanel.hidden = true;
       return;
     }
     var origin = center || core.polygonCentroid(drawnPolygon);
@@ -157,11 +165,11 @@
       .filter(Boolean);
     var nearest = origin ? core.nearestClinic(pool, origin, null) : null;
     if (!nearest) {
-      emptyState.hidden = false;
+      if (emptyState) emptyState.hidden = false;
       fallbackPanel.hidden = true;
       return;
     }
-    emptyState.hidden = true;
+    if (emptyState) emptyState.hidden = true;
     fallbackPanel.hidden = false;
     var where = radiusKm != null
       ? radiusKm + ' km ke andar'
@@ -186,16 +194,72 @@
     }
   }
 
+  var pendingFly = null;
+  function flyToCenter(zoom) {
+    if (!center) return;
+    if (map) map.flyTo({ center: [center.lng, center.lat], zoom: zoom || 12.5 });
+    else pendingFly = zoom || 12.5;
+  }
+
+  function updateFullMapLink() {
+    if (!fullMapLink || !fullMapBase) return;
+    var params = [];
+    var q = (searchInput.value || '').trim();
+    if (q) params.push('q=' + encodeURIComponent(q));
+    if (activeFilters.has('emergency')) params.push('filter=emergency');
+    fullMapLink.href = fullMapBase + (params.length ? '?' + params.join('&') : '');
+  }
+
   searchInput.addEventListener('input', function () {
     var area = matchedArea();
     if (area) {
       center = { lat: area.lat, lng: area.lng, label: area.name, city: area.city };
       sortByDistance();
+      flyToCenter();
+    }
+    var heroInput = $('homeAreaSearch');
+    if (heroInput && heroInput.value !== searchInput.value) {
+      heroInput.value = searchInput.value;
     }
     applyFilters();
   });
 
-  document.getElementById('clearFiltersBtn').addEventListener('click', clearAll);
+  /* Landing hero search/chips drive the embedded map on the same page. */
+  function scrollToMapSection() {
+    var section = $('clinic-map-section');
+    if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function setSearch(value) {
+    searchInput.value = value;
+    searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  var heroForm = $('homeSearchForm');
+  if (heroForm) {
+    heroForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      setSearch(($('homeAreaSearch') || {}).value || '');
+      scrollToMapSection();
+    });
+    $('homeAreaSearch').addEventListener('input', function () {
+      setSearch(this.value);
+    });
+  }
+  document.querySelectorAll('[data-home-area]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setSearch(btn.dataset.homeArea);
+      scrollToMapSection();
+    });
+  });
+  document.querySelectorAll('[data-home-filter]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var chip = document.querySelector('[data-filter="' + btn.dataset.homeFilter + '"]');
+      if (chip && !activeFilters.has(btn.dataset.homeFilter)) chip.click();
+      scrollToMapSection();
+    });
+  });
+
+  var clearFiltersBtn = $('clearFiltersBtn');
+  if (clearFiltersBtn) clearFiltersBtn.addEventListener('click', clearAll);
   function clearAll() {
     searchInput.value = '';
     activeFilters.clear();
@@ -209,7 +273,7 @@
   }
 
   /* ---------- radius ---------- */
-  var radiusStatus = document.getElementById('radiusStatus');
+  var radiusStatus = $('radiusStatus');
   function setRadius(km) {
     radiusKm = km;
     document.querySelectorAll('.radius-chip').forEach(function (btn) {
@@ -218,6 +282,7 @@
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+    if (!radiusStatus) return;
     if (km == null) {
       radiusStatus.textContent = 'Area search karein ya location use karein, phir radius chunein.';
     } else if (center) {
@@ -259,12 +324,14 @@
       applyFilters();
     });
   });
-  document.getElementById('showAllBtn').addEventListener('click', function () {
+  var showAllBtn = $('showAllBtn');
+  if (showAllBtn) showAllBtn.addEventListener('click', function () {
     setRadius(null);
     clearDrawnArea();
     applyFilters();
   });
-  document.getElementById('nearestCityBtn').addEventListener('click', function () {
+  var nearestCityBtn = $('nearestCityBtn');
+  if (nearestCityBtn) nearestCityBtn.addEventListener('click', function () {
     var city = this.dataset.city;
     if (!city) return;
     searchInput.value = city;
@@ -274,8 +341,9 @@
   });
 
   /* ---------- user location (local only, never sent) ---------- */
-  var locationStatus = document.getElementById('locationStatus');
-  document.getElementById('useLocationBtn').addEventListener('click', function () {
+  var locationStatus = $('locationStatus');
+  var useLocationBtn = $('useLocationBtn');
+  if (useLocationBtn) useLocationBtn.addEventListener('click', function () {
     if (!navigator.geolocation) {
       locationStatus.textContent = 'Is browser mein location available nahi — area likh kar search karein.';
       return;
@@ -299,18 +367,19 @@
   });
 
   /* ---------- map + draw-a-search ---------- */
-  var mapEl = document.getElementById('clinicMap');
-  var fallback = document.getElementById('mapFallback');
-  var drawBtn = document.getElementById('drawAreaBtn');
-  var drawInstruction = document.getElementById('drawInstruction');
-  var drawActions = document.getElementById('drawActions');
-  var editBtn = document.getElementById('editAreaBtn');
-  var overlay = document.getElementById('drawOverlay');
-  var overlayPolygon = document.getElementById('drawPolygon');
-  var overlayLine = document.getElementById('drawLine');
+  var mapEl = $('clinicMap');
+  var fallback = $('mapFallback');
+  var drawBtn = $('drawAreaBtn');
+  var drawInstruction = $('drawInstruction');
+  var drawActions = $('drawActions');
+  var editBtn = $('editAreaBtn');
+  var overlay = $('drawOverlay');
+  var overlayPolygon = $('drawPolygon');
+  var overlayLine = $('drawLine');
 
   /* SVG elements don't reflect the hidden property; toggle attribute. */
   function showOverlay(show) {
+    if (!overlay) return;
     if (show) overlay.removeAttribute('hidden');
     else overlay.setAttribute('hidden', '');
   }
@@ -322,6 +391,7 @@
   var vertexMarkers = [];
 
   function renderPolygon() {
+    if (!overlayPolygon) return;
     if (!map || !drawnPolygon || drawnPolygon.length < 3) {
       showOverlay(drawing);
       overlayPolygon.setAttribute('points', '');
@@ -337,6 +407,7 @@
   }
 
   function renderTrace() {
+    if (!overlayLine) return;
     if (!map || tracePoints.length < 2) {
       overlayLine.setAttribute('points', '');
       return;
@@ -358,14 +429,14 @@
   }
 
   function startDrawing() {
-    if (!map) return;
+    if (!map || !drawBtn) return;
     stopEditing();
     drawing = true;
     tracePoints = [];
     drawBtn.classList.add('active');
     drawBtn.setAttribute('aria-pressed', 'true');
-    drawInstruction.hidden = false;
-    drawActions.hidden = true;
+    if (drawInstruction) drawInstruction.hidden = false;
+    if (drawActions) drawActions.hidden = true;
     mapEl.classList.add('is-drawing');
     setMapGestures(false);
   }
@@ -373,10 +444,12 @@
   function stopDrawing() {
     drawing = false;
     tracePoints = [];
-    overlayLine.setAttribute('points', '');
-    drawBtn.classList.remove('active');
-    drawBtn.setAttribute('aria-pressed', 'false');
-    drawInstruction.hidden = true;
+    if (overlayLine) overlayLine.setAttribute('points', '');
+    if (drawBtn) {
+      drawBtn.classList.remove('active');
+      drawBtn.setAttribute('aria-pressed', 'false');
+    }
+    if (drawInstruction) drawInstruction.hidden = true;
     mapEl.classList.remove('is-drawing');
     setMapGestures(true);
     renderPolygon();
@@ -387,7 +460,7 @@
     stopDrawing();
     if (polygon.length >= 3) {
       drawnPolygon = polygon;
-      drawActions.hidden = false;
+      if (drawActions) drawActions.hidden = false;
       renderPolygon();
       applyFilters();
     }
@@ -396,15 +469,17 @@
   function clearDrawnArea() {
     drawnPolygon = null;
     stopEditing();
-    drawActions.hidden = true;
-    overlayPolygon.setAttribute('points', '');
+    if (drawActions) drawActions.hidden = true;
+    if (overlayPolygon) overlayPolygon.setAttribute('points', '');
     if (!drawing) showOverlay(false);
   }
 
   function stopEditing() {
     editing = false;
-    editBtn.classList.remove('active');
-    editBtn.setAttribute('aria-pressed', 'false');
+    if (editBtn) {
+      editBtn.classList.remove('active');
+      editBtn.setAttribute('aria-pressed', 'false');
+    }
     vertexMarkers.forEach(function (m) { m.remove(); });
     vertexMarkers = [];
   }
@@ -432,20 +507,22 @@
     });
   }
 
-  drawBtn.addEventListener('click', function () {
+  if (drawBtn) drawBtn.addEventListener('click', function () {
     if (!map) return;
     drawing ? stopDrawing() : startDrawing();
   });
-  document.getElementById('drawAgainBtn').addEventListener('click', function () {
+  var drawAgainBtn = $('drawAgainBtn');
+  if (drawAgainBtn) drawAgainBtn.addEventListener('click', function () {
     clearDrawnArea();
     applyFilters();
     startDrawing();
   });
-  document.getElementById('clearAreaBtn').addEventListener('click', function () {
+  var clearAreaBtn = $('clearAreaBtn');
+  if (clearAreaBtn) clearAreaBtn.addEventListener('click', function () {
     clearDrawnArea();
     applyFilters();
   });
-  editBtn.addEventListener('click', function () {
+  if (editBtn) editBtn.addEventListener('click', function () {
     editing ? stopEditing() : startEditing();
   });
 
@@ -479,31 +556,119 @@
   });
 
   function showFallback() {
-    mapEl.hidden = true;
-    fallback.hidden = false;
-    drawBtn.disabled = true;
-    drawBtn.title = 'Map load ho to area draw kar sakte hain';
+    if (mapEl) mapEl.hidden = true;
+    if (fallback) fallback.hidden = false;
+    if (drawBtn) {
+      drawBtn.disabled = true;
+      drawBtn.title = 'Map load ho to area draw kar sakte hain';
+    }
   }
 
-  if (!window.maplibregl) {
-    showFallback();
-  } else {
+  /* Card <-> pin sync: selecting either highlights both (coral). */
+  function selectClinic(slug, openPopup) {
+    document.querySelectorAll('.clinic-card.is-selected').forEach(function (card) {
+      card.classList.remove('is-selected');
+    });
+    document.querySelectorAll('.clinic-marker-selected').forEach(function (markerEl) {
+      markerEl.classList.remove('clinic-marker-selected');
+    });
+    var marker = markers[slug];
+    if (marker) marker.getElement().classList.add('clinic-marker-selected');
+    cards.forEach(function (card) {
+      if (card.dataset.slug === slug) {
+        card.classList.add('is-selected');
+        var list = card.parentElement;
+        if (list && list.scrollHeight > list.clientHeight) {
+          list.scrollTo({ top: card.offsetTop - list.offsetTop - 8, behavior: 'smooth' });
+        }
+      }
+    });
+    if (openPopup && marker && !marker.getPopup().isOpen()) {
+      marker.togglePopup();
+    }
+  }
+  cards.forEach(function (card) {
+    card.addEventListener('click', function (event) {
+      if (event.target.closest('a, button')) return;
+      initMap();
+      selectClinic(card.dataset.slug, true);
+      var c = clinicBySlug[card.dataset.slug];
+      if (c && map) map.flyTo({ center: [c.lng, c.lat], zoom: Math.max(map.getZoom(), 12) });
+    });
+  });
+
+  function popupNode(c) {
+    var node = document.createElement('div');
+    node.className = 'clinic-popup';
+    var title = document.createElement('strong');
+    title.textContent = c.name;
+    node.appendChild(title);
+    var meta = document.createElement('div');
+    meta.className = 'small text-muted';
+    meta.textContent = c.area + ', ' + c.city + ' \u00b7 ' + c.hours_label +
+      (c.is_demo ? ' \u00b7 Demo listing' : '');
+    node.appendChild(meta);
+    var actions = document.createElement('div');
+    actions.className = 'd-flex flex-wrap gap-1 mt-2';
+    if (c.bookable) {
+      var book = document.createElement('a');
+      book.className = 'btn btn-book-coral btn-sm';
+      book.href = c.book_url || '/appointments/new';
+      book.textContent = 'Book';
+      actions.appendChild(book);
+    }
+    if (c.phone) {
+      var call = document.createElement('a');
+      call.className = 'btn btn-mint-outline btn-sm';
+      call.href = 'tel:' + c.phone;
+      call.textContent = 'Call';
+      actions.appendChild(call);
+      var wa = document.createElement('a');
+      wa.className = 'btn btn-mint-outline btn-sm';
+      wa.href = 'https://wa.me/' + c.phone.replace(/[^0-9]/g, '');
+      wa.target = '_blank';
+      wa.rel = 'noopener';
+      wa.textContent = 'WhatsApp';
+      actions.appendChild(wa);
+    }
+    var profile = document.createElement('a');
+    profile.className = 'btn btn-mint-outline btn-sm';
+    profile.href = '/clinics/' + c.slug;
+    profile.textContent = 'Profile dekhein';
+    actions.appendChild(profile);
+    node.appendChild(actions);
+    return node;
+  }
+
+  var mapInitialised = false;
+  function initMap() {
+    if (mapInitialised || !mapEl) return;
+    mapInitialised = true;
+    if (!window.maplibregl) { showFallback(); return; }
     try {
       map = new maplibregl.Map({
         container: 'clinicMap',
+        /* Free map API: OpenFreeMap tiles, no key required. */
         style: 'https://tiles.openfreemap.org/styles/liberty',
-        center: [73.05, 33.68],
-        zoom: 10.5,
+        center: center ? [center.lng, center.lat] : [73.05, 33.68],
+        zoom: center ? 12.5 : 10.5,
         pitch: 0,
         attributionControl: { compact: true }
       });
       window.__pc360Map = map;
       var styleLoaded = false;
-      map.on('load', function () { styleLoaded = true; fallback.hidden = true; });
-      setTimeout(function () { if (!styleLoaded) fallback.hidden = false; }, 6000);
+      map.on('load', function () {
+        styleLoaded = true;
+        if (fallback) fallback.hidden = true;
+        if (pendingFly) { flyToCenter(pendingFly); pendingFly = null; }
+      });
+      setTimeout(function () {
+        if (!styleLoaded && fallback) fallback.hidden = false;
+      }, 6000);
       map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
       map.on('error', function (e) {
-        if (e && e.error && /style|tile|fetch/i.test(String(e.error.message || ''))) {
+        if (fallback && e && e.error &&
+            /style|tile|fetch/i.test(String(e.error.message || ''))) {
           fallback.hidden = false;
         }
       });
@@ -511,27 +676,8 @@
       map.on('resize', renderPolygon);
 
       clinics.forEach(function (c) {
-        var popup = new maplibregl.Popup({ offset: 24 }).setHTML(
-          '<strong></strong><br><span class="small"></span><br>' +
-          '<a class="small fw-semibold">Profile dekhein</a>'
-        );
-        popup.on('open', function () {
-          var node = popup.getElement();
-          node.querySelector('strong').textContent = c.name;
-          node.querySelector('span').textContent = c.area + ', ' + c.city + ' · ' + c.hours_label;
-          node.querySelector('a').href = '/clinics/' + c.slug;
-          document.querySelectorAll('.clinic-card.is-selected').forEach(function (card) {
-            card.classList.remove('is-selected');
-          });
-          document.querySelectorAll('.clinic-marker-selected').forEach(function (markerEl) {
-            markerEl.classList.remove('clinic-marker-selected');
-          });
-          var marker = markers[c.slug];
-          if (marker) marker.getElement().classList.add('clinic-marker-selected');
-          cards.forEach(function (card) {
-            if (card.dataset.slug === c.slug) card.classList.add('is-selected');
-          });
-        });
+        var popup = new maplibregl.Popup({ offset: 24 }).setDOMContent(popupNode(c));
+        popup.on('open', function () { selectClinic(c.slug, false); });
         popup.on('close', function () {
           var marker = markers[c.slug];
           if (marker) marker.getElement().classList.remove('clinic-marker-selected');
@@ -544,9 +690,10 @@
           .setPopup(popup)
           .addTo(map);
       });
+      applyFilters();
 
-      var btn2d = document.getElementById('map2dBtn');
-      var btn3d = document.getElementById('map3dBtn');
+      var btn2d = $('map2dBtn');
+      var btn3d = $('map3dBtn');
       function setPitch(pitch, activeBtn, otherBtn) {
         map.easeTo({ pitch: pitch, duration: 600 });
         activeBtn.classList.add('active');
@@ -554,11 +701,27 @@
         otherBtn.classList.remove('active');
         otherBtn.setAttribute('aria-pressed', 'false');
       }
-      btn2d.addEventListener('click', function () { setPitch(0, btn2d, btn3d); });
-      btn3d.addEventListener('click', function () { setPitch(50, btn3d, btn2d); });
+      if (btn2d && btn3d) {
+        btn2d.addEventListener('click', function () { setPitch(0, btn2d, btn3d); });
+        btn3d.addEventListener('click', function () { setPitch(50, btn3d, btn2d); });
+      }
     } catch (e) {
       showFallback();
     }
+  }
+
+  /* Landing embed lazy-inits near the viewport so the homepage stays
+     fast; the full map page initialises immediately. */
+  if (mapEl && mapEl.dataset.lazyMap && 'IntersectionObserver' in window) {
+    var observer = new IntersectionObserver(function (entries) {
+      if (entries.some(function (entry) { return entry.isIntersecting; })) {
+        observer.disconnect();
+        initMap();
+      }
+    }, { rootMargin: '300px' });
+    observer.observe(mapEl);
+  } else {
+    initMap();
   }
 
   /* Test/debug hooks (also handy for support): drive draw/radius
@@ -566,7 +729,7 @@
   window.__pc360FindClinic = {
     setPolygon: function (polygon) {
       drawnPolygon = polygon;
-      drawActions.hidden = !polygon;
+      if (drawActions) drawActions.hidden = !polygon;
       renderPolygon();
       applyFilters();
     },
@@ -576,8 +739,11 @@
       applyFilters();
     },
     setRadius: function (km) { setRadius(km); applyFilters(); },
+    selectClinic: selectClinic,
+    initMap: initMap,
     state: function () {
-      return { center: center, radiusKm: radiusKm, polygon: drawnPolygon };
+      return { center: center, radiusKm: radiusKm, polygon: drawnPolygon,
+               mapInitialised: mapInitialised };
     }
   };
 

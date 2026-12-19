@@ -54,3 +54,28 @@ in this app):
   (public-safe; `X-Internal-Key` + `MAP_PIPELINE_API_KEY` unlocks sync
   fields), importer on the map side. Design:
   `../PetCare360-Map-Pipeline-Design.md`, importer: `../pipeline/`.
+
+## Landing page embedded map (2026-12-19)
+- The clinic map is merged into the landing page (`/`): hero search
+  flows into a live map section on the same page — area search, pins,
+  synced clinic cards, Open now / 24/7 / service filters, Use my
+  location, 2D/3D, coral Book CTAs. `/find-a-clinic` remains the
+  full-page advanced view (draw-area, radius, nearest fallback); the
+  landing "Poora map dekhein" link carries the searched area over.
+- One data source and one script (`find-clinic.js` +
+  `find-clinic-core.js`) serve both surfaces: real bookable clinics
+  first, demo listings clearly labelled. Draw/radius elements are
+  optional in the script, so the landing embed stays lean.
+- **Free map API chosen: MapLibre GL (vendored locally) +
+  OpenFreeMap vector tiles** (`https://tiles.openfreemap.org/styles/liberty`).
+  Why: completely free, no API key, commercial use allowed, no
+  per-request billing or quota surprises — unlike MapTiler (free tier
+  is non-commercial) or Google Maps (key + billing). Attribution:
+  "Map tiles © OpenStreetMap contributors, served by OpenFreeMap."
+  If tiles fail to load, list/search/cards keep working and a fallback
+  note shows; directions still deep-link to Google Maps.
+- The landing map lazy-initialises via IntersectionObserver
+  (300px root margin) so the homepage stays fast; searching from the
+  hero or clicking a card initialises it on demand.
+- The standalone 3D Map project remains separate (pipeline feed, see
+  above) — this embed is the main website's own map feature.

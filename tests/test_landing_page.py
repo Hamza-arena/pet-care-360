@@ -146,3 +146,46 @@ def test_contact_form_validation_and_submission(client, app, landing_seed):
         assert entry is not None
         assert "Ali Raza" in entry.details
         assert "Vaccination Inquiry" in entry.details
+
+
+def test_homepage_embeds_live_clinic_map(client, app, landing_seed):
+    """Landing page merges the clinic map in-page (not just a link):
+    hero search, embedded map section, shared clinic data, lazy init,
+    full-map link; still no SaaS pricing for pet owners."""
+    with app.app_context():
+        clinic = Clinic.query.first()
+        clinic.latitude, clinic.longitude = 33.7205, 73.0560
+        db.session.commit()
+        clinic_id = clinic.id
+
+    resp = client.get("/")
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    # Hero search drives the embedded map on the same page.
+    assert 'id="homeSearchForm"' in html
+    assert 'id="homeAreaSearch"' in html
+    assert 'data-home-area="F-7"' in html
+    # Embedded map section with search, filters, list and lazy map.
+    assert 'id="clinic-map-section"' in html
+    assert 'id="clinicSearch"' in html
+    assert 'id="clinicList"' in html
+    assert 'id="clinicMap"' in html
+    assert 'data-lazy-map="1"' in html
+    assert 'data-filter="open-now"' in html
+    assert 'data-filter="emergency"' in html
+    assert "Use my location" in html
+    assert "Poora map dekhein" in html
+    assert 'id="fullMapLink"' in html
+    # Shared data/logic with /find-a-clinic, demo stays labelled.
+    assert 'id="clinicData"' in html
+    assert 'id="areaData"' in html
+    assert "find-clinic.js" in html
+    assert "maplibre" in html.lower()
+    assert "Demo listing" in html
+    assert "OpenFreeMap" in html
+    # Real clinic is bookable from the landing map with clinic_id.
+    assert f"clinic_id={clinic_id}" in html
+    # Two-audience structure kept, no SaaS pricing leak.
+    assert "For Clinics" in html
+    assert "PKR 15,000" not in html
+    assert "PKR 5,000" not in html

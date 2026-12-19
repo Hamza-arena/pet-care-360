@@ -759,3 +759,20 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 @media (prefers-reduced-motion:reduce){
   .btn-forest:hover,.btn-mint-outline:hover,.public-brand:hover .public-brand-mark{transform:none}
 }
+
+/* Landing page embedded live map (same feature as /find-a-clinic) */
+.home-map-section{background:linear-gradient(180deg,#fff,var(--pc-mint) 140%);
+  border-bottom:1px solid var(--pc-border);scroll-margin-top:84px}
+.home-clinic-list{max-height:640px;overflow-y:auto;padding-right:.35rem;
+  scrollbar-width:thin}
+.home-clinic-map{height:520px}
+.home-map-shell{top:84px}
+.chip-btn{cursor:pointer;font:inherit}
+.chip-btn:hover{border-color:var(--pc-green);color:var(--pc-forest)}
+.clinic-card{cursor:pointer}
+.clinic-popup{min-width:210px}
+.clinic-popup strong{color:var(--pc-forest)}
+@media (max-width:991.98px){
+  .home-clinic-map{height:360px}
+  .home-clinic-list{max-height:none;overflow:visible;padding-right:0}
+}

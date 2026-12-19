@@ -249,9 +249,14 @@ def _real_clinic_listings():
 def index():
     if not current_user.is_authenticated:
         clinic = get_current_clinic() or Clinic.query.filter_by(is_active=True, deleted_at=None).first()
+        # Landing page embeds the same clinic map as /find-a-clinic:
+        # one data source (real bookable clinics first, then clearly
+        # labelled demo listings) so the two surfaces never drift.
+        demo = [dict(c, is_demo=True) for c in DEMO_CLINICS]
         return render_template(
             'public/home.html',
-            demo_clinics=DEMO_CLINICS[:3],
+            clinics=_real_clinic_listings() + demo,
+            areas=AREAS,
             demo_notice=DEMO_NOTICE,
             clinic=clinic,
             clinic_slug=_clinic_public_slug(clinic) if clinic else None,

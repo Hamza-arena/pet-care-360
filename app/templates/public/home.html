@@ -1,8 +1,14 @@
 {% extends "base.html" %}
 {% block title %}PetCare360 — Find a Vet Clinic Near You{% endblock %}
 
+{% block styles %}
+<link href="{{ url_for('static', filename='vendor/maplibre-gl.css') }}" rel="stylesheet">
+{% endblock %}
+
 {% block unauthenticated_content %}
-<!-- Pet-owner-first homepage: two clear doors -->
+<!-- Pet-owner-first landing: hero search flows straight into the live
+     clinic map embedded on this same page (one website, map is a main
+     feature — not a separate site). -->
 <section class="hero-section home-hero">
   <div class="container">
     <div class="row align-items-center g-4 g-lg-5">
@@ -12,19 +18,21 @@
         <p class="hero-desc">
           Find a trusted vet clinic near you, check timings and services,
           and book on WhatsApp — no app download, no long forms.
+          Map yahin neeche hai, area likhein aur clinics dekhein.
         </p>
-        <form class="home-search" action="{{ url_for('dashboard.find_a_clinic') }}" method="get" role="search">
+        <form class="home-search" id="homeSearchForm" action="#clinic-map-section" method="get" role="search">
           <label class="visually-hidden" for="homeAreaSearch">Search by area or sector, for example F-7 or Bahria Town</label>
           <i class="bi bi-search" aria-hidden="true"></i>
           <input id="homeAreaSearch" name="q" type="search" class="form-control"
-                 placeholder="Area ya sector likhein — F-7, G-9, Bahria Town…" autocomplete="off">
+                 placeholder="Area ya sector likhein — F-7, G-9, Bahria Town…" autocomplete="off"
+                 list="areaSuggestions">
           <button class="btn btn-forest" type="submit">Find a Clinic</button>
         </form>
         <div class="d-flex flex-wrap gap-2 mt-3" aria-label="Popular areas">
           {% for area in ['F-7', 'G-9', 'F-10', 'Bahria Town'] %}
-          <a class="chip" href="{{ url_for('dashboard.find_a_clinic') }}?q={{ area|urlencode }}">{{ area }}</a>
+          <button type="button" class="chip chip-btn" data-home-area="{{ area }}">{{ area }}</button>
           {% endfor %}
-          <a class="chip" href="{{ url_for('dashboard.find_a_clinic') }}?filter=emergency">24/7 Emergency</a>
+          <button type="button" class="chip chip-btn" data-home-filter="emergency">24/7 Emergency</button>
         </div>
         <div class="hero-trust-strip">
           <div class="hero-trust-item"><i class="bi bi-whatsapp" aria-hidden="true"></i><span>WhatsApp par booking aur reminders</span></div>
@@ -42,6 +50,111 @@
   </div>
 </section>
 
+<!-- Embedded live clinic map: same data/logic as /find-a-clinic.
+     Free map API: MapLibre GL + OpenFreeMap tiles (no API key, no
+     per-request billing). Lazy-initialised near the viewport. -->
+<section class="section-pad home-map-section" id="clinic-map-section">
+  <div class="container">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-3">
+      <div>
+        <span class="eyebrow"><i class="bi bi-map" aria-hidden="true"></i> Live clinic map</span>
+        <h2 class="section-heading font-editorial mb-2">Clinics map par, yahin isi page par</h2>
+        <p class="section-lead mb-0">
+          Area search karein, pin ya card par click karein, phir call,
+          WhatsApp ya book karein.
+        </p>
+      </div>
+      <a class="btn btn-forest flex-shrink-0" id="fullMapLink" href="{{ url_for('dashboard.find_a_clinic') }}">
+        Poora map dekhein <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+      </a>
+    </div>
+    <p class="demo-notice mb-3" role="note"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ demo_notice }}</p>
+
+    <div class="find-toolbar card mb-4">
+      <div class="card-body">
+        <div class="row g-3 align-items-end">
+          <div class="col-lg-5">
+            <label class="form-label" for="clinicSearch">Area, sector ya clinic ka naam</label>
+            <div class="search-field">
+              <i class="bi bi-search" aria-hidden="true"></i>
+              <input id="clinicSearch" type="search" class="form-control"
+                     placeholder="F-7, G-9, Bahria Town…" autocomplete="off"
+                     list="areaSuggestions">
+              <datalist id="areaSuggestions">
+                {% for a in areas %}<option value="{{ a.name }}">{{ a.name }}, {{ a.city }}</option>{% endfor %}
+              </datalist>
+            </div>
+          </div>
+          <div class="col-lg-7">
+            <span class="form-label d-block" id="filterLabel">Filters</span>
+            <div class="d-flex flex-wrap gap-2" role="group" aria-labelledby="filterLabel">
+              <button type="button" class="btn btn-sm filter-chip" data-filter="open-now" aria-pressed="false">Open now</button>
+              <button type="button" class="btn btn-sm filter-chip" data-filter="emergency" aria-pressed="false">24/7 Emergency</button>
+              <button type="button" class="btn btn-sm filter-chip" data-filter="vaccination" aria-pressed="false">Vaccination</button>
+              <button type="button" class="btn btn-sm filter-chip" data-filter="surgery" aria-pressed="false">Surgery</button>
+              <button type="button" class="btn btn-sm filter-chip" data-filter="grooming" aria-pressed="false">Grooming</button>
+            </div>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-3 align-items-center">
+          <button type="button" class="btn btn-mint-outline btn-sm" id="useLocationBtn">
+            <i class="bi bi-crosshair me-1" aria-hidden="true"></i>Use my location
+          </button>
+          <span class="small text-muted" id="locationStatus" role="status">
+            Location sirf button dabane par use hogi, save nahi hogi.
+          </span>
+          <span class="small fw-semibold ms-auto" id="resultCount" role="status"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-lg-5 order-2 order-lg-1">
+        <div class="clinic-list home-clinic-list" id="clinicList">
+          {% for c in clinics %}
+          {% include 'public/_clinic_card.html' %}
+          {% endfor %}
+        </div>
+        <div class="empty-state card" id="clinicEmpty" hidden>
+          <div class="icon"><i class="bi bi-geo-alt" aria-hidden="true"></i></div>
+          <h3>Is search mein koi clinic nahi mili</h3>
+          <p>Filters kam karke ya qareebi area likh kar dobara try karein,
+             ya poora map khol kar draw-area aur radius search use karein.</p>
+          <div class="d-flex flex-wrap gap-2 justify-content-center">
+            <button type="button" class="btn btn-forest" id="clearFiltersBtn">Filters clear karein</button>
+            <a class="btn btn-mint-outline" href="{{ url_for('dashboard.find_a_clinic') }}">Poora map dekhein</a>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-7 order-1 order-lg-2">
+        <div class="map-shell home-map-shell">
+          <div class="map-toolbar">
+            <span class="fw-semibold small"><i class="bi bi-map me-1" aria-hidden="true"></i>Map</span>
+            <div class="btn-group btn-group-sm" role="group" aria-label="Map view">
+              <button type="button" class="btn btn-outline-secondary active" id="map2dBtn" aria-pressed="true">2D</button>
+              <button type="button" class="btn btn-outline-secondary" id="map3dBtn" aria-pressed="false">3D</button>
+            </div>
+          </div>
+          <div class="map-stage">
+            <div id="clinicMap" class="clinic-map home-clinic-map" data-lazy-map="1" role="application"
+                 aria-label="Map of clinic listings in Islamabad and Rawalpindi"></div>
+            <div class="map-count-pill" id="mapCountPill" role="status" hidden></div>
+          </div>
+          <p class="map-fallback small text-muted mb-0" id="mapFallback" hidden>
+            Map load nahi ho saka — koi baat nahi, list se clinic choose
+            karke call, WhatsApp ya directions le lein.
+          </p>
+        </div>
+        <p class="small text-muted mt-2">
+          Map tiles © OpenStreetMap contributors, served free by OpenFreeMap.
+          Draw-area aur radius search ke liye
+          <a href="{{ url_for('dashboard.find_a_clinic') }}">poora map</a> kholein.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="section-pad bg-white">
   <div class="container">
     <div class="row g-4">
@@ -50,12 +163,12 @@
           <span class="eyebrow"><i class="bi bi-heart-pulse-fill" aria-hidden="true"></i> Pet owners ke liye</span>
           <h2 class="h3 fw-bold font-editorial">Clinic dhoondein, book karein, reminder payein</h2>
           <ol class="door-steps">
-            <li><strong>Find</strong> — area search ya map par qareebi clinic dekhein.</li>
+            <li><strong>Find</strong> — upar wale map par qareebi clinic dekhein.</li>
             <li><strong>Book</strong> — clinic profile se appointment ya WhatsApp karein.</li>
             <li><strong>Yaad-dihani</strong> — appointment aur vaccine due ka WhatsApp reminder.</li>
           </ol>
-          <a class="btn btn-forest btn-lg" href="{{ url_for('dashboard.find_a_clinic') }}">
-            <i class="bi bi-geo-alt me-2" aria-hidden="true"></i>Find a Clinic Near Me
+          <a class="btn btn-forest btn-lg" href="#clinic-map-section">
+            <i class="bi bi-geo-alt me-2" aria-hidden="true"></i>Map par clinic dhoondein
           </a>
         </div>
       </div>
@@ -82,25 +195,7 @@
   </div>
 </section>
 
-<section class="section-pad section-mint border-top border-bottom">
-  <div class="container">
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
-      <div>
-        <span class="eyebrow"><i class="bi bi-geo-alt" aria-hidden="true"></i> Clinic discovery</span>
-        <h2 class="section-heading font-editorial mb-2">Clinics near you</h2>
-        <p class="section-lead mb-0">{{ demo_notice }}</p>
-      </div>
-      <a class="btn btn-forest flex-shrink-0" href="{{ url_for('dashboard.find_a_clinic') }}">Map par dekhein</a>
-    </div>
-    <div class="row g-4">
-      {% for c in demo_clinics %}
-      <div class="col-md-6 col-lg-4">{% include 'public/_clinic_card.html' %}</div>
-      {% endfor %}
-    </div>
-  </div>
-</section>
-
-<section class="section-pad bg-white">
+<section class="section-pad section-mint border-top">
   <div class="container">
     <div class="row align-items-center g-4">
       <div class="col-lg-7">
@@ -124,4 +219,16 @@
     {% endif %}
   </div>
 </section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/maplibre-gl.js') }}"></script>
+<script id="clinicData" type="application/json">
+{{ clinics|tojson }}
+</script>
+<script id="areaData" type="application/json">
+{{ areas|tojson }}
+</script>
+<script src="{{ url_for('static', filename='js/find-clinic-core.js') }}"></script>
+<script src="{{ url_for('static', filename='js/find-clinic.js') }}"></script>
 {% endblock %}
