@@ -111,7 +111,6 @@ class ClinicSettingsForm(FlaskForm):
         ('both', 'Cats + Dogs (both)'), ('cats', 'Cats only'),
         ('dogs', 'Dogs only')], default='both')
     emergency_24_7 = BooleanField('24/7 Emergency Clinic (map par coral pin)')
-    google_review_url = StringField('Google Review Link (post-visit review ask)', validators=[Optional(), Length(max=500)], render_kw={'placeholder': 'https://g.page/r/...'})
     latitude = FloatField('Map Latitude', validators=[Optional(), NumberRange(min=-90, max=90, message='Latitude must be between -90 and 90.')])
     longitude = FloatField('Map Longitude', validators=[Optional(), NumberRange(min=-180, max=180, message='Longitude must be between -180 and 180.')])
     working_hours_start = TimeField('Clinic Opening Time', validators=[Optional()])

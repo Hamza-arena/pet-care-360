@@ -33,9 +33,7 @@ from app.models import (
     Role,
     User,
     UserRole,
-    DewormingRecord,
     VaccinationRecord,
-    VaccinationReminder,
     log_activity,
 )
 from app.public_demo import AREAS, DEMO_CLINICS, DEMO_NOTICE, demo_clinic_by_slug, slugify
@@ -248,7 +246,7 @@ def _real_clinic_listings():
             "species_served": clinic.species_served or "both",
             "services": sorted(services_by_clinic.get(clinic.id, [])),
             "bookable": True,
-            "badge": "Verified · Bookable",
+            "badge": "Bookable clinic",
             "book_url": url_for("appointments.create", clinic_id=clinic.id),
             "blurb": "",
         })
@@ -272,73 +270,6 @@ def index():
             clinic_slug=_clinic_public_slug(clinic) if clinic else None,
         )
     return _render_authenticated_dashboard()
-
-
-@dashboard_bp.route('/robots.txt')
-def robots_txt():
-    """Public pages indexable; app/admin areas kept out of search."""
-    body = (
-        "User-agent: *\n"
-        "Allow: /$\nAllow: /find-a-clinic\nAllow: /clinics/\n"
-        "Allow: /for-clinics\nAllow: /pricing\n"
-        "Disallow: /dashboard\nDisallow: /admin\nDisallow: /auth/\n"
-        "Disallow: /api/\n"
-        f"Sitemap: {url_for('dashboard.sitemap_xml', _external=True)}\n"
-    )
-    return current_app.response_class(body, mimetype='text/plain')
-
-
-@dashboard_bp.route('/sitemap.xml')
-def sitemap_xml():
-    """Sitemap of public marketing pages + real clinic profiles only.
-    Demo listings are excluded so search engines never index sample data."""
-    urls = [
-        url_for('dashboard.index', _external=True),
-        url_for('dashboard.find_a_clinic', _external=True),
-        url_for('saas.for_clinics', _external=True),
-        url_for('saas.pricing', _external=True),
-    ]
-    for clinic in Clinic.query.filter(
-            Clinic.is_active.is_(True), Clinic.deleted_at.is_(None),
-            Clinic.latitude.isnot(None), Clinic.longitude.isnot(None)).all():
-        urls.append(url_for('dashboard.clinic_profile',
-                            slug=_clinic_public_slug(clinic), _external=True))
-    for area in AREAS:
-        if _clinics_near_area(area):
-            urls.append(url_for('dashboard.area_page',
-                                slug=slugify(area['name']), _external=True))
-    items = ''.join(f'<url><loc>{u}</loc></url>' for u in urls)
-    xml = ('<?xml version="1.0" encoding="UTF-8"?>'
-           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-           f'{items}</urlset>')
-    return current_app.response_class(xml, mimetype='application/xml')
-
-
-def _clinics_near_area(area, radius_km=5.0):
-    """Real listings within radius of an area centre (demo excluded)."""
-    from math import asin, cos, radians, sin, sqrt
-    out = []
-    for listing in _real_clinic_listings():
-        dlat = radians(listing['lat'] - area['lat'])
-        dlng = radians(listing['lng'] - area['lng'])
-        a = (sin(dlat / 2) ** 2 + cos(radians(area['lat']))
-             * cos(radians(listing['lat'])) * sin(dlng / 2) ** 2)
-        km = 2 * 6371.0 * asin(sqrt(a))
-        if km <= radius_km:
-            out.append(dict(listing, distance_km=round(km, 1)))
-    return sorted(out, key=lambda c: c['distance_km'])
-
-
-@dashboard_bp.route('/vet-clinics/<slug>')
-@limiter.limit('60 per minute')
-def area_page(slug):
-    """Area SEO page. Indexed only when real clinics exist nearby;
-    otherwise noindex with a claim CTA (never index demo/empty pages)."""
-    area = next((a for a in AREAS if slugify(a['name']) == slug), None)
-    if area is None:
-        abort(404)
-    clinics = _clinics_near_area(area)
-    return render_template('public/area.html', area=area, clinics=clinics)
 
 
 @dashboard_bp.route('/find-a-clinic')
@@ -431,7 +362,7 @@ def clinic_profile(slug):
     demo = demo_clinic_by_slug(slug)
     if demo:
         return render_template(
-            'public/clinic_profile.html', clinic=dict(demo, is_demo=True), demo_notice=DEMO_NOTICE
+            'public/clinic_profile.html', clinic=demo, demo_notice=DEMO_NOTICE
         )
     # Real clinic by name slug; "<name-slug>-<id>" also accepted.
     clinic = None
@@ -925,31 +856,8 @@ def _render_authenticated_dashboard():
             .all()
         ) if upcoming_appointments else []
 
-        # Vaccine/deworming due soon (<=30d) or overdue for my pets.
-        horizon = today + timedelta(days=30)
-        due_items = []
-        if pet_ids:
-            for rem in (VaccinationReminder.query
-                        .filter(VaccinationReminder.pet_id.in_(pet_ids),
-                                VaccinationReminder.status == 'Pending',
-                                VaccinationReminder.reminder_date <= horizon)
-                        .order_by(VaccinationReminder.reminder_date).all()):
-                due_items.append({'pet': rem.pet, 'label': rem.vaccine.name,
-                                  'due': rem.reminder_date,
-                                  'overdue_days': (today - rem.reminder_date).days})
-            for rec in (DewormingRecord.query_active()
-                        .filter(DewormingRecord.pet_id.in_(pet_ids),
-                                DewormingRecord.next_due_date.isnot(None),
-                                DewormingRecord.next_due_date <= horizon)
-                        .order_by(DewormingRecord.next_due_date).all()):
-                due_items.append({'pet': rec.pet, 'label': 'Deworming',
-                                  'due': rec.next_due_date,
-                                  'overdue_days': (today - rec.next_due_date).days})
-            due_items.sort(key=lambda r: r['due'])
-
         return render_template(
             'dashboard/user_portal.html',
-            due_items=due_items,
             owner=owner,
             pets=pets,
             upcoming_appointments=upcoming_appointments,

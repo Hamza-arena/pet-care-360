@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% block title %}Find a Clinic — PetCare360{% endblock %}
-{% block meta_description %}Search vet clinics on the map by area, cats/dogs, open now, 24/7 emergency, vaccination, surgery and grooming. Call, WhatsApp or book.{% endblock %}
 
 {% block styles %}
 <link href="{{ url_for('static', filename='vendor/maplibre-gl.css') }}" rel="stylesheet">
@@ -10,15 +9,12 @@
 <section class="find-clinic-head">
   <div class="container">
     <span class="eyebrow"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i> Find a Clinic</span>
-    <h1 class="section-heading font-editorial mb-2" data-i18n-ur="قریبی ویٹ کلینک تلاش کریں">Qareebi vet clinic dhoondein</h1>
-        <button type="button" class="btn btn-sm btn-mint-outline mb-2" id="urduToggle" aria-pressed="false">اردو میں دیکھیں</button>
+    <h1 class="section-heading font-editorial mb-2">Qareebi vet clinic dhoondein</h1>
     <p class="section-lead mb-3">
       Area search karein, filters lagayein, phir clinic ko call, WhatsApp
       ya book karein. Map na khule to list phir bhi kaam karegi.
     </p>
-    <p class="demo-notice" role="note"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ demo_notice }}
-      Clinic chalate hain? <a class="fw-semibold" href="{{ url_for('saas.claim_clinic') }}">Apni clinic claim karein</a>
-      taake asal pin aur booking live ho.</p>
+    <p class="demo-notice" role="note"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ demo_notice }}</p>
 
     <div class="find-toolbar card">
       <div class="card-body">

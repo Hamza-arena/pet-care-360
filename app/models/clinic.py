@@ -46,8 +46,6 @@ class Clinic(SoftDeleteMixin, TimestampMixin, db.Model):
     # map filters/pins and the /api/map/clinics feed for other sites.
     species_served = db.Column(db.String(10), default='both', nullable=False)
     emergency_24_7 = db.Column(db.Boolean, default=False, nullable=False)
-    # Clinic's own Google review link (set by admin; never invented).
-    google_review_url = db.Column(db.String(500), nullable=True)
     allow_admin_as_doctor = db.Column(db.Boolean, default=False, nullable=False)
     strict_schedule_mode = db.Column(db.Boolean, default=False, nullable=False)
 

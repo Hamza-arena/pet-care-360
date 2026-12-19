@@ -1,12 +1,5 @@
 {% extends "base.html" %}
 {% block title %}PetCare360 for Clinics — Clinic Management Software{% endblock %}
-{% block meta_description %}PetCare360 clinic management software for Pakistani vet clinics: appointments, queue tokens, patient records, vaccine WhatsApp reminders, pharmacy, billing and reports.{% endblock %}
-{% block structured_data %}<script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"PetCare360",
- "applicationCategory":"BusinessApplication","operatingSystem":"Web",
- "offers":{"@type":"Offer","priceCurrency":"PKR","price":"5000",
-  "description":"Starter plan per month; 14-day free trial"}}
-</script>{% endblock %}
 
 {% macro demo_cta(extra_class='') %}
   {% if whatsapp_demo_url %}
@@ -34,7 +27,6 @@
         </p>
         <div class="d-flex flex-wrap gap-3 align-items-center">
           {{ demo_cta() }}
-          <a class="fw-semibold" href="{{ url_for('saas.sample_tour') }}">Sample clinic tour</a>
           <a class="fw-semibold" href="{{ url_for('saas.pricing') }}">Pricing dekhein</a>
         </div>
         <div class="hero-trust-strip">
@@ -123,33 +115,6 @@
   </div>
 </section>
 
-
-<section class="section-pad bg-white border-top" id="recalls">
-  <div class="container">
-    <div class="row align-items-center g-4">
-      <div class="col-lg-7">
-        <span class="eyebrow"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Vaccine recalls</span>
-        <h2 class="section-heading font-editorial">Jo client bhool gaya, use WhatsApp yaad dilaye</h2>
-        <p class="section-lead">
-          Har clinic ke paas sainkadon pets hain jin ki vaccine ya deworming
-          due hai — register mein dhoondna mushkil, is liye wo visit kabhi
-          hota hi nahi. PetCare360 due list khud banata hai: aaj due, is
-          haftay due, overdue, aur 3/6/12 mahine se na aane wale clients.
-        </p>
-        <ul class="door-points">
-          <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Har pet ke naam ke saath tayyar WhatsApp message</li>
-          <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i> No-show ke baad follow-up, taake slot zaya na ho</li>
-          <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Visit ke baad thank-you + care summary, phir review ki darkhwast</li>
-        </ul>
-      </div>
-      <div class="col-lg-5 text-center">
-        <img src="{{ url_for('static', filename='img/icon-vaccination.png') }}"
-             alt="" width="190" height="190" loading="lazy">
-      </div>
-    </div>
-  </div>
-</section>
-
 <section class="section-pad bg-white" id="pricing">
   <div class="container">
     <div class="text-center mx-auto mb-5" style="max-width: 700px;">
@@ -158,36 +123,6 @@
       <p class="section-lead mx-auto">14-day free trial · monthly billing · cancel anytime.</p>
     </div>
     {% include 'saas/_pricing_cards.html' %}
-  </div>
-</section>
-
-
-<section class="section-pad section-mint border-top" id="founding">
-  <div class="container">
-    <div class="row align-items-center g-4">
-      <div class="col-lg-8">
-        <span class="eyebrow"><i class="bi bi-flag" aria-hidden="true"></i> Founding clinics</span>
-        <h2 class="section-heading font-editorial">Pehli clinics ke liye setup hum karte hain</h2>
-        <p class="section-lead">
-          Software badalna mushkil lagta hai, is liye shuruaat mein hum saath
-          hote hain: doctors, services aur fees setup, purane owners/pets
-          Excel ya register se import, reception staff ki training, aur
-          pehle haftay roz WhatsApp check-in. Register tab retire hoga jab
-          collection match karegi.
-        </p>
-        <p class="small text-muted mb-0">
-          Hum abhi shuruaat mein hain — is liye jhooti clinic counts ya fake
-          reviews nahi dikhate. Jo clinic pehle aayegi, usi ki asal kahani
-          yahan uski ijazat se lagegi.
-        </p>
-      </div>
-      <div class="col-lg-4 d-flex flex-column gap-2">
-        {{ demo_cta() }}
-        <a class="btn btn-mint-outline btn-lg" href="{{ url_for('saas.claim_clinic') }}">
-          Apni clinic claim karein
-        </a>
-      </div>
-    </div>
   </div>
 </section>
 

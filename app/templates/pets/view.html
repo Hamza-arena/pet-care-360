@@ -44,9 +44,6 @@
     <a href="{{ url_for('medical.create', pet_id=pet.id) }}" class="btn btn-primary">
       <i class="bi bi-stethoscope"></i> New Consultation
     </a>
-    <a href="{{ url_for('pets.health_card_link', id=pet.id) }}" class="btn btn-outline-secondary" title="30 din valid health card share link banayein">
-      <i class="bi bi-share me-1"></i> Health card share
-    </a>
     <a href="{{ url_for('appointments.create', pet_id=pet.id) }}" class="btn btn-outline-primary">
       <i class="bi bi-calendar-plus"></i> Book visit
     </a>

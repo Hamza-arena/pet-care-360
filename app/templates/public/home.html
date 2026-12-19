@@ -1,22 +1,5 @@
 {% extends "base.html" %}
 {% block title %}PetCare360 — Find a Vet Clinic Near You{% endblock %}
-{% block meta_description %}Find a vet clinic near you in Islamabad and Rawalpindi — map, timings, services, cats/dogs and 24/7 emergency filters, book on WhatsApp.{% endblock %}
-{% block structured_data %}<script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebSite","name":"PetCare360",
- "url":"{{ request.url_root }}",
- "potentialAction":{"@type":"SearchAction",
-  "target":"{{ url_for('dashboard.find_a_clinic', _external=True) }}?q={query}",
-  "query-input":"required name=query"}}
-</script>
-<script type="application/ld+json">
-{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
- {"@type":"Question","name":"Kya booking ke liye app download karna hoga?",
-  "acceptedAnswer":{"@type":"Answer","text":"Nahi. Map par clinic chunein, Book ya WhatsApp dabayein — booking browser aur WhatsApp se ho jati hai."}},
- {"@type":"Question","name":"Raat ko emergency ho to?",
-  "acceptedAnswer":{"@type":"Answer","text":"24/7 Emergency filter dabayein, coral pin wali clinics raat ko bhi khuli hoti hain. Emergency mein seedha call ya WhatsApp karein."}},
- {"@type":"Question","name":"Main clinic chalata hoon, meri clinic map par kaise aayegi?",
-  "acceptedAnswer":{"@type":"Answer","text":"Claim Your Clinic page se request bhejein. WhatsApp verification ke baad aapki clinic map par asal pin aur online booking ke saath aayegi."}}]}
-</script>{% endblock %}
 
 {% block styles %}
 <link href="{{ url_for('static', filename='vendor/maplibre-gl.css') }}" rel="stylesheet">
@@ -31,8 +14,7 @@
     <div class="row align-items-center g-4 g-lg-5">
       <div class="col-lg-6">
         <span class="eyebrow"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i> Islamabad · Rawalpindi · Pakistan</span>
-        <h1 class="hero-title font-editorial" data-i18n-ur="اپنے پالتو کے لیے قریبی ویٹ کلینک تلاش کریں۔">Apne pet ke liye qareebi vet clinic dhoondein.</h1>
-        <button type="button" class="btn btn-sm btn-mint-outline mb-2" id="urduToggle" aria-pressed="false">اردو میں دیکھیں</button>
+        <h1 class="hero-title font-editorial">Apne pet ke liye qareebi vet clinic dhoondein.</h1>
         <p class="hero-desc">
           Find a trusted vet clinic near you, check timings and services,
           and book on WhatsApp — no app download, no long forms.
@@ -76,7 +58,7 @@
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-3">
       <div>
         <span class="eyebrow"><i class="bi bi-map" aria-hidden="true"></i> Live clinic map</span>
-        <h2 class="section-heading font-editorial mb-2" data-i18n-ur="کلینکس نقشے پر، یہیں اسی صفحے پر">Clinics map par, yahin isi page par</h2>
+        <h2 class="section-heading font-editorial mb-2">Clinics map par, yahin isi page par</h2>
         <p class="section-lead mb-0">
           Area search karein, pin ya card par click karein, phir call,
           WhatsApp ya book karein.
@@ -182,7 +164,7 @@
       <div class="col-lg-6">
         <div class="door-card door-card-owner h-100">
           <span class="eyebrow"><i class="bi bi-heart-pulse-fill" aria-hidden="true"></i> Pet owners ke liye</span>
-          <h2 class="h3 fw-bold font-editorial" data-i18n-ur="کلینک تلاش کریں، بک کریں، یاددہانی پائیں">Clinic dhoondein, book karein, reminder payein</h2>
+          <h2 class="h3 fw-bold font-editorial">Clinic dhoondein, book karein, reminder payein</h2>
           <ol class="door-steps">
             <li><strong>Find</strong> — upar wale map par qareebi clinic dekhein.</li>
             <li><strong>Book</strong> — clinic profile se appointment ya WhatsApp karein.</li>
@@ -216,69 +198,6 @@
   </div>
 </section>
 
-
-<section class="section-pad bg-white border-top" id="services">
-  <div class="container">
-    <div class="text-center mx-auto mb-4" style="max-width:700px;">
-      <span class="eyebrow"><i class="bi bi-grid" aria-hidden="true"></i> Services</span>
-      <h2 class="section-heading font-editorial" data-i18n-ur="جو سروس چاہیے، وہی کلینک تلاش کریں">Jo service chahiye, wahi clinic dhoondein</h2>
-      <p class="section-lead mx-auto">Ek tap mein map usi service wale clinics par filter ho jayega.</p>
-    </div>
-    <div class="row g-3 justify-content-center">
-      {% set service_tiles = [
-        ('icon-vaccination.png','Vaccination','vaccination','Vaccine aur booster due dates ke saath'),
-        ('icon-grooming.png','Grooming','grooming','Bath, haircut aur nail care'),
-        ('icon-emergency-pin.png','24/7 Emergency','emergency','Raat ko bhi khuli clinics'),
-        ('icon-pet-hospital.png','Surgery','surgery','Operation aur post-care wali clinics')] %}
-      {% for img, title, key, desc in service_tiles %}
-      <div class="col-6 col-lg-3">
-        <button type="button" class="service-tile w-100 h-100" data-home-filter="{{ key }}">
-          <img src="{{ url_for('static', filename='img/' ~ img) }}" alt="" width="72" height="72" loading="lazy">
-          <strong>{{ title }}</strong><span>{{ desc }}</span>
-        </button>
-      </div>
-      {% endfor %}
-    </div>
-  </div>
-</section>
-
-<section class="section-pad section-mint border-top" id="faq">
-  <div class="container">
-    <div class="row g-4">
-      <div class="col-lg-8 mx-auto">
-        <h2 class="section-heading font-editorial text-center mb-4" data-i18n-ur="اکثر پوچھے جانے والے سوال">Aksar pooche jaane wale sawal</h2>
-        <div class="accordion" id="homeFaq">
-          {% set faqs = [
-            ('Kya booking ke liye app download karna hoga?',
-             'Nahi. Map par clinic chunein, Book ya WhatsApp dabayein — booking browser aur WhatsApp se ho jati hai, koi app nahi chahiye.'),
-            ('Map par kuch clinics demo kyun likhi hain?',
-             'Demo listings sirf design dikhane ke liye hain aur saaf labelled hain. Asal clinics tabhi aayengi jab unki maloomat verify ho jayein — hum fake clinics ya fake ratings nahi dikhate.'),
-            ('Meri cat/dog ke liye alag clinic kaise dhoondun?',
-             'Map ke upar Cat, Dog ya Cat + Dog button hai. Har clinic ki category set hai, filter dabate hi sirf wohi clinics dikhengi jo aapke pet ko dekhte hain.'),
-            ('Raat ko emergency ho to?',
-             '24/7 Emergency filter dabayein — coral pin wali clinics raat ko bhi khuli hoti hain. Emergency mein booking ka intezaar na karein, seedha call ya WhatsApp karein.'),
-            ('Vaccine ki yaad-dihani kaise milegi?',
-             'Agar aapki clinic PetCare360 use karti hai to vaccine due date par WhatsApp reminder aata hai, aur owner portal mein vaccine card hamesha maujood rehta hai.'),
-            ('Main clinic chalata hoon, meri clinic map par kaise aayegi?',
-             'For Clinics page se listing claim karein ya 14-day free trial shuru karein. Verification ke baad aapki clinic map par asal pin, timings aur online booking ke saath aayegi.')] %}
-          {% for q, a in faqs %}
-          <div class="accordion-item">
-            <h3 class="accordion-header">
-              <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
-                      data-bs-target="#homeFaq{{ loop.index }}" aria-expanded="false"
-                      aria-controls="homeFaq{{ loop.index }}">{{ q }}</button>
-            </h3>
-            <div id="homeFaq{{ loop.index }}" class="accordion-collapse collapse" data-bs-parent="#homeFaq">
-              <div class="accordion-body text-muted">{{ a }}</div>
-            </div>
-          </div>
-          {% endfor %}
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
 <section class="section-pad section-mint border-top">
   <div class="container">
     <div class="row align-items-center g-4">
@@ -303,10 +222,6 @@
     {% endif %}
   </div>
 </section>
-<nav class="sticky-mobile-cta" aria-label="Quick actions">
-  <a class="btn btn-book-coral" href="#clinic-map-section"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Find a Clinic</a>
-  <a class="btn btn-mint-outline" href="{{ url_for('saas.for_clinics') }}">For Clinics</a>
-</nav>
 {% endblock %}
 
 {% block scripts %}
