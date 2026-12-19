@@ -3,13 +3,37 @@
 {% block title %}Dashboard{% endblock %}
 
 {% block content %}
-{% call page_header('Good morning, ' ~ (current_user.first_name or current_user.username), today_date.strftime('%A, %B %d, %Y') ~ ' · ' ~ clinic_name) %}
-  <a href="{{ url_for('appointments.create') }}" class="btn btn-primary"><i class="bi bi-calendar-plus me-1"></i> New appointment</a>
-  <a href="{{ url_for('pets.create') }}" class="btn btn-outline-primary"><i class="bi bi-plus-lg me-1"></i> Add pet</a>
-  {% if current_user.has_role('Admin') %}
-  <a href="{{ url_for('admin.create_staff') }}" class="btn btn-outline-secondary"><i class="bi bi-person-plus me-1"></i> Add staff</a>
-  {% endif %}
-{% endcall %}
+{% from "partials/logo.html" import pc_logo %}
+{% set greeting = 'Good morning' if now.hour < 12 else 'Good afternoon' if now.hour < 17 else 'Good evening' %}
+<section class="dash-hero" aria-label="Dashboard overview">
+  <img class="dash-hero-bg" src="{{ url_for('static', filename='img/hero-clinic.jpg') }}"
+       alt="" aria-hidden="true" loading="eager">
+  <div class="dash-hero-logo">{{ pc_logo(72, 'pc-logo-hero') }}</div>
+  <div class="dash-hero-inner">
+    <span class="dash-hero-eyebrow"><i class="bi bi-hospital" aria-hidden="true"></i> {{ clinic_name }}</span>
+    <h1 class="dash-hero-title page-title">{{ greeting }}, {{ current_user.first_name or current_user.username }}</h1>
+    <p class="dash-hero-sub">{{ today_date.strftime('%A, %B %d, %Y') }} · Aaj ki clinic activity ek nazar mein</p>
+    <div class="dash-hero-actions">
+      <a href="{{ url_for('appointments.create') }}" class="btn btn-light"><i class="bi bi-calendar-plus me-1"></i> New appointment</a>
+      <a href="{{ url_for('pets.create') }}" class="btn btn-hero-glass"><i class="bi bi-plus-lg me-1"></i> Add pet</a>
+      {% if current_user.has_role('Admin') %}
+      <a href="{{ url_for('admin.create_staff') }}" class="btn btn-hero-glass"><i class="bi bi-person-plus me-1"></i> Add staff</a>
+      {% endif %}
+    </div>
+    <div class="dash-hero-chips">
+      <span class="dash-hero-chip"><i class="bi bi-calendar2-check" aria-hidden="true"></i>
+        <strong>{{ today_appointments_count }}</strong><span>visits<br>today</span></span>
+      <span class="dash-hero-chip"><i class="bi bi-heart-pulse" aria-hidden="true"></i>
+        <strong>{{ total_pets }}</strong><span>active<br>pets</span></span>
+      {% if team_status %}
+      <span class="dash-hero-chip"><i class="bi bi-people" aria-hidden="true"></i>
+        <strong>{{ team_status.active }}/{{ team_status.total }}</strong><span>team<br>active</span></span>
+      {% endif %}
+      <span class="dash-hero-chip"><i class="bi bi-receipt-cutoff" aria-hidden="true"></i>
+        <strong>{{ currency }} {{ '%.0f'|format(revenue_today) }}</strong><span>payments<br>today</span></span>
+    </div>
+  </div>
+</section>
 
 <div class="row g-3 mb-4">
   <div class="col-sm-6 col-xl-3">{{ stat_tile('heart-pulse', 'Active pets', total_pets, 'primary', 'Enrolled patients', url_for('patients.index')) }}</div>

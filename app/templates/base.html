@@ -1,9 +1,23 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light" data-bs-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#145C3D">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+  <script>
+    /* Set theme before first paint: saved choice, else OS preference. */
+    (function () {
+      var theme = 'light';
+      try {
+        theme = window.localStorage.getItem('pc360.theme') ||
+          (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      } catch (e) {}
+      if (theme !== 'dark') theme = 'light';
+      document.documentElement.setAttribute('data-theme', theme);
+      document.documentElement.setAttribute('data-bs-theme', theme);
+    })();
+  </script>
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{% block title %}{{ clinic_name }}{% endblock %} | Veterinary Care &amp; Pet Health</title>
 
@@ -16,17 +30,26 @@
   <link href="{{ url_for('static', filename='vendor/tom-select.bootstrap5.min.css') }}" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
   {% block styles %}{% endblock %}
 </head>
 <body>
+{% from "partials/logo.html" import pc_logo %}
+{% macro theme_toggle() %}
+<button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false"
+        title="Switch to dark mode" aria-label="Switch to dark mode">
+  <i class="bi bi-moon-stars icon-to-dark" aria-hidden="true"></i>
+  <i class="bi bi-sun icon-to-light" aria-hidden="true"></i>
+</button>
+{% endmacro %}
 
 {% if current_user.is_authenticated %}
   <!-- Sidebar -->
   <nav id="sidebar">
     <a href="{{ url_for('dashboard.index') }}" class="brand">
-      <span class="brand-mark"><i class="bi bi-heart-pulse-fill"></i></span>
+      {{ pc_logo(42) }}
       <div>
-        <div class="lh-1">PetCare360</div>
+        <div class="lh-1">PetCare<span style="color:#7CE0AE">360</span></div>
         <small class="fw-normal brand-sub">Clinic App</small>
       </div>
     </a>
@@ -212,6 +235,7 @@
       </div>
 
       <div class="d-flex align-items-center gap-2 gap-md-3">
+        {{ theme_toggle() }}
         <a href="{{ url_for('appointments.create') }}" class="btn btn-primary btn-sm d-none d-sm-inline-flex align-items-center gap-1">
           <i class="bi bi-calendar-plus"></i>
           <span>New appointment</span>
@@ -293,9 +317,9 @@
     <nav class="navbar navbar-expand-lg public-navbar" aria-label="Main navigation">
       <div class="container">
         <a href="{{ url_for('dashboard.index') }}" class="public-brand" aria-label="PetCare360 home">
-          <span class="public-brand-mark"><i class="bi bi-heart-pulse-fill" aria-hidden="true"></i></span>
+          {{ pc_logo(44) }}
           <div>
-            <div class="public-brand-title">PetCare360</div>
+            <div class="public-brand-title">PetCare<span class="text-success">360</span></div>
             <div class="public-brand-sub">Find a clinic · Run your clinic</div>
           </div>
         </a>
@@ -332,6 +356,7 @@
             </li>
           </ul>
           <div class="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2">
+            <span class="d-flex justify-content-center">{{ theme_toggle() }}</span>
             <a href="{{ url_for('auth.login') }}" class="btn btn-mint-outline btn-sm px-3">Sign In</a>
             <a href="{{ url_for('dashboard.find_a_clinic') }}" class="btn btn-forest btn-sm px-3">
               <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Find a Clinic
@@ -365,9 +390,9 @@
       <div class="row g-4">
         <div class="col-lg-4">
           <div class="d-flex align-items-center gap-2 mb-3">
-            <span class="public-brand-mark bg-white text-success"><i class="bi bi-heart-pulse-fill" aria-hidden="true"></i></span>
+            {{ pc_logo(42) }}
             <div>
-              <h5 class="mb-0">PetCare360</h5>
+              <h5 class="mb-0">PetCare<span style="color:#7CE0AE">360</span></h5>
               <small class="opacity-75">Find a clinic · Run your clinic</small>
             </div>
           </div>
@@ -419,6 +444,7 @@
 <!-- Bootstrap 5 Bundle JS & Tom Select -->
 <script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
 <script src="{{ url_for('static', filename='vendor/tom-select.complete.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 <script src="{{ url_for('static', filename='js/quick_register.js') }}"></script>
 <script src="{{ url_for('static', filename='js/lookup.js') }}"></script>
 <script>

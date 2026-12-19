@@ -1,0 +1,27 @@
+{# PetCare360 logo: paw + heartbeat pulse inside a 360 orbit arc.
+   Inline SVG so it stays crisp at any size and in light/dark mode. #}
+{% macro pc_logo(size=40, css_class='') %}
+<svg class="pc-logo {{ css_class }}" width="{{ size }}" height="{{ size }}" viewBox="0 0 64 64"
+     role="img" aria-label="PetCare360 logo" focusable="false">
+  <defs>
+    <linearGradient id="pc360-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2FBF71"/>
+      <stop offset="0.55" stop-color="#218C5A"/>
+      <stop offset="1" stop-color="#0E4A2E"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="17" fill="url(#pc360-grad)"/>
+  <path d="M50.5 21.5 A19.5 19.5 0 1 0 52 34" fill="none" stroke="#B9F2D2"
+        stroke-width="3.4" stroke-linecap="round" opacity="0.95"/>
+  <circle cx="51.5" cy="19" r="3.6" fill="#B9F2D2"/>
+  <g fill="#FFFFFF">
+    <ellipse cx="31" cy="38.5" rx="9.5" ry="7.6"/>
+    <ellipse cx="19.5" cy="29.5" rx="4.1" ry="5.4" transform="rotate(-18 19.5 29.5)"/>
+    <ellipse cx="27" cy="24.5" rx="4.3" ry="5.8" transform="rotate(-6 27 24.5)"/>
+    <ellipse cx="35.5" cy="24.5" rx="4.3" ry="5.8" transform="rotate(6 35.5 24.5)"/>
+    <ellipse cx="43" cy="29.5" rx="4.1" ry="5.4" transform="rotate(18 43 29.5)"/>
+  </g>
+  <polyline points="22,39 27.5,39 30,34.5 33,43 35.5,39 41,39" fill="none"
+            stroke="#145C3D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+{% endmacro %}
