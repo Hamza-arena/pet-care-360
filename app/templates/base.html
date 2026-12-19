@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#12332F">
+  {% block robots %}{% endblock %}
   <link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='img/logo-icon-32.png') }}">
   <link rel="apple-touch-icon" sizes="192x192" href="{{ url_for('static', filename='img/logo-icon-192.png') }}">
@@ -22,6 +23,16 @@
   </script>
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{% block title %}{{ clinic_name }}{% endblock %} | Veterinary Care &amp; Pet Health</title>
+  <meta name="description" content="{% block meta_description %}PetCare360 — Pakistan mein qareebi vet clinic dhoondein, timings aur services dekhein, WhatsApp par book karein. Vet clinics ke liye appointments, records, vaccines, pharmacy aur billing ek hi software mein.{% endblock %}">
+  <link rel="canonical" href="{{ request.base_url }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PetCare360">
+  <meta property="og:title" content="{{ self.title()|trim }}">
+  <meta property="og:description" content="Find a vet clinic near you in Pakistan and book on WhatsApp.">
+  <meta property="og:url" content="{{ request.base_url }}">
+  <meta property="og:image" content="{{ url_for('static', filename='img/logo-full.png', _external=True) }}">
+  <meta name="twitter:card" content="summary">
+  {% block structured_data %}{% endblock %}
 
   <!-- Fonts (Google, with system fallbacks) & vendored Bootstrap 5.3 for reliability -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -36,6 +47,7 @@
   {% block styles %}{% endblock %}
 </head>
 <body>
+<a class="skip-link" href="#mainContent">Skip to main content</a>
 {% from "partials/logo.html" import pc_logo %}
 {% macro theme_toggle() %}
 <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false"
@@ -363,7 +375,7 @@
   </header>
 
   <!-- Unauthenticated Public / Auth Content -->
-  <main class="{% block public_main_class %}landing-body{% endblock %}">
+  <main id="mainContent" class="{% block public_main_class %}landing-body{% endblock %}">
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
         <div class="container pt-4 auth-flash-wrap">
@@ -408,6 +420,7 @@
             <li><a href="{{ url_for('saas.for_clinics') }}">PetCare360 for Clinics</a></li>
             <li><a href="{{ url_for('saas.pricing') }}">Pricing</a></li>
             <li><a href="{{ url_for('saas.for_clinics') }}#demo">Book a Demo</a></li>
+            <li><a href="{{ url_for('saas.claim_clinic') }}">Claim Your Clinic</a></li>
             <li><a href="{{ url_for('saas.register_clinic') }}">Start Free Trial</a></li>
             <li><a href="{{ url_for('auth.login') }}">Clinic Staff Login</a></li>
           </ul>

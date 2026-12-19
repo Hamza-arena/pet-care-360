@@ -134,7 +134,7 @@ def test_find_a_clinic_includes_real_excludes_coordless(client, discovery_seed):
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert 'RealPaws Clinic' in html
-    assert 'Bookable clinic' in html
+    assert 'Verified · Bookable' in html
     assert f"/appointments/new?clinic_id={discovery_seed['real_id']}" in html
     assert '/clinics/realpaws-clinic' in html
     assert 'Hidden NoCoords Clinic' not in html

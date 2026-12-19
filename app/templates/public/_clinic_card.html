@@ -35,7 +35,7 @@
     {% if c.phone %}<a class="btn btn-mint-outline btn-sm" href="tel:{{ c.phone }}" aria-label="Call {{ c.name }}">
       <i class="bi bi-telephone me-1" aria-hidden="true"></i>Call
     </a>
-    <a class="btn btn-mint-outline btn-sm" href="https://wa.me/{{ c.phone|replace('+','') }}" target="_blank" rel="noopener" aria-label="WhatsApp {{ c.name }}">
+    <a class="btn btn-mint-outline btn-sm" href="https://wa.me/{{ c.phone|replace('+','') }}?text={{ ('Assalam-o-Alaikum, mujhe ' ~ c.name ~ ' mein appointment chahiye. [MAP]')|urlencode }}" target="_blank" rel="noopener" aria-label="WhatsApp {{ c.name }}">
       <i class="bi bi-whatsapp me-1" aria-hidden="true"></i>WhatsApp
     </a>{% endif %}
     <a class="btn btn-mint-outline btn-sm" href="https://www.google.com/maps/dir/?api=1&amp;destination={{ c.lat }},{{ c.lng }}" target="_blank" rel="noopener" aria-label="Directions to {{ c.name }}">

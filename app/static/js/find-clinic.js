@@ -682,7 +682,8 @@
       actions.appendChild(call);
       var wa = document.createElement('a');
       wa.className = 'btn btn-mint-outline btn-sm';
-      wa.href = 'https://wa.me/' + c.phone.replace(/[^0-9]/g, '');
+      wa.href = 'https://wa.me/' + c.phone.replace(/[^0-9]/g, '') +
+        '?text=' + encodeURIComponent('Assalam-o-Alaikum, mujhe ' + c.name + ' mein appointment chahiye. [MAP]');
       wa.target = '_blank';
       wa.rel = 'noopener';
       wa.textContent = 'WhatsApp';

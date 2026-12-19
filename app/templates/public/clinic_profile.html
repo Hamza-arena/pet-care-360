@@ -1,5 +1,24 @@
 {% extends "base.html" %}
-{% block title %}{{ clinic.name }} — {{ clinic.area }}, {{ clinic.city }}{% endblock %}
+{% block title %}{{ clinic.name }} — {{ clinic.area }}, {{ clinic.city }}<nav class="sticky-mobile-cta" aria-label="Quick actions">
+  {% if clinic.bookable %}<a class="btn btn-book-coral" href="{{ url_for('appointments.create') }}">Book</a>{% endif %}
+  <a class="btn btn-forest" href="https://wa.me/{{ clinic.phone|replace('+','') }}?text={{ ('Assalam-o-Alaikum, mujhe ' ~ clinic.name ~ ' mein appointment chahiye. [WEB-CLINIC]')|urlencode }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp me-1" aria-hidden="true"></i>WhatsApp</a>
+  <a class="btn btn-mint-outline" href="tel:{{ clinic.phone }}"><i class="bi bi-telephone me-1" aria-hidden="true"></i>Call</a>
+</nav>
+{% endblock %}
+{% block robots %}{% if clinic.is_demo %}<meta name="robots" content="noindex">{% endif %}{% endblock %}
+{% block meta_description %}{{ clinic.name }} in {{ clinic.area }}, {{ clinic.city }} — timings {{ clinic.hours_label }}, services: {{ clinic.services|join(', ') }}. Call, WhatsApp or book an appointment.{% endblock %}
+{% block structured_data %}
+{% if not clinic.is_demo %}
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":["VeterinaryCare","LocalBusiness"],
+ "name":{{ clinic.name|tojson }},"telephone":{{ clinic.phone|tojson }},
+ "address":{"@type":"PostalAddress","streetAddress":{{ clinic.address|tojson }},
+  "addressLocality":{{ clinic.city|tojson }},"addressCountry":"PK"},
+ "geo":{"@type":"GeoCoordinates","latitude":{{ clinic.lat }},"longitude":{{ clinic.lng }}},
+ "openingHours":{{ clinic.hours_label|tojson }}}
+</script>
+{% endif %}
+{% endblock %}
 
 {% block unauthenticated_content %}
 <section class="hero-section">
@@ -42,7 +61,7 @@
             </p>
             {% endif %}
             <div class="d-grid gap-2">
-              <a class="btn btn-mint-outline" href="https://wa.me/{{ clinic.phone|replace('+','') }}" target="_blank" rel="noopener">
+              <a class="btn btn-mint-outline" href="https://wa.me/{{ clinic.phone|replace('+','') }}?text={{ ('Assalam-o-Alaikum, mujhe ' ~ clinic.name ~ ' mein appointment chahiye. [WEB-CLINIC]')|urlencode }}" target="_blank" rel="noopener">
                 <i class="bi bi-whatsapp me-2" aria-hidden="true"></i>WhatsApp karein
               </a>
               <a class="btn btn-mint-outline" href="tel:{{ clinic.phone }}">
@@ -54,7 +73,7 @@
             </div>
             <hr>
             <p class="small text-muted mb-2">Kya ye aapki clinic hai?</p>
-            <a class="fw-semibold small" href="{{ url_for('saas.for_clinics') }}#demo">
+            <a class="fw-semibold small" href="{{ url_for('saas.claim_clinic') }}">
               Listing claim karein aur online booking shuru karein
               <i class="bi bi-arrow-right" aria-hidden="true"></i>
             </a>

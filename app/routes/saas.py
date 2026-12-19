@@ -19,7 +19,9 @@ from flask import (
 )
 from flask_login import current_user, login_required, login_user
 
-from app.extensions import db
+from app.extensions import db, limiter
+from app.forms.public import ClaimClinicForm
+from app.models.audit import log_activity
 from app.models.auth import Role, User, UserRole
 from app.models.clinic import Clinic
 from app.models.finance import Invoice
@@ -54,6 +56,35 @@ def for_clinics():
     return render_template(
         'saas/for_clinics.html',
         plans=PUBLIC_PLAN_SPECS,
+        whatsapp_demo_url=_whatsapp_demo_url(),
+    )
+
+
+@saas_bp.route('/claim-clinic', methods=['GET', 'POST'])
+@limiter.limit('10 per minute')
+def claim_clinic():
+    """Claim-your-clinic flow: owner submits details, we verify manually
+    on WhatsApp before any listing goes live (no fake/unverified pins)."""
+    form = ClaimClinicForm()
+    if form.validate_on_submit():
+        detail = (
+            f"Claim request: {form.clinic_name.data.strip()} "
+            f"({form.city.data.strip()}) by {form.owner_name.data.strip()} "
+            f"WhatsApp {form.whatsapp.data.strip()} "
+            f"category={form.species_served.data} "
+            f"emergency_24_7={bool(form.emergency_24_7.data)}"
+            + (f" — {form.message.data.strip()[:300]}" if form.message.data else "")
+        )
+        log_activity('CLAIM_REQUEST', 'Clinic', None, detail)
+        db.session.commit()
+        flash(
+            'Shukriya! Aapki claim request mil gayi hai. Hum WhatsApp par '
+            'verify karke aapki clinic map par live karenge.',
+            'success',
+        )
+        return redirect(url_for('saas.claim_clinic'))
+    return render_template(
+        'saas/claim_clinic.html', form=form,
         whatsapp_demo_url=_whatsapp_demo_url(),
     )
 

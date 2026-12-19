@@ -62,10 +62,10 @@ def test_teal_coral_theme_tokens_and_coral_discipline(app, client):
     # Coral is a filled booking action with ink text, never white text.
     assert '.btn-book-coral' in css
     assert 'background-color:var(--brand-coral);border-color:var(--brand-coral);color:var(--brand-ink)' in css
-    assert '.clinic-marker-selected svg path{fill:var(--brand-coral)!important}' in css
+    assert '.clinic-marker-selected .clinic-pin-img' in css  # chibi pin, coral glow on select
     with open(os.path.join(app.static_folder, 'js/find-clinic.js')) as fh:
         js = fh.read()
-    assert "color: '#0B6B5C'" in js  # ordinary markers are teal
+    assert 'clinic-pin-img' in js  # chibi image pins, not plain dots
     assert 'clinic-marker-selected' in js
     for path in ('/find-a-clinic', '/clinics/demo-greenpaws-f7'):
         resp = client.get(path)

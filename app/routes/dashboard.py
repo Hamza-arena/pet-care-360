@@ -246,7 +246,7 @@ def _real_clinic_listings():
             "species_served": clinic.species_served or "both",
             "services": sorted(services_by_clinic.get(clinic.id, [])),
             "bookable": True,
-            "badge": "Bookable clinic",
+            "badge": "Verified · Bookable",
             "book_url": url_for("appointments.create", clinic_id=clinic.id),
             "blurb": "",
         })
@@ -270,6 +270,42 @@ def index():
             clinic_slug=_clinic_public_slug(clinic) if clinic else None,
         )
     return _render_authenticated_dashboard()
+
+
+@dashboard_bp.route('/robots.txt')
+def robots_txt():
+    """Public pages indexable; app/admin areas kept out of search."""
+    body = (
+        "User-agent: *\n"
+        "Allow: /$\nAllow: /find-a-clinic\nAllow: /clinics/\n"
+        "Allow: /for-clinics\nAllow: /pricing\n"
+        "Disallow: /dashboard\nDisallow: /admin\nDisallow: /auth/\n"
+        "Disallow: /api/\n"
+        f"Sitemap: {url_for('dashboard.sitemap_xml', _external=True)}\n"
+    )
+    return current_app.response_class(body, mimetype='text/plain')
+
+
+@dashboard_bp.route('/sitemap.xml')
+def sitemap_xml():
+    """Sitemap of public marketing pages + real clinic profiles only.
+    Demo listings are excluded so search engines never index sample data."""
+    urls = [
+        url_for('dashboard.index', _external=True),
+        url_for('dashboard.find_a_clinic', _external=True),
+        url_for('saas.for_clinics', _external=True),
+        url_for('saas.pricing', _external=True),
+    ]
+    for clinic in Clinic.query.filter(
+            Clinic.is_active.is_(True), Clinic.deleted_at.is_(None),
+            Clinic.latitude.isnot(None), Clinic.longitude.isnot(None)).all():
+        urls.append(url_for('dashboard.clinic_profile',
+                            slug=_clinic_public_slug(clinic), _external=True))
+    items = ''.join(f'<url><loc>{u}</loc></url>' for u in urls)
+    xml = ('<?xml version="1.0" encoding="UTF-8"?>'
+           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+           f'{items}</urlset>')
+    return current_app.response_class(xml, mimetype='application/xml')
 
 
 @dashboard_bp.route('/find-a-clinic')
@@ -362,7 +398,7 @@ def clinic_profile(slug):
     demo = demo_clinic_by_slug(slug)
     if demo:
         return render_template(
-            'public/clinic_profile.html', clinic=demo, demo_notice=DEMO_NOTICE
+            'public/clinic_profile.html', clinic=dict(demo, is_demo=True), demo_notice=DEMO_NOTICE
         )
     # Real clinic by name slug; "<name-slug>-<id>" also accepted.
     clinic = None

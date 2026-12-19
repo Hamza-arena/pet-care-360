@@ -63,3 +63,48 @@
   Monthly billing · cancel anytime · payment bank transfer, Easypaisa, JazzCash ya Raast se.
   Core features har plan mein complete hain — plan clinic ke size se banta hai.
 </p>
+
+<div class="card mt-4 mx-auto" style="max-width:760px;" id="paybackCalculator">
+  <div class="card-body p-4">
+    <h3 class="h5 fw-bold font-editorial">Plan apni qeemat khud nikaal sakta hai?</h3>
+    <p class="small text-muted">
+      Vaccine reminders aur follow-ups se jo clients wapas aate hain, wahi
+      plan ki qeemat poori karte hain. Apne numbers daal kar dekhein —
+      koi guarantee wala dawa nahi, sirf hisaab hai.
+    </p>
+    <div class="row g-3 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label fw-semibold" for="paybackFee">Average visit fee (PKR)</label>
+        <input class="form-control" id="paybackFee" type="number" min="100" step="100" value="1500">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-semibold" for="paybackPlan">Plan</label>
+        <select class="form-select" id="paybackPlan">
+          {% for plan_name, spec in plans.items() %}
+          <option value="{{ spec.price_pkr }}">{{ marketing[plan_name].label }} — PKR {{ "{:,}".format(spec.price_pkr) }}/month</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <p class="mb-0 fw-semibold" id="paybackResult" role="status"></p>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var fee = document.getElementById('paybackFee');
+  var plan = document.getElementById('paybackPlan');
+  var out = document.getElementById('paybackResult');
+  if (!fee || !plan || !out) return;
+  function update() {
+    var f = Math.max(100, parseInt(fee.value, 10) || 1500);
+    var patients = Math.ceil(parseInt(plan.value, 10) / f);
+    out.textContent = 'Sirf ' + patients + ' extra returning patient' +
+      (patients === 1 ? '' : 's') + ' per month = plan poora.';
+  }
+  fee.addEventListener('input', update);
+  plan.addEventListener('change', update);
+  update();
+})();
+</script>

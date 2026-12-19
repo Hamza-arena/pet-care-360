@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Find a Clinic — PetCare360{% endblock %}
+{% block meta_description %}Search vet clinics on the map by area, cats/dogs, open now, 24/7 emergency, vaccination, surgery and grooming. Call, WhatsApp or book.{% endblock %}
 
 {% block styles %}
 <link href="{{ url_for('static', filename='vendor/maplibre-gl.css') }}" rel="stylesheet">
@@ -14,7 +15,9 @@
       Area search karein, filters lagayein, phir clinic ko call, WhatsApp
       ya book karein. Map na khule to list phir bhi kaam karegi.
     </p>
-    <p class="demo-notice" role="note"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ demo_notice }}</p>
+    <p class="demo-notice" role="note"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ demo_notice }}
+      Clinic chalate hain? <a class="fw-semibold" href="{{ url_for('saas.claim_clinic') }}">Apni clinic claim karein</a>
+      taake asal pin aur booking live ho.</p>
 
     <div class="find-toolbar card">
       <div class="card-body">
