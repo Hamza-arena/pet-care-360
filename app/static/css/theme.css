@@ -4,11 +4,19 @@
    and toggled by js/theme.js. Bootstrap 5.3 dark vars ride along via
    data-bs-theme. Print always stays light (see bottom). */
 
-/* ---------- Logo ---------- */
-.pc-logo{flex:none;display:block;filter:drop-shadow(0 4px 10px rgba(20,92,61,.28))}
-.brand .pc-logo,.public-brand .pc-logo{transition:transform .2s ease}
-.brand:hover .pc-logo,.public-brand:hover .pc-logo{transform:translateY(-1px) rotate(-3deg)}
-.pc-logo-hero{filter:drop-shadow(0 10px 24px rgba(0,0,0,.35))}
+/* ---------- Logo (Hamza's supplied PetCare360 logo, transparent PNG) ---------- */
+.pc-logo-wrap{display:inline-flex;align-items:center;flex:none;line-height:0}
+.pc-logo{display:block;object-fit:contain}
+/* auto tone follows theme; on-dark/on-light render a single variant */
+.pc-logo-tone-auto .pc-logo-dark{display:none}
+[data-theme="dark"] .pc-logo-tone-auto .pc-logo-light{display:none}
+[data-theme="dark"] .pc-logo-tone-auto .pc-logo-dark{display:block}
+.brand .pc-logo-wrap,.public-brand .pc-logo-wrap{transition:transform .2s ease}
+.brand:hover .pc-logo-wrap,.public-brand:hover .pc-logo-wrap{transform:translateY(-1px)}
+.pc-logo-hero .pc-logo{filter:drop-shadow(0 10px 24px rgba(0,0,0,.35))}
+#sidebar .brand{flex-direction:column;align-items:flex-start;gap:.35rem}
+#sidebar .brand-sub{letter-spacing:.08em;text-transform:uppercase}
+@media (max-width:575.98px){.pc-logo-navbar .pc-logo{width:138px!important}}
 
 /* ---------- Theme toggle ---------- */
 .theme-toggle{width:36px;height:36px;padding:0;display:inline-grid;place-items:center;border-radius:999px;

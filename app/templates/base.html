@@ -4,7 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#145C3D">
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='img/logo-icon-32.png') }}">
+  <link rel="apple-touch-icon" sizes="192x192" href="{{ url_for('static', filename='img/logo-icon-192.png') }}">
   <script>
     /* Set theme before first paint: saved choice, else OS preference. */
     (function () {
@@ -46,12 +48,9 @@
 {% if current_user.is_authenticated %}
   <!-- Sidebar -->
   <nav id="sidebar">
-    <a href="{{ url_for('dashboard.index') }}" class="brand">
-      {{ pc_logo(42) }}
-      <div>
-        <div class="lh-1">PetCare<span style="color:#7CE0AE">360</span></div>
-        <small class="fw-normal brand-sub">Clinic App</small>
-      </div>
+    <a href="{{ url_for('dashboard.index') }}" class="brand" aria-label="PetCare360 Clinic App home">
+      {{ pc_logo(208, variant='full', tone='on-dark') }}
+      <small class="fw-normal brand-sub">Clinic App</small>
     </a>
 
     <div class="py-2">
@@ -317,11 +316,7 @@
     <nav class="navbar navbar-expand-lg public-navbar" aria-label="Main navigation">
       <div class="container">
         <a href="{{ url_for('dashboard.index') }}" class="public-brand" aria-label="PetCare360 home">
-          {{ pc_logo(44) }}
-          <div>
-            <div class="public-brand-title">PetCare<span class="text-success">360</span></div>
-            <div class="public-brand-sub">Find a clinic · Run your clinic</div>
-          </div>
+          {{ pc_logo(172, 'pc-logo-navbar', variant='full') }}
         </a>
 
         <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#publicNavbarNav"
@@ -389,12 +384,8 @@
     <div class="container">
       <div class="row g-4">
         <div class="col-lg-4">
-          <div class="d-flex align-items-center gap-2 mb-3">
-            {{ pc_logo(42) }}
-            <div>
-              <h5 class="mb-0">PetCare<span style="color:#7CE0AE">360</span></h5>
-              <small class="opacity-75">Find a clinic · Run your clinic</small>
-            </div>
+          <div class="mb-3">
+            {{ pc_logo(216, variant='full', tone='on-dark') }}
           </div>
           <p class="small opacity-75 mb-3">
             Pet owners ke liye qareebi vet clinic aur WhatsApp booking.

@@ -8,7 +8,7 @@
 <section class="dash-hero" aria-label="Dashboard overview">
   <img class="dash-hero-bg" src="{{ url_for('static', filename='img/hero-clinic.jpg') }}"
        alt="" aria-hidden="true" loading="eager">
-  <div class="dash-hero-logo">{{ pc_logo(72, 'pc-logo-hero') }}</div>
+  <div class="dash-hero-logo">{{ pc_logo(88, 'pc-logo-hero', variant='icon', tone='on-dark') }}</div>
   <div class="dash-hero-inner">
     <span class="dash-hero-eyebrow"><i class="bi bi-hospital" aria-hidden="true"></i> {{ clinic_name }}</span>
     <h1 class="dash-hero-title page-title">{{ greeting }}, {{ current_user.first_name or current_user.username }}</h1>
