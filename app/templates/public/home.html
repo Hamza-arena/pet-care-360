@@ -88,6 +88,9 @@
           <div class="col-lg-7">
             <span class="form-label d-block" id="filterLabel">Filters</span>
             <div class="d-flex flex-wrap gap-2" role="group" aria-labelledby="filterLabel">
+              <button type="button" class="btn btn-sm filter-chip species-chip active" data-species="" aria-pressed="true">Cat + Dog</button>
+              <button type="button" class="btn btn-sm filter-chip species-chip" data-species="cat" aria-pressed="false">Cat</button>
+              <button type="button" class="btn btn-sm filter-chip species-chip" data-species="dog" aria-pressed="false">Dog</button>
               <button type="button" class="btn btn-sm filter-chip" data-filter="open-now" aria-pressed="false">Open now</button>
               <button type="button" class="btn btn-sm filter-chip" data-filter="emergency" aria-pressed="false">24/7 Emergency</button>
               <button type="button" class="btn btn-sm filter-chip" data-filter="vaccination" aria-pressed="false">Vaccination</button>
@@ -136,7 +139,7 @@
             </div>
           </div>
           <div class="map-stage">
-            <div id="clinicMap" class="clinic-map home-clinic-map" data-lazy-map="1" data-pin-icon="{{ url_for('static', filename='img/map-pin-chibi.png') }}" data-hospital-icon="{{ url_for('static', filename='img/pet-hospital-chibi.png') }}" role="application"
+            <div id="clinicMap" class="clinic-map home-clinic-map" data-lazy-map="1" data-pin-icon="{{ url_for('static', filename='img/map-pin-chibi.png') }}" data-hospital-icon="{{ url_for('static', filename='img/icon-pet-hospital.png') }}" data-cat-icon="{{ url_for('static', filename='img/icon-cat-pin.png') }}" data-dog-icon="{{ url_for('static', filename='img/icon-dog-pin.png') }}" data-emergency-icon="{{ url_for('static', filename='img/icon-emergency-pin.png') }}" data-grooming-icon="{{ url_for('static', filename='img/icon-grooming.png') }}" data-vaccination-icon="{{ url_for('static', filename='img/icon-vaccination.png') }}" role="application"
                  aria-label="Map of clinic listings in Islamabad and Rawalpindi"></div>
             <div class="map-count-pill" id="mapCountPill" role="status" hidden></div>
           </div>

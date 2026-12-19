@@ -20,6 +20,33 @@
   var fullMapLink = $('fullMapLink');
   var fullMapBase = fullMapLink ? fullMapLink.getAttribute('href') : null;
   var activeFilters = new Set();
+  var selectedSpecies = '';
+  function pinIconFor(c) {
+    if (!mapEl) return '';
+    if (c.emergency_24_7 && mapEl.dataset.emergencyIcon) return mapEl.dataset.emergencyIcon;
+    if (selectedSpecies === 'cat' && mapEl.dataset.catIcon) return mapEl.dataset.catIcon;
+    if (selectedSpecies === 'dog' && mapEl.dataset.dogIcon) return mapEl.dataset.dogIcon;
+    return mapEl.dataset.pinIcon || '';
+  }
+  function refreshPinIcons() {
+    clinics.forEach(function (c) {
+      var marker = markers[c.slug];
+      if (!marker) return;
+      var img = marker.getElement().querySelector('.clinic-pin-img');
+      if (img) img.src = pinIconFor(c);
+    });
+  }
+  document.querySelectorAll('[data-species]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      selectedSpecies = btn.dataset.species;
+      document.querySelectorAll('[data-species]').forEach(function (b) {
+        var on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      refreshPinIcons();
+    });
+  });
 
   var clinics = [];
   var areas = [];
@@ -608,6 +635,20 @@
       art.className = 'clinic-popup-hospital';
       node.appendChild(art);
     }
+    var badgeRow = document.createElement('div');
+    badgeRow.className = 'clinic-popup-badges';
+    [['grooming', 'Grooming'], ['vaccination', 'Vaccination']].forEach(function (pair) {
+      var icon = mapEl && mapEl.dataset[pair[0] + 'Icon'];
+      var has = (c.services || []).some(function (s) {
+        return String(s).toLowerCase().indexOf(pair[0]) !== -1;
+      });
+      if (icon && has) {
+        var badge = document.createElement('img');
+        badge.src = icon; badge.alt = pair[1]; badge.title = pair[1];
+        badgeRow.appendChild(badge);
+      }
+    });
+    if (badgeRow.children.length) node.appendChild(badgeRow);
     var title = document.createElement('strong');
     title.textContent = c.name;
     node.appendChild(title);
@@ -687,12 +728,12 @@
   /* Vet-centre pin: paw print inside a teal teardrop with a small
      medical-cross badge, so clinics read as animal hospitals at a
      glance instead of plain map dots. */
-  function clinicPinElement(name) {
+  function clinicPinElement(name, clinic) {
     var el = document.createElement('button');
     el.type = 'button';
     el.className = 'clinic-pin';
     el.setAttribute('aria-label', name);
-    var pinIcon = mapEl && mapEl.dataset.pinIcon;
+    var pinIcon = clinic ? pinIconFor(clinic) : (mapEl && mapEl.dataset.pinIcon);
     if (pinIcon) {
       var img = document.createElement('img');
       img.src = pinIcon;
@@ -727,7 +768,7 @@
             card.classList.remove('is-selected');
           });
         });
-        markers[c.slug] = new maplibregl.Marker({ element: clinicPinElement(c.name), anchor: 'bottom' })
+        markers[c.slug] = new maplibregl.Marker({ element: clinicPinElement(c.name, c), anchor: 'bottom' })
           .setLngLat([c.lng, c.lat])
           .setPopup(popup)
           .addTo(map);
