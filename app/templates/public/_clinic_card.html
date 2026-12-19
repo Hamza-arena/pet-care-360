@@ -4,6 +4,7 @@
          data-name="{{ c.name|lower }}" data-area="{{ c.area|lower }}" data-city="{{ c.city|lower }}"
          data-services="{{ c.services|join(',')|lower }}"
          data-emergency="{{ '1' if c.emergency_24_7 else '0' }}"
+         data-species="{{ c.species_served or 'both' }}"
          data-open-hour="{{ c.open_hour if c.open_hour is not none else '' }}" data-close-hour="{{ c.close_hour if c.close_hour is not none else '' }}"
          data-lat="{{ c.lat }}" data-lng="{{ c.lng }}">
   <div class="d-flex justify-content-between align-items-start gap-2">
@@ -18,6 +19,7 @@
   </p>
   <p class="small mb-2">
     <i class="bi bi-clock me-1" aria-hidden="true"></i>{{ c.hours_label }}
+    {% if c.species_served == 'cats' %}<span class="badge-soft tone-success ms-1">Cats</span>{% elif c.species_served == 'dogs' %}<span class="badge-soft tone-success ms-1">Dogs</span>{% else %}<span class="badge-soft tone-success ms-1">Cats + Dogs</span>{% endif %}
     {% if c.emergency_24_7 %}<span class="badge-soft tone-danger ms-1">24/7 Emergency</span>{% endif %}
     <span class="badge-soft tone-success ms-1" data-open-badge hidden>Open now</span>
   </p>

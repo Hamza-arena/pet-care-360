@@ -26,6 +26,8 @@
     if (c.emergency_24_7 && mapEl.dataset.emergencyIcon) return mapEl.dataset.emergencyIcon;
     if (selectedSpecies === 'cat' && mapEl.dataset.catIcon) return mapEl.dataset.catIcon;
     if (selectedSpecies === 'dog' && mapEl.dataset.dogIcon) return mapEl.dataset.dogIcon;
+    if (c.species_served === 'cats' && mapEl.dataset.catIcon) return mapEl.dataset.catIcon;
+    if (c.species_served === 'dogs' && mapEl.dataset.dogIcon) return mapEl.dataset.dogIcon;
     return mapEl.dataset.pinIcon || '';
   }
   function refreshPinIcons() {
@@ -45,6 +47,7 @@
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
       refreshPinIcons();
+      if (typeof applyFilters === 'function') applyFilters();
     });
   });
 
@@ -107,6 +110,11 @@
     if (q && !ignoreSearch) {
       var haystack = [card.dataset.name, card.dataset.area, card.dataset.city].join(' ');
       if (haystack.indexOf(q) === -1) return false;
+    }
+    if (selectedSpecies) {
+      var served = card.dataset.species || 'both';
+      var want = selectedSpecies === 'cat' ? 'cats' : 'dogs';
+      if (served !== 'both' && served !== want) return false;
     }
     var services = card.dataset.services || '';
     for (var key of activeFilters) {

@@ -1203,6 +1203,8 @@ def settings():
         clinic.invoice_prefix = (form.invoice_prefix.data.strip() or 'INV-').upper()
         clinic.appointment_slot_length = form.appointment_slot_length.data or 30
         clinic.cancellation_notice_hours = int(form.cancellation_notice_hours.data or 0)
+        clinic.species_served = form.species_served.data or 'both'
+        clinic.emergency_24_7 = bool(form.emergency_24_7.data)
         clinic.latitude = form.latitude.data
         clinic.longitude = form.longitude.data
         clinic.working_hours_start = form.working_hours_start.data

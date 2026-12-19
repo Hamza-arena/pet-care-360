@@ -86,6 +86,17 @@
                 {{ form.longitude(class="form-control" + (" is-invalid" if form.longitude.errors else ""), step="any", placeholder="e.g. 73.0550") }}
                 {% for err in form.longitude.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
               </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold">{{ form.species_served.label.text }}</label>
+                  {{ form.species_served(class="form-select") }}
+                  <div class="form-text">Map par category: Cat, Dog ya dono. Filter aur pin isi se banta hai.</div>
+                </div>
+                <div class="col-md-6 d-flex align-items-end">
+                  <div class="form-check form-switch mb-2">
+                    {{ form.emergency_24_7(class="form-check-input") }}
+                    <label class="form-check-label fw-semibold">{{ form.emergency_24_7.label.text }}</label>
+                  </div>
+                </div>
 
               <div class="col-12"><hr class="my-3 text-muted opacity-25"></div>
 

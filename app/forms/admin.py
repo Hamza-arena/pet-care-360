@@ -107,6 +107,10 @@ class ClinicSettingsForm(FlaskForm):
     invoice_prefix = StringField('Invoice Prefix', validators=[DataRequired(), Length(max=15)], default='INV-')
     appointment_slot_length = IntegerField('Default Appointment Slot (Minutes)', validators=[DataRequired(), NumberRange(min=5, max=180)], default=30)
     cancellation_notice_hours = IntegerField('Minimum Cancellation Notice (Hours)', validators=[Optional(), NumberRange(min=0, max=168)], default=0)
+    species_served = SelectField('Map Category — Pets Served', choices=[
+        ('both', 'Cats + Dogs (both)'), ('cats', 'Cats only'),
+        ('dogs', 'Dogs only')], default='both')
+    emergency_24_7 = BooleanField('24/7 Emergency Clinic (map par coral pin)')
     latitude = FloatField('Map Latitude', validators=[Optional(), NumberRange(min=-90, max=90, message='Latitude must be between -90 and 90.')])
     longitude = FloatField('Map Longitude', validators=[Optional(), NumberRange(min=-180, max=180, message='Longitude must be between -180 and 180.')])
     working_hours_start = TimeField('Clinic Opening Time', validators=[Optional()])

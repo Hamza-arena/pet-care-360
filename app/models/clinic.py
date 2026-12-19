@@ -41,6 +41,11 @@ class Clinic(SoftDeleteMixin, TimestampMixin, db.Model):
     # picker or `flask geocode-clinics`); never fake a pin.
     latitude = db.Column(db.Float, nullable=True, index=True)
     longitude = db.Column(db.Float, nullable=True, index=True)
+    # Map categories: which pets this clinic serves on Find a Clinic,
+    # and whether it is a 24/7 emergency clinic. Used by the public
+    # map filters/pins and the /api/map/clinics feed for other sites.
+    species_served = db.Column(db.String(10), default='both', nullable=False)
+    emergency_24_7 = db.Column(db.Boolean, default=False, nullable=False)
     allow_admin_as_doctor = db.Column(db.Boolean, default=False, nullable=False)
     strict_schedule_mode = db.Column(db.Boolean, default=False, nullable=False)
 
@@ -51,6 +56,13 @@ class Clinic(SoftDeleteMixin, TimestampMixin, db.Model):
     subscription_ends_at = db.Column(db.DateTime, nullable=True)
     max_pets = db.Column(db.Integer, nullable=True, default=None)
     max_users = db.Column(db.Integer, nullable=True, default=None)
+
+    @validates('species_served')
+    def _validate_species(self, key, value):
+        value = (value or 'both').lower()
+        if value not in ('cats', 'dogs', 'both'):
+            raise ValueError('species_served must be cats, dogs or both.')
+        return value
 
     @validates('latitude')
     def _validate_latitude(self, key, value):

@@ -242,7 +242,8 @@ def _real_clinic_listings():
             "hours_label": hours_label,
             "open_hour": open_hour,
             "close_hour": close_hour,
-            "emergency_24_7": False,
+            "emergency_24_7": bool(clinic.emergency_24_7),
+            "species_served": clinic.species_served or "both",
             "services": sorted(services_by_clinic.get(clinic.id, [])),
             "bookable": True,
             "badge": "Bookable clinic",
@@ -330,6 +331,8 @@ def map_clinics_feed():
             'open_hour': listing['open_hour'],
             'close_hour': listing['close_hour'],
             'bookable': True,
+            'species_served': listing.get('species_served', 'both'),
+            'emergency_24_7': bool(listing.get('emergency_24_7')),
             'profile_url': url_for(
                 'dashboard.clinic_profile', slug=listing['slug'], _external=True),
             'booking_url': url_for(
