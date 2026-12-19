@@ -125,7 +125,7 @@
           </form>
         </div>
         {% elif appointment.status in ['Scheduled', 'Waiting', 'Checked-In'] %}
-        <div class="border rounded-3 p-3 d-flex flex-wrap justify-content-between align-items-center gap-2" style="background-color: #F4FAF5;">
+        <div class="border rounded-3 p-3 d-flex flex-wrap justify-content-between align-items-center gap-2" style="background-color: #EEF7F4;">
           <div class="small text-muted">Need to change your visit time or cancel?</div>
           <div class="d-flex gap-2">
             <a href="{{ url_for('appointments.reschedule_choice', id=appointment.id) }}" class="btn btn-sm btn-primary">
@@ -205,8 +205,8 @@
   <div class="modal-dialog modal-dialog-centered">
     <form method="POST" action="{{ url_for('appointments.cancel', id=appointment.id) }}" class="modal-content border-0 rounded-4 shadow">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="modal-header border-bottom" style="background-color: #F4FAF5;">
-        <h5 class="modal-title fw-bold" id="cancelAptTitle" style="color: #145C3D;">
+      <div class="modal-header border-bottom" style="background-color: #EEF7F4;">
+        <h5 class="modal-title fw-bold" id="cancelAptTitle" style="color: #0B6B5C;">
           <i class="bi bi-calendar-x me-2"></i>Confirm Appointment Cancellation
         </h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>

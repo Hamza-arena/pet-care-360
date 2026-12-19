@@ -267,7 +267,7 @@
       latInput.value = lat.toFixed(6);
       lngInput.value = lng.toFixed(6);
       if (!marker) {
-        marker = new maplibregl.Marker({ color: '#145C3D', draggable: true })
+        marker = new maplibregl.Marker({ color: '#0B6B5C', draggable: true })
           .setLngLat([lng, lat]).addTo(map);
         marker.on('dragend', function () {
           var pos = marker.getLngLat();

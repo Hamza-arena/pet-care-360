@@ -11,7 +11,7 @@
       </a>
     {% endcall %}
 
-    <div class="alert alert-success border mb-4" style="background-color: #EAF5EE; border-color: #BCE0CC; color: #145C3D;">
+    <div class="alert alert-success border mb-4" style="background-color: #EEF7F4; border-color: #DCE9E5; color: #0B6B5C;">
       <div class="d-flex align-items-start gap-2">
         <i class="bi bi-info-circle-fill fs-5"></i>
         <div>
@@ -28,7 +28,7 @@
       <!-- Option A: Another Available Doctor -->
       <div class="col-lg-6">
         <div class="card h-100 border-success-subtle">
-          <div class="card-header fw-bold" style="background-color: #F4FAF5; color: #145C3D;">
+          <div class="card-header fw-bold" style="background-color: #EEF7F4; color: #0B6B5C;">
             <i class="bi bi-person-check me-2"></i>Option 1: Choose Another Available Doctor ({{ alternatives.date_label }})
           </div>
           <div class="card-body">
@@ -69,7 +69,7 @@
       <div class="col-lg-6 d-flex flex-column gap-4">
         {% if alternatives.same_day_slots %}
         <div class="card border-success-subtle">
-          <div class="card-header fw-bold" style="background-color: #F4FAF5; color: #145C3D;">
+          <div class="card-header fw-bold" style="background-color: #EEF7F4; color: #0B6B5C;">
             <i class="bi bi-clock me-2"></i>Option 2: Keep {{ alternatives.doctor_name }} — Another Time Today
           </div>
           <div class="card-body d-flex flex-wrap gap-2">
@@ -88,7 +88,7 @@
         {% endif %}
 
         <div class="card border-success-subtle flex-grow-1">
-          <div class="card-header fw-bold" style="background-color: #F4FAF5; color: #145C3D;">
+          <div class="card-header fw-bold" style="background-color: #EEF7F4; color: #0B6B5C;">
             <i class="bi bi-calendar-event me-2"></i>Option 3: Keep {{ alternatives.doctor_name }} — Next Available Dates
           </div>
           <div class="card-body">

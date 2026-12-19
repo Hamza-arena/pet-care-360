@@ -25,7 +25,7 @@
   </div>
   <div class="clinic-card-actions">
     {% if c.bookable %}
-    <a class="btn btn-forest btn-sm" href="{{ c.book_url or url_for('appointments.create') }}">
+    <a class="btn btn-book-coral btn-sm" href="{{ c.book_url or url_for('appointments.create') }}">
       <i class="bi bi-calendar2-check me-1" aria-hidden="true"></i>Book
     </a>
     {% endif %}

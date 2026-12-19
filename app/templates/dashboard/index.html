@@ -307,6 +307,12 @@
     return n;
   }
   function badge(text, tone) { return el('span', 'badge-soft tone-' + tone, text); }
+  function statusTone(status) {
+    if (['Requested','Scheduled','Pending','Waiting','Issued'].includes(status)) return 'warning';
+    if (['Confirmed','Checked-In','Called','In-Consultation','In Progress','In-Progress','Serving','Completed'].includes(status)) return 'success';
+    if (['Cancelled','No-Show'].includes(status)) return 'neutral';
+    return 'neutral';
+  }
   function fact(label, value) {
     var row = el('div', 'd-flex justify-content-between gap-3 py-1 border-bottom');
     row.appendChild(el('span', 'cell-sub', label));
@@ -397,7 +403,7 @@
         var top = el('div', 'd-flex justify-content-between gap-2');
         top.appendChild(el('span', 'fw-semibold',
           (a.token ? a.token + ' · ' : '') + a.time + ' — ' + a.pet));
-        top.appendChild(badge(a.status, 'neutral'));
+        top.appendChild(badge(a.status, statusTone(a.status)));
         row.appendChild(top);
         row.appendChild(el('div', 'cell-sub',
           [a.owner, a.type].filter(Boolean).join(' · ')));

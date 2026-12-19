@@ -1,24 +1,24 @@
 /* PetCare360 design system. Bootstrap 5.3.2 stays; we override its variables. */
 :root{
-  --pc-primary:#218C5A; --pc-primary-hover:#145C3D;
-  --pc-primary-50:#F4FAF5; --pc-primary-100:#EAF5EE;
-  --pc-ink:#26332C; --pc-ink-2:#34433B; --pc-muted:#66756B;
-  --pc-line:#DCE8E1; --pc-bg:#F7FAF8; --pc-surface:#FFFFFF;
+  --pc-primary:#0B6B5C; --pc-primary-hover:#12332F;
+  --pc-primary-50:#EEF7F4; --pc-primary-100:#EEF7F4;
+  --pc-ink:#12332F; --pc-ink-2:#34433B; --pc-muted:#3F5B56;
+  --pc-line:#DCE9E5; --pc-bg:#F7FAF8; --pc-surface:#FFFFFF;
   --pc-radius:14px; --pc-radius-sm:10px;
   --pc-gutter:clamp(1rem,2.5vw,2rem);
-  --pc-shadow-sm:0 1px 2px rgba(20,92,61,.05),0 1px 3px rgba(20,92,61,.04);
-  --pc-shadow-md:0 10px 30px rgba(20,92,61,.10);
+  --pc-shadow-sm:0 1px 2px rgba(18,51,47,.05),0 1px 3px rgba(18,51,47,.04);
+  --pc-shadow-md:0 10px 30px rgba(18,51,47,.10);
 
-  --sidebar-width:264px; --sidebar-bg:#0F2E20; --sidebar-text:#B5C9BE;
-  --sidebar-hover-bg:rgba(255,255,255,.07); --sidebar-active:#7CE0AE;
+  --sidebar-width:264px; --sidebar-bg:#12332F; --sidebar-text:#B5C9BE;
+  --sidebar-hover-bg:rgba(255,255,255,.07); --sidebar-active:#8FD3C2;
   /* legacy names still referenced by old templates */
   --primary-color:var(--pc-primary); --primary-hover:var(--pc-primary-hover); --primary-light:var(--pc-primary-50);
   --text-primary:var(--pc-ink); --text-secondary:var(--pc-muted);
-  --forest-deep:#145C3D; --green-primary:#218C5A; --sage-soft:#EAF5EE; --cream-warm:#F4FAF5;
+  --forest-deep:#12332F; --green-primary:#0B6B5C; --sage-soft:#EEF7F4; --cream-warm:#EEF7F4;
 
   /* Bootstrap bridge */
-  --bs-primary:#218C5A; --bs-primary-rgb:33,140,90;
-  --bs-primary-bg-subtle:#EAF5EE; --bs-primary-border-subtle:#BCE0CC; --bs-primary-text-emphasis:#145C3D;
+  --bs-primary:#0B6B5C; --bs-primary-rgb:33,140,90;
+  --bs-primary-bg-subtle:#EEF7F4; --bs-primary-border-subtle:#DCE9E5; --bs-primary-text-emphasis:#12332F;
   --bs-link-color-rgb:20,92,61; --bs-link-hover-color-rgb:15,71,47;
   --bs-body-bg:var(--pc-bg); --bs-border-color:var(--pc-line);
   --bs-border-radius:10px; --bs-border-radius-lg:14px;
@@ -26,7 +26,7 @@
 }
 
 /* semantic tones: used by badges, avatars, stat icons, toasts */
-.tone-primary{--t-bg:#EAF5EE;--t-fg:#145C3D}
+.tone-primary{--t-bg:#EEF7F4;--t-fg:#12332F}
 .tone-success{--t-bg:#d1fae5;--t-fg:#047857}
 .tone-warning{--t-bg:#fef3c7;--t-fg:#b45309}
 .tone-danger {--t-bg:#fee2e2;--t-fg:#b91c1c}
@@ -50,7 +50,7 @@ a{text-underline-offset:2px}
 #sidebar .brand{padding:1.1rem 1.25rem;display:flex;align-items:center;gap:.75rem;color:#fff;text-decoration:none;
   font-weight:700;font-size:1.1rem;border-bottom:1px solid rgba(255,255,255,.07)}
 .brand-mark{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;color:#fff;font-size:1.15rem;
-  background:linear-gradient(135deg,#218C5A,#145C3D);box-shadow:0 6px 16px rgba(20,92,61,.35)}
+  background:linear-gradient(135deg,#0B6B5C,#12332F);box-shadow:0 6px 16px rgba(18,51,47,.35)}
 .brand-sub{font-size:.7rem;color:#64748b}
 #sidebar .nav-header{padding:1.1rem 1.5rem .4rem;font-size:.68rem;font-weight:600;letter-spacing:.09em;
   text-transform:uppercase;color:#64748b}
@@ -66,7 +66,7 @@ a{text-underline-offset:2px}
 #sidebar .nav-link:hover{color:#fff;background:var(--sidebar-hover-bg)}
 #sidebar .nav-link.active{color:var(--sidebar-active);background:rgba(33,140,90,.22)}
 #sidebar .nav-link.active::before{content:"";position:absolute;left:-.75rem;top:22%;bottom:22%;width:3px;
-  border-radius:0 3px 3px 0;background:#7CE0AE}
+  border-radius:0 3px 3px 0;background:#8FD3C2}
 
 #content{margin-left:var(--sidebar-width);padding:0 var(--pc-gutter) 2rem;min-height:100vh}
 .topbar{position:sticky;top:0;z-index:1030;display:flex;justify-content:space-between;align-items:center;gap:1rem;

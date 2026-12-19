@@ -49,3 +49,45 @@ def test_logo_and_theme_assets_exist(app):
     with open(os.path.join(static, 'js/theme.js')) as fh:
         js = fh.read()
     assert 'localStorage' in js and 'data-bs-theme' in js
+
+
+def test_teal_coral_theme_tokens_and_coral_discipline(app, client):
+    with open(os.path.join(app.static_folder, 'css/theme.css')) as fh:
+        css = fh.read()
+    for token in ('--brand-ink:#12332F', '--brand-teal:#0B6B5C',
+                  '--brand-mint:#EEF7F4', '--brand-line:#DCE9E5',
+                  '--brand-coral:#F26B4E', '--brand-muted:#3F5B56',
+                  '--brand-error:#B3261E'):
+        assert token in css
+    # Coral is a filled booking action with ink text, never white text.
+    assert '.btn-book-coral' in css
+    assert 'background-color:var(--brand-coral);border-color:var(--brand-coral);color:var(--brand-ink)' in css
+    assert '.clinic-marker-selected svg path{fill:var(--brand-coral)!important}' in css
+    with open(os.path.join(app.static_folder, 'js/find-clinic.js')) as fh:
+        js = fh.read()
+    assert "color: '#0B6B5C'" in js  # ordinary markers are teal
+    assert 'clinic-marker-selected' in js
+    for path in ('/find-a-clinic', '/clinics/demo-greenpaws-f7'):
+        resp = client.get(path)
+        assert resp.status_code == 200, path
+        assert 'btn-book-coral' in resp.get_data(as_text=True), path
+
+
+def test_status_badge_colours_keep_labels(app):
+    with app.test_request_context():
+        from flask import render_template_string
+        html = render_template_string(
+            '{% from "macros/ui.html" import status_badge %}'
+            '{{ status_badge("Requested") }}{{ status_badge("Scheduled") }}'
+            '{{ status_badge("Confirmed") }}{{ status_badge("Checked-In") }}'
+            '{{ status_badge("In-Consultation") }}{{ status_badge("Completed") }}'
+            '{{ status_badge("Cancelled") }}{{ status_badge("No-Show") }}'
+        )
+    assert 'tone-warning">Requested' in html
+    assert 'tone-warning">Scheduled' in html
+    assert 'tone-success">Confirmed' in html
+    assert 'tone-success">Checked-In' in html
+    assert 'tone-success">In-Consultation' in html
+    assert 'tone-success">Completed' in html
+    assert 'tone-neutral">Cancelled' in html
+    assert 'tone-neutral">No-Show' in html

@@ -176,8 +176,29 @@
           node.querySelector('span').textContent = c.area + ', ' + c.city + ' · ' + c.hours_label;
           var link = node.querySelector('a');
           link.href = '/clinics/' + c.slug;
+          document.querySelectorAll('.clinic-card.is-selected').forEach(function (card) {
+            card.classList.remove('is-selected');
+          });
+          document.querySelectorAll('.clinic-marker-selected').forEach(function (markerEl) {
+            markerEl.classList.remove('clinic-marker-selected');
+          });
+          var marker = markers[c.slug];
+          if (marker) marker.getElement().classList.add('clinic-marker-selected');
+          cards.forEach(function (card) {
+            var title = card.querySelector('.clinic-card-title');
+            if (title && title.getAttribute('href').split('/').pop() === c.slug) {
+              card.classList.add('is-selected');
+            }
+          });
         });
-        markers[c.slug] = new maplibregl.Marker({ color: '#145C3D' })
+        popup.on('close', function () {
+          var marker = markers[c.slug];
+          if (marker) marker.getElement().classList.remove('clinic-marker-selected');
+          document.querySelectorAll('.clinic-card.is-selected').forEach(function (card) {
+            card.classList.remove('is-selected');
+          });
+        });
+        markers[c.slug] = new maplibregl.Marker({ color: '#0B6B5C' })
           .setLngLat([c.lng, c.lat])
           .setPopup(popup)
           .addTo(map);

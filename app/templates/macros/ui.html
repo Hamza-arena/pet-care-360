@@ -23,12 +23,13 @@
 
 {% macro status_badge(status) %}
 {% set tones = {
-  'Scheduled':'info','Confirmed':'info','Issued':'info','Checked-In':'info','Called':'info',
-  'Waiting':'warning','Pending':'warning','Partially-Paid':'warning','Low Stock':'warning','Sample-Collected':'warning','Urgent':'warning',
-  'In Progress':'purple','In-Progress':'purple','In-Consultation':'purple','Serving':'purple',
-  'Completed':'success','Paid':'success','Active':'success','Billed':'success','Received':'success','Available':'success','Routine':'success',
-  'Unpaid':'danger','Overdue':'danger','No-Show':'danger','Expired':'danger','STAT':'danger','Deceased':'danger',
-  'Draft':'neutral','Cancelled':'neutral','Void':'neutral','Inactive':'neutral'
+  'Requested':'warning','Scheduled':'warning','Pending':'warning','Waiting':'warning','Issued':'warning',
+  'Partially-Paid':'warning','Low Stock':'warning','Sample-Collected':'warning','Urgent':'warning',
+  'Confirmed':'success','Checked-In':'success','Called':'success','In Progress':'success','In-Progress':'success',
+  'In-Consultation':'success','Serving':'success','Completed':'success','Paid':'success','Active':'success',
+  'Billed':'success','Received':'success','Available':'success','Routine':'success',
+  'Unpaid':'danger','Overdue':'danger','Expired':'danger','STAT':'danger','Deceased':'danger',
+  'Draft':'neutral','Cancelled':'neutral','No-Show':'neutral','Void':'neutral','Inactive':'neutral'
 } %}
 <span class="badge-soft tone-{{ tones.get(status, 'neutral') }}">{{ status or '-' }}</span>
 {% endmacro %}

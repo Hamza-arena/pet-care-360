@@ -4,20 +4,20 @@
    ========================================================================== */
 
 :root {
-  --pc-forest: #145C3D;
-  --pc-green: #218C5A;
-  --pc-green-dark: #104930;
-  --pc-soft-green: #EAF5EE;
-  --pc-mint: #F4FAF5;
+  --pc-forest: #12332F;
+  --pc-green: #0B6B5C;
+  --pc-green-dark: #084F44;
+  --pc-soft-green: #EEF7F4;
+  --pc-mint: #EEF7F4;
   --pc-white: #FFFFFF;
-  --pc-text: #26332C;
-  --pc-text-muted: #66756B;
-  --pc-border: #DCE8E1;
+  --pc-text: #12332F;
+  --pc-text-muted: #3F5B56;
+  --pc-border: #DCE9E5;
   --pc-radius-lg: 20px;
   --pc-radius-md: 14px;
   --pc-radius-sm: 10px;
-  --pc-shadow-card: 0 4px 20px rgba(20, 92, 61, 0.06);
-  --pc-shadow-hover: 0 14px 34px rgba(20, 92, 61, 0.12);
+  --pc-shadow-card: 0 4px 20px rgba(18, 51, 47, 0.06);
+  --pc-shadow-hover: 0 14px 34px rgba(18, 51, 47, 0.12);
 }
 
 .landing-body {
@@ -36,7 +36,7 @@
 /* ---------- Top Utility Bar & Public Navbar ---------- */
 .public-topbar {
   background-color: var(--pc-forest);
-  color: #EAF5EE;
+  color: #EEF7F4;
   font-size: 0.8125rem;
   padding: 0.45rem 0;
 }
@@ -61,7 +61,7 @@
 }
 
 .public-navbar.scrolled {
-  box-shadow: 0 6px 24px rgba(20, 92, 61, 0.08);
+  box-shadow: 0 6px 24px rgba(18, 51, 47, 0.08);
 }
 
 .public-brand {
@@ -167,7 +167,7 @@
   border-color: var(--pc-green-dark);
   color: var(--pc-white);
   transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(20, 92, 61, 0.22);
+  box-shadow: 0 6px 18px rgba(18, 51, 47, 0.22);
 }
 
 .btn-mint-outline {
@@ -676,8 +676,8 @@
 .door-steps{padding-left:1.2rem;color:var(--pc-text-muted);display:grid;gap:.55rem;margin:1rem 0 1.5rem}
 .door-points{list-style:none;padding:0;display:grid;gap:.55rem;margin:1rem 0 1.5rem;color:var(--pc-text)}
 .door-points i{color:var(--pc-green);margin-right:.5rem}
-.demo-notice{display:inline-flex;gap:.25rem;align-items:flex-start;background:#FFFBEB;border:1px solid #FDE68A;
-  color:#92400E;border-radius:10px;padding:.55rem .8rem;font-size:.85rem;font-weight:500}
+.demo-notice{display:inline-flex;gap:.25rem;align-items:flex-start;background:#FEF3C7;border:1px solid #F59E0B;
+  color:#7C4A03;border-radius:10px;padding:.55rem .8rem;font-size:.85rem;font-weight:500}
 
 /* Clinic cards + discovery */
 .clinic-card{background:#fff;border:1px solid var(--pc-border);border-radius:var(--pc-radius-lg);
@@ -704,7 +704,7 @@
 .product-preview{background:#fff;border:1px solid var(--pc-border);border-radius:var(--pc-radius-lg);
   box-shadow:var(--pc-shadow-hover);overflow:hidden}
 .product-preview-bar{display:flex;align-items:center;gap:.4rem;padding:.7rem 1rem;border-bottom:1px solid var(--pc-border);background:var(--pc-mint)}
-.preview-dot{width:10px;height:10px;border-radius:50%;background:#C7DCD0}
+.preview-dot{width:10px;height:10px;border-radius:50%;background:#DCE9E5}
 .product-preview-body{padding:1.25rem;display:grid;grid-template-columns:repeat(3,1fr);gap:.9rem}
 .preview-stat{border:1px solid var(--pc-border);border-radius:var(--pc-radius-md);padding:.9rem;background:#fff}
 .preview-stat span{display:block;font-size:.75rem;font-weight:600;color:var(--pc-text-muted);text-transform:uppercase;letter-spacing:.05em}

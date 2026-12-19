@@ -32,7 +32,7 @@
           <div class="card-body p-4">
             <h2 class="h5 fw-bold mb-3">Appointment chahiye?</h2>
             {% if clinic.bookable %}
-            <a class="btn btn-forest btn-lg w-100 mb-2" href="{{ url_for('appointments.create') }}">
+            <a class="btn btn-book-coral btn-lg w-100 mb-2" href="{{ url_for('appointments.create') }}">
               <i class="bi bi-calendar2-check me-2" aria-hidden="true"></i>Book Appointment
             </a>
             {% else %}
