@@ -60,7 +60,7 @@ def _login(client, email):
 
 def test_public_auth_and_saas_ui(client, ui_users):
     for path, marker in [
-        ("/auth/login", b"auth-card"),
+        ("/auth/login", b"login-split"),
         ("/auth/register", b"auth-card"),
     ]:
         resp = client.get(path)
