@@ -33,7 +33,9 @@ from app.models import (
     Role,
     User,
     UserRole,
+    DewormingRecord,
     VaccinationRecord,
+    VaccinationReminder,
     log_activity,
 )
 from app.public_demo import AREAS, DEMO_CLINICS, DEMO_NOTICE, demo_clinic_by_slug, slugify
@@ -923,8 +925,31 @@ def _render_authenticated_dashboard():
             .all()
         ) if upcoming_appointments else []
 
+        # Vaccine/deworming due soon (<=30d) or overdue for my pets.
+        horizon = today + timedelta(days=30)
+        due_items = []
+        if pet_ids:
+            for rem in (VaccinationReminder.query
+                        .filter(VaccinationReminder.pet_id.in_(pet_ids),
+                                VaccinationReminder.status == 'Pending',
+                                VaccinationReminder.reminder_date <= horizon)
+                        .order_by(VaccinationReminder.reminder_date).all()):
+                due_items.append({'pet': rem.pet, 'label': rem.vaccine.name,
+                                  'due': rem.reminder_date,
+                                  'overdue_days': (today - rem.reminder_date).days})
+            for rec in (DewormingRecord.query_active()
+                        .filter(DewormingRecord.pet_id.in_(pet_ids),
+                                DewormingRecord.next_due_date.isnot(None),
+                                DewormingRecord.next_due_date <= horizon)
+                        .order_by(DewormingRecord.next_due_date).all()):
+                due_items.append({'pet': rec.pet, 'label': 'Deworming',
+                                  'due': rec.next_due_date,
+                                  'overdue_days': (today - rec.next_due_date).days})
+            due_items.sort(key=lambda r: r['due'])
+
         return render_template(
             'dashboard/user_portal.html',
+            due_items=due_items,
             owner=owner,
             pets=pets,
             upcoming_appointments=upcoming_appointments,

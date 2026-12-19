@@ -864,4 +864,27 @@
       revealObs.observe(el);
     });
   }
+
+  /* Urdu-script toggle for owner-facing headings (Roman Urdu default).
+     Choice saved locally; dir flips to rtl for translated headings. */
+  var urduBtn = $('urduToggle');
+  if (urduBtn) {
+    var applyLang = function (ur) {
+      document.querySelectorAll('[data-i18n-ur]').forEach(function (el) {
+        if (!el.dataset.i18nEn) el.dataset.i18nEn = el.textContent;
+        el.textContent = ur ? el.dataset.i18nUr : el.dataset.i18nEn;
+        el.setAttribute('dir', ur ? 'rtl' : 'ltr');
+        el.setAttribute('lang', ur ? 'ur' : 'en');
+      });
+      urduBtn.textContent = ur ? 'Roman Urdu mein dekhein' : '\u0627\u0631\u062f\u0648 \u0645\u06cc\u06ba \u062f\u06cc\u06a9\u06be\u06cc\u06ba';
+      urduBtn.setAttribute('aria-pressed', ur ? 'true' : 'false');
+      try { localStorage.setItem('pc360-lang', ur ? 'ur' : 'roman'); } catch (e) {}
+    };
+    var saved = null;
+    try { saved = localStorage.getItem('pc360-lang'); } catch (e) {}
+    if (saved === 'ur') applyLang(true);
+    urduBtn.addEventListener('click', function () {
+      applyLang(urduBtn.getAttribute('aria-pressed') !== 'true');
+    });
+  }
 })();

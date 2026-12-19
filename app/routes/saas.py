@@ -347,3 +347,45 @@ def superadmin_toggle_status(id):
     db.session.commit()
     flash(f"Clinic '{clinic.name}' status updated to {clinic.subscription_status}.", 'info')
     return redirect(url_for('saas.superadmin_clinics'))
+
+
+@saas_bp.route('/admin/claim-requests')
+@login_required
+@admin_required
+def claim_requests_inbox():
+    """Admin inbox for claim-your-clinic leads (from audit log).
+
+    Each lead can be marked handled; handling is itself audit-logged
+    (CLAIM_HANDLED with entity_id = claim audit id) so nothing is lost.
+    Verification still happens manually on WhatsApp before listing.
+    """
+    from app.models.audit import AuditLog
+
+    claims = (AuditLog.query.filter_by(action='CLAIM_REQUEST')
+              .order_by(AuditLog.created_at.desc()).limit(100).all())
+    handled_ids = {
+        row.entity_id for row in
+        AuditLog.query.filter_by(action='CLAIM_HANDLED').all()
+    }
+    rows = [{'claim': c, 'handled': c.id in handled_ids} for c in claims]
+    pending = sum(1 for r in rows if not r['handled'])
+    return render_template('saas/claim_requests_inbox.html',
+                           rows=rows, pending=pending)
+
+
+@saas_bp.route('/admin/claim-requests/<int:claim_id>/handled', methods=['POST'])
+@login_required
+@admin_required
+def claim_request_handled(claim_id):
+    from app.models.audit import AuditLog
+
+    claim = AuditLog.query.filter_by(id=claim_id,
+                                     action='CLAIM_REQUEST').first()
+    if claim is None:
+        flash('Claim request not found.', 'danger')
+        return redirect(url_for('saas.claim_requests_inbox'))
+    log_activity('CLAIM_HANDLED', 'Clinic', claim.id,
+                 f'Claim lead handled: {(claim.details or "")[:200]}')
+    db.session.commit()
+    flash('Claim lead marked as handled.', 'success')
+    return redirect(url_for('saas.claim_requests_inbox'))

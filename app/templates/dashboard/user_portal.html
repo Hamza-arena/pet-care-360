@@ -27,6 +27,23 @@
 </div>
 {% endif %}
 
+
+{% if due_items %}
+<div class="alert alert-warning border mb-4" role="alert">
+  <div class="fw-bold mb-2"><i class="bi bi-shield-plus me-2"></i>Vaccine / deworming due — apne pet ki hifazat karein</div>
+  {% for item in due_items %}
+  <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 border-top pt-2 mt-2">
+    <div class="small"><strong>{{ item.pet.name }}</strong> — {{ item.label }}
+      {% if item.overdue_days > 0 %}<span class="badge-soft tone-danger ms-1">{{ item.overdue_days }} din overdue</span>
+      {% elif item.overdue_days == 0 %}<span class="badge-soft tone-warning ms-1">Aaj due hai</span>
+      {% else %}<span class="badge-soft tone-warning ms-1">{{ item.due.strftime('%d %b %Y') }} ko due</span>{% endif %}
+    </div>
+    <a href="{{ url_for('appointments.create') }}" class="btn btn-sm btn-book-coral flex-shrink-0">Appointment book karein</a>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
 <div class="row g-3 mb-4">
   <div class="col-6 col-md-3">{{ stat_tile('heart-pulse', 'My pets', pets|length, 'primary', 'Registered pets', url_for('pets.index')) }}</div>
   <div class="col-6 col-md-3">{{ stat_tile('calendar-check', 'Appointments', upcoming_appointments|length, 'info', 'Scheduled & past', url_for('appointments.index')) }}</div>

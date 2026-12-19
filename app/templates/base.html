@@ -201,6 +201,9 @@
         <a href="{{ url_for('appointments.review_requests') }}" class="nav-link {% if request.endpoint == 'appointments.review_requests' %}active{% endif %}">
           <i class="bi bi-star"></i> Review Requests
         </a>
+        <a href="{{ url_for('appointments.no_show_followups') }}" class="nav-link {% if request.endpoint == 'appointments.no_show_followups' %}active{% endif %}">
+          <i class="bi bi-calendar-x"></i> No-Show Follow-ups
+        </a>
       </div>
 
       {% set sec_ops_active = request.blueprint in ['pharmacy', 'laboratory', 'billing', 'reports'] %}

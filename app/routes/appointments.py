@@ -1035,3 +1035,36 @@ def review_requests():
         })
     return render_template('appointments/review_requests.html',
                            rows=rows, review_url=review_url)
+
+
+@appointments_bp.route('/no-show-followups')
+@login_required
+def no_show_followups():
+    """No-show follow-up worklist (last 14 days).
+
+    Assisted WhatsApp only, same pattern as recalls/reviews: one click
+    opens click-to-chat to the owner's number with a polite rebook
+    message tagged [NOSHOW]. No bulk/automated sending, no blame tone.
+    """
+    from urllib.parse import quote
+
+    since = date.today() - timedelta(days=14)
+    q = scope_pet_related_query(Appointment.query_active(), Appointment.pet_id)
+    visits = (
+        q.filter(Appointment.status == 'No-Show',
+                 Appointment.appointment_date >= since)
+        .order_by(Appointment.appointment_date.desc()).all()
+    )
+    rows = []
+    for visit in visits:
+        owner = visit.pet.owner
+        phone = ''.join(ch for ch in (owner.phone or '') if ch.isdigit())
+        msg = (f"Assalamualaikum {owner.full_name}, {visit.pet.name} ki "
+               f"appointment miss ho gayi thi. Koi baat nahi — jab waqt "
+               f"mile reply karke dobara book kar lein, hum slot rakh "
+               f"denge. [NOSHOW]")
+        rows.append({
+            'visit': visit,
+            'wa_url': f"https://wa.me/{phone}?text={quote(msg)}" if phone else None,
+        })
+    return render_template('appointments/no_show_followups.html', rows=rows)
