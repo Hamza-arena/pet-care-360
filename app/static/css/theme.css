@@ -338,7 +338,17 @@ a{color:var(--brand-teal)} a:hover{color:var(--brand-ink)}
 .clinic-card-title{color:var(--brand-ink)} .clinic-card-title:hover{color:var(--brand-teal)}
 .clinic-map{background:var(--brand-mint)}
 .maplibregl-marker.clinic-marker-selected{z-index:3}
-.maplibregl-marker.clinic-marker-selected svg path{fill:var(--brand-coral)!important}
+/* Vet-centre map pin: teal teardrop, white paw, medical-cross badge.
+   Selected clinic turns coral (booking accent), paw stays white. */
+.clinic-pin{width:38px;height:46px;cursor:pointer;background:none;border:0;padding:0}
+.clinic-pin svg{display:block;filter:drop-shadow(0 3px 5px rgba(18,51,47,.35))}
+.clinic-pin .pin-body{fill:var(--brand-teal)}
+.clinic-pin .pin-paw{fill:#FFFFFF}
+.clinic-pin .pin-badge{fill:#FFFFFF}
+.clinic-pin .pin-cross{fill:var(--brand-teal)}
+.clinic-pin:hover .pin-body{fill:var(--brand-teal-dark)}
+.maplibregl-marker.clinic-marker-selected .pin-body{fill:var(--brand-coral)}
+.maplibregl-marker.clinic-marker-selected .pin-cross{fill:var(--brand-coral)}
 
 /* Buttons: teal is the system primary; coral is the booking action only. */
 .btn-primary,.btn-forest{--bs-btn-bg:var(--brand-teal);--bs-btn-border-color:var(--brand-teal);

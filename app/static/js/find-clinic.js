@@ -675,6 +675,31 @@
       map.on('move', renderPolygon);
       map.on('resize', renderPolygon);
 
+
+  /* Vet-centre pin: paw print inside a teal teardrop with a small
+     medical-cross badge, so clinics read as animal hospitals at a
+     glance instead of plain map dots. */
+  function clinicPinElement(name) {
+    var el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'clinic-pin';
+    el.setAttribute('aria-label', name);
+    el.innerHTML =
+      '<svg width="38" height="46" viewBox="0 0 38 46" aria-hidden="true">' +
+      '<path class="pin-body" d="M19 45C19 45 3 29.5 3 17.5A16 16 0 1 1 35 17.5C35 29.5 19 45 19 45Z"/>' +
+      '<g class="pin-paw">' +
+      '<ellipse cx="19" cy="23.5" rx="5.4" ry="4.4"/>' +
+      '<ellipse cx="11.6" cy="17.6" rx="2.5" ry="3.3" transform="rotate(-18 11.6 17.6)"/>' +
+      '<ellipse cx="16.2" cy="14.6" rx="2.6" ry="3.5" transform="rotate(-6 16.2 14.6)"/>' +
+      '<ellipse cx="21.8" cy="14.6" rx="2.6" ry="3.5" transform="rotate(6 21.8 14.6)"/>' +
+      '<ellipse cx="26.4" cy="17.6" rx="2.5" ry="3.3" transform="rotate(18 26.4 17.6)"/>' +
+      '</g>' +
+      '<circle class="pin-badge" cx="29.5" cy="8.5" r="6.5"/>' +
+      '<path class="pin-cross" d="M28.2 4.8h2.6v2.4h2.4v2.6h-2.4v2.4h-2.6V9.8h-2.4V7.2h2.4Z"/>' +
+      '</svg>';
+    return el;
+  }
+
       clinics.forEach(function (c) {
         var popup = new maplibregl.Popup({ offset: 24 }).setDOMContent(popupNode(c));
         popup.on('open', function () { selectClinic(c.slug, false); });
@@ -685,7 +710,7 @@
             card.classList.remove('is-selected');
           });
         });
-        markers[c.slug] = new maplibregl.Marker({ color: '#0B6B5C' })
+        markers[c.slug] = new maplibregl.Marker({ element: clinicPinElement(c.name), anchor: 'bottom' })
           .setLngLat([c.lng, c.lat])
           .setPopup(popup)
           .addTo(map);
