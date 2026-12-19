@@ -1,8 +1,10 @@
-from datetime import date, timedelta
+import hmac
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 from flask import (
-    Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for,
+    Blueprint, abort, current_app, flash, jsonify, redirect, render_template,
+    request, url_for,
 )
 from flask_login import current_user, login_required
 from sqlalchemy import func
@@ -269,6 +271,69 @@ def find_a_clinic():
         areas=AREAS,
         demo_notice=DEMO_NOTICE,
     )
+
+
+@dashboard_bp.route('/api/map/clinics')
+@limiter.limit('60 per minute')
+def map_clinics_feed():
+    """Read-only clinic feed for the separate 3D Map project pipeline.
+
+    The two projects stay separate (own code, own databases); this feed
+    is the contract between them. Public-safe fields only — never owner,
+    patient or financial data. A valid X-Internal-Key header (matching
+    MAP_PIPELINE_API_KEY) additionally unlocks clinic email and
+    updated_at for sync reconciliation. Demo listings are NOT included:
+    only real, active clinics with coordinates.
+    """
+    configured_key = current_app.config.get('MAP_PIPELINE_API_KEY')
+    supplied_key = request.headers.get('X-Internal-Key', '')
+    internal = bool(
+        configured_key and supplied_key
+        and hmac.compare_digest(supplied_key, configured_key)
+    )
+    clinics_by_id = {
+        c.id: c for c in Clinic.query.filter(
+            Clinic.is_active.is_(True),
+            Clinic.deleted_at.is_(None),
+            Clinic.latitude.isnot(None),
+            Clinic.longitude.isnot(None),
+        ).all()
+    }
+    feed = []
+    for listing in _real_clinic_listings():
+        clinic = clinics_by_id.get(listing['clinic_id'])
+        if clinic is None:
+            continue
+        entry = {
+            'clinic_id': clinic.id,
+            'name': listing['name'],
+            'slug': listing['slug'],
+            'city': listing['city'],
+            'address': listing['address'],
+            'phone': listing['phone'],
+            'latitude': listing['lat'],
+            'longitude': listing['lng'],
+            'services': listing['services'],
+            'hours_label': listing['hours_label'],
+            'open_hour': listing['open_hour'],
+            'close_hour': listing['close_hour'],
+            'bookable': True,
+            'profile_url': url_for(
+                'dashboard.clinic_profile', slug=listing['slug'], _external=True),
+            'booking_url': url_for(
+                'appointments.create', clinic_id=clinic.id, _external=True),
+        }
+        if internal:
+            entry['email'] = clinic.email or ''
+            entry['updated_at'] = (
+                clinic.updated_at.isoformat() if clinic.updated_at else None)
+        feed.append(entry)
+    return jsonify({
+        'version': 1,
+        'generated_at': datetime.now(timezone.utc).isoformat(),
+        'count': len(feed),
+        'clinics': feed,
+    })
 
 
 @dashboard_bp.route('/clinics/<slug>')

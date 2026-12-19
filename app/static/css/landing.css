@@ -697,6 +697,28 @@
 .map-toolbar{display:flex;justify-content:space-between;align-items:center;padding:.7rem 1rem;border-bottom:1px solid var(--pc-border)}
 .clinic-map{height:560px;width:100%;background:var(--pc-soft-green)}
 .map-fallback{padding:1rem}
+/* Draw-a-search area + radius fallback (Rightmove pattern) */
+.map-stage{position:relative}
+.clinic-map.is-drawing{cursor:crosshair;touch-action:none}
+.draw-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.draw-overlay polygon{fill:rgba(11,107,92,.20);stroke:#0B6B5C;stroke-width:3;stroke-linejoin:round}
+.draw-overlay polyline{fill:none;stroke:#0B6B5C;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.map-count-pill{position:absolute;top:.75rem;left:50%;transform:translateX(-50%);z-index:3;
+  background:var(--pc-forest);color:#fff;border-radius:999px;padding:.35rem .9rem;
+  font-size:.85rem;font-weight:600;box-shadow:var(--pc-shadow-card);white-space:nowrap}
+.draw-instruction{position:absolute;top:.75rem;left:50%;transform:translateX(-50%);z-index:3;margin:0;
+  background:#fff;color:var(--pc-text);border:1.5px solid var(--pc-border);border-radius:999px;
+  padding:.4rem 1rem;font-size:.9rem;font-weight:600;box-shadow:var(--pc-shadow-card);white-space:nowrap}
+.draw-actions{position:absolute;left:50%;bottom:.75rem;transform:translateX(-50%);z-index:3;
+  display:flex;gap:.45rem;flex-wrap:wrap;justify-content:center;background:#fff;
+  border:1px solid var(--pc-border);border-radius:999px;padding:.4rem;box-shadow:var(--pc-shadow-card)}
+.draw-actions[hidden]{display:none}
+.draw-vertex{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid #0B6B5C;
+  padding:0;cursor:grab;box-shadow:var(--pc-shadow-card)}
+.draw-vertex:active{cursor:grabbing;background:#0B6B5C}
+#drawAreaBtn.active,#editAreaBtn.active{background:var(--pc-forest);border-color:var(--pc-forest);color:#fff}
+.nearest-fallback{border-color:#F59E0B}
+.nearest-fallback h3{margin-bottom:.5rem}
 .clinic-profile-facts{margin-top:1.25rem}
 .clinic-profile-cta{border-radius:var(--pc-radius-lg);box-shadow:var(--pc-shadow-hover)}
 

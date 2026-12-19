@@ -42,14 +42,26 @@
             </div>
           </div>
         </div>
-        <div class="d-flex flex-wrap gap-2 mt-3">
+        <div class="d-flex flex-wrap gap-2 mt-3 align-items-center">
           <button type="button" class="btn btn-mint-outline btn-sm" id="useLocationBtn">
             <i class="bi bi-crosshair me-1" aria-hidden="true"></i>Use my location
           </button>
-          <span class="small text-muted align-self-center" id="locationStatus" role="status">
+          <span class="small text-muted" id="locationStatus" role="status">
             Location sirf button dabane par use hogi, save nahi hogi.
           </span>
-          <span class="small fw-semibold ms-auto align-self-center" id="resultCount" role="status"></span>
+          <span class="small fw-semibold ms-auto" id="resultCount" role="status"></span>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-3 align-items-center">
+          <span class="form-label mb-0" id="radiusLabel">Radius</span>
+          <div class="d-flex flex-wrap gap-2" role="group" aria-labelledby="radiusLabel">
+            <button type="button" class="btn btn-sm filter-chip radius-chip active" data-radius="" aria-pressed="true">Sab areas</button>
+            <button type="button" class="btn btn-sm filter-chip radius-chip" data-radius="5" aria-pressed="false">5 km</button>
+            <button type="button" class="btn btn-sm filter-chip radius-chip" data-radius="10" aria-pressed="false">10 km</button>
+            <button type="button" class="btn btn-sm filter-chip radius-chip" data-radius="20" aria-pressed="false">20 km</button>
+          </div>
+          <span class="small text-muted" id="radiusStatus" role="status">
+            Area search karein ya location use karein, phir radius chunein.
+          </span>
         </div>
       </div>
     </div>
@@ -70,18 +82,56 @@
         <p>Filters kam karke ya qareebi area likh kar dobara try karein.</p>
         <button type="button" class="btn btn-forest" id="clearFiltersBtn">Filters clear karein</button>
       </div>
+      <div class="empty-state card nearest-fallback" id="nearestFallback" hidden>
+        <div class="icon"><i class="bi bi-signpost-2" aria-hidden="true"></i></div>
+        <h3 id="nearestTitle">Is area mein clinic nahi mili</h3>
+        <p id="nearestText" role="status"></p>
+        <p class="small text-muted" id="nearestMeta"></p>
+        <div class="d-flex flex-wrap gap-2 justify-content-center">
+          <button type="button" class="btn btn-mint-outline btn-sm" data-expand-radius="40">40 km tak dekhein</button>
+          <button type="button" class="btn btn-mint-outline btn-sm" data-expand-radius="50">50 km tak dekhein</button>
+          <button type="button" class="btn btn-mint-outline btn-sm" id="showAllBtn">Sab clinics dekhein</button>
+          <button type="button" class="btn btn-forest btn-sm" id="nearestCityBtn" hidden></button>
+        </div>
+      </div>
     </div>
     <div class="col-lg-7 order-1 order-lg-2">
       <div class="map-shell">
         <div class="map-toolbar">
           <span class="fw-semibold small"><i class="bi bi-map me-1" aria-hidden="true"></i>Map</span>
-          <div class="btn-group btn-group-sm" role="group" aria-label="Map view">
-            <button type="button" class="btn btn-outline-secondary active" id="map2dBtn" aria-pressed="true">2D</button>
-            <button type="button" class="btn btn-outline-secondary" id="map3dBtn" aria-pressed="false">3D</button>
+          <div class="d-flex gap-2 align-items-center">
+            <button type="button" class="btn btn-sm btn-mint-outline" id="drawAreaBtn" aria-pressed="false">
+              <i class="bi bi-pencil me-1" aria-hidden="true"></i>Draw area
+            </button>
+            <div class="btn-group btn-group-sm" role="group" aria-label="Map view">
+              <button type="button" class="btn btn-outline-secondary active" id="map2dBtn" aria-pressed="true">2D</button>
+              <button type="button" class="btn btn-outline-secondary" id="map3dBtn" aria-pressed="false">3D</button>
+            </div>
           </div>
         </div>
-        <div id="clinicMap" class="clinic-map" role="application"
-             aria-label="Map of demo clinic listings in Islamabad and Rawalpindi"></div>
+        <div class="map-stage">
+          <div id="clinicMap" class="clinic-map" role="application"
+               aria-label="Map of demo clinic listings in Islamabad and Rawalpindi"></div>
+          <svg id="drawOverlay" class="draw-overlay" aria-hidden="true" hidden>
+            <polygon id="drawPolygon" points=""></polygon>
+            <polyline id="drawLine" points=""></polyline>
+          </svg>
+          <div class="map-count-pill" id="mapCountPill" role="status" hidden></div>
+          <p class="draw-instruction" id="drawInstruction" role="status" hidden>
+            <i class="bi bi-pencil me-1" aria-hidden="true"></i>Map par click karke apna area draw karein
+          </p>
+          <div class="draw-actions" id="drawActions" hidden>
+            <button type="button" class="btn btn-sm btn-mint-outline" id="editAreaBtn" aria-pressed="false">
+              <i class="bi bi-arrows-move me-1" aria-hidden="true"></i>Edit area
+            </button>
+            <button type="button" class="btn btn-sm btn-mint-outline" id="drawAgainBtn">
+              <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Draw again
+            </button>
+            <button type="button" class="btn btn-sm btn-mint-outline" id="clearAreaBtn">
+              <i class="bi bi-trash me-1" aria-hidden="true"></i>Clear area
+            </button>
+          </div>
+        </div>
         <p class="map-fallback small text-muted mb-0" id="mapFallback" hidden>
           Map load nahi ho saka — koi baat nahi, left wali list se clinic
           choose karke call, WhatsApp ya directions le lein.
@@ -101,5 +151,9 @@
 <script id="clinicData" type="application/json">
 {{ clinics|tojson }}
 </script>
+<script id="areaData" type="application/json">
+{{ areas|tojson }}
+</script>
+<script src="{{ url_for('static', filename='js/find-clinic-core.js') }}"></script>
 <script src="{{ url_for('static', filename='js/find-clinic.js') }}"></script>
 {% endblock %}

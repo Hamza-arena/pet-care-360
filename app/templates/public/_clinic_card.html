@@ -1,5 +1,6 @@
 {# One clinic card. Expects `c` (real or demo clinic dict). #}
 <article class="clinic-card" data-clinic-card
+         data-slug="{{ c.slug }}" data-demo="{{ '1' if c.is_demo else '0' }}"
          data-name="{{ c.name|lower }}" data-area="{{ c.area|lower }}" data-city="{{ c.city|lower }}"
          data-services="{{ c.services|join(',')|lower }}"
          data-emergency="{{ '1' if c.emergency_24_7 else '0' }}"

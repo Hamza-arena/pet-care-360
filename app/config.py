@@ -44,6 +44,10 @@ class BaseConfig:
     # e.g. GEOCODER_USER_AGENT="PetCare360/1.0 (ops@yourdomain)".
     GEOCODER_USER_AGENT = os.environ.get('GEOCODER_USER_AGENT', 'PetCare360/1.0')
 
+    # Map pipeline: shared secret for the separate 3D Map project's
+    # importer. Unset = the /api/map/clinics feed stays public-safe only.
+    MAP_PIPELINE_API_KEY = os.environ.get('MAP_PIPELINE_API_KEY')
+
     # Notification & Mail Service Defaults
     MAIL_BACKEND = os.environ.get('MAIL_BACKEND', 'console')  # 'console' or 'smtp'
     MAIL_SERVER = os.environ.get('MAIL_SERVER', 'localhost')

@@ -41,3 +41,16 @@ in this app):
   validated server-side; login `next` preserves the choice.
 - Public discovery rate-limited (Flask-Limiter); anonymous public
   pages `Cache-Control: public, max-age=300`, everything else no-store.
+
+## Draw area, radius fallback, map pipeline (2026-12-19)
+- Rightmove-style **Draw area** on `/find-a-clinic`: freehand polygon,
+  Edit area (draggable vertices), Draw again, Clear area; list+pins
+  filter to inside, with a "Showing X out of Y clinics" pill.
+- **Radius 5/10/20 km** around the searched area or user location.
+  No clinic inside → nearest-clinic fallback naming the exact distance,
+  with 40 km / 50 km / show-all expansion and a nearby-city jump.
+- The standalone 3D Map project stays **separate** (own code/DB). The
+  connection is a pipeline: read-only `GET /api/map/clinics` feed here
+  (public-safe; `X-Internal-Key` + `MAP_PIPELINE_API_KEY` unlocks sync
+  fields), importer on the map side. Design:
+  `../PetCare360-Map-Pipeline-Design.md`, importer: `../pipeline/`.

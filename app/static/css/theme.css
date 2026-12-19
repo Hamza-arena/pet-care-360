@@ -443,6 +443,11 @@ a{color:var(--brand-teal)} a:hover{color:var(--brand-ink)}
 [data-theme="dark"] .filter-chip.active{background:var(--brand-teal);border-color:#35B99B;color:#FFFFFF}
 [data-theme="dark"] .clinic-card-title{color:#EEF7F4}
 [data-theme="dark"] .clinic-card.is-selected{border-color:var(--brand-coral);box-shadow:0 0 0 2px rgba(242,107,78,.34),var(--pc-shadow-hover)}
+[data-theme="dark"] .draw-instruction,[data-theme="dark"] .draw-actions{background:#1A423B;color:#EEF7F4;border-color:#315F55}
+[data-theme="dark"] .map-count-pill{background:#0B6B5C;color:#FFFFFF}
+[data-theme="dark"] .draw-overlay polygon{fill:rgba(53,185,155,.18);stroke:#35B99B}
+[data-theme="dark"] .draw-overlay polyline{stroke:#35B99B}
+[data-theme="dark"] .draw-vertex{background:#12332F;border-color:#35B99B}
 [data-theme="dark"] .btn-primary,[data-theme="dark"] .btn-forest{background-color:var(--brand-teal);border-color:#35B99B;color:#FFFFFF}
 [data-theme="dark"] .btn-primary:hover,[data-theme="dark"] .btn-forest:hover{background-color:#0E7D6A;border-color:#8FD3C2;color:#FFFFFF}
 [data-theme="dark"] .btn-mint-outline,[data-theme="dark"] .btn-outline-primary{background-color:transparent;border-color:#35B99B;color:#8FD3C2}
