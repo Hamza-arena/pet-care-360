@@ -836,4 +836,23 @@
     sortByDistance();
   }
   applyFilters();
+
+  /* Scroll-reveal: sections and cards fade/slide in as they appear. */
+  if ('IntersectionObserver' in window &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    var revealEls = document.querySelectorAll(
+      '.clinic-card, .door-card, .map-shell, .home-map-section, section');
+    var revealObs = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('pc-in');
+          revealObs.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08 });
+    revealEls.forEach(function (el) {
+      el.classList.add('pc-reveal');
+      revealObs.observe(el);
+    });
+  }
 })();

@@ -514,3 +514,39 @@ a{color:var(--brand-teal)} a:hover{color:var(--brand-ink)}
 .clinic-popup-badges{display:flex;gap:6px;justify-content:center;margin:2px 0}
 .clinic-popup-badges img{width:44px;height:44px;object-fit:contain}
 .species-chip.active{background:var(--brand-teal);border-color:var(--brand-teal);color:#FFFFFF}
+
+/* Live animations on actions (hover, click, select, scroll).
+   All disabled under prefers-reduced-motion. */
+@keyframes pc-pin-bounce{0%{transform:translateY(0) scale(1.28)}35%{transform:translateY(-14px) scale(1.32)}60%{transform:translateY(0) scale(1.24)}80%{transform:translateY(-6px) scale(1.28)}100%{transform:translateY(0) scale(1.28)}}
+@keyframes pc-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes pc-pop-in{0%{opacity:0;transform:scale(.85) translateY(8px)}100%{opacity:1;transform:scale(1) translateY(0)}}
+@keyframes pc-wiggle{0%,100%{transform:rotate(0)}25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+@keyframes pc-pulse-ring{0%{box-shadow:0 0 0 0 rgba(242,107,78,.45)}100%{box-shadow:0 0 0 14px rgba(242,107,78,0)}}
+.clinic-pin-img{transition:transform .18s ease}
+.clinic-pin-img:hover{animation:pc-wiggle .45s ease}
+.maplibregl-marker.clinic-marker-selected .clinic-pin-img{animation:pc-pin-bounce .7s ease}
+.clinic-card{transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.clinic-card:hover{transform:translateY(-4px)}
+.clinic-card.is-selected{animation:pc-pop-in .35s ease}
+.maplibregl-popup-content{animation:pc-pop-in .3s ease;border-radius:16px}
+.clinic-popup-hospital{animation:pc-float 3s ease-in-out infinite}
+.filter-chip{transition:transform .15s ease,background-color .15s ease,color .15s ease}
+.filter-chip:hover{transform:translateY(-2px)}
+.filter-chip:active{transform:scale(.94)}
+.btn{transition:transform .15s ease,box-shadow .15s ease}
+.btn:hover{transform:translateY(-2px)}
+.btn:active{transform:scale(.96)}
+.btn-book-coral:hover{animation:pc-pulse-ring .8s ease-out}
+.navbar-brand img{transition:transform .25s ease}
+.navbar-brand:hover img{transform:scale(1.05) rotate(-1deg)}
+.door-card,.preview-row{transition:transform .2s ease,box-shadow .2s ease}
+.door-card:hover{transform:translateY(-5px)}
+.pc-reveal{opacity:0;transform:translateY(22px);transition:opacity .6s ease,transform .6s ease}
+.pc-reveal.pc-in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){
+  .clinic-pin-img,.clinic-card,.filter-chip,.btn,.door-card,.navbar-brand img{transition:none}
+  .clinic-pin-img:hover,.maplibregl-marker.clinic-marker-selected .clinic-pin-img,
+  .clinic-card.is-selected,.maplibregl-popup-content,.clinic-popup-hospital,
+  .btn-book-coral:hover{animation:none}
+  .pc-reveal{opacity:1;transform:none;transition:none}
+}
