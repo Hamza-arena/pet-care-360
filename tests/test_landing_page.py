@@ -110,7 +110,7 @@ def test_for_clinics_marketing_and_pricing_reframe(client, landing_seed):
 
     pricing = client.get("/pricing")
     assert pricing.status_code == 200
-    assert b"clinic ke size" in pricing.data
+    assert b"based on clinic size" in pricing.data
 
 
 def test_dashboard_alias_requires_login(client, landing_seed):
@@ -174,7 +174,7 @@ def test_homepage_embeds_live_clinic_map(client, app, landing_seed):
     assert 'data-filter="open-now"' in html
     assert 'data-filter="emergency"' in html
     assert "Use my location" in html
-    assert "Poora map dekhein" in html
+    assert "View full map" in html
     assert 'id="fullMapLink"' in html
     # Shared data/logic with /find-a-clinic, demo stays labelled.
     assert 'id="clinicData"' in html

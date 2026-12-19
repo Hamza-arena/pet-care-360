@@ -44,7 +44,7 @@ def _whatsapp_demo_url():
     digits = re.sub(r"\D", "", phone or "")
     if len(digits) < 10:
         return None
-    text = "Assalam-o-Alaikum, I run a vet clinic and want a 15-minute PetCare360 demo."
+    text = "Hello, I run a vet clinic and would like a 15-minute PetCare360 demo."
     from urllib.parse import quote
     return f"https://wa.me/{digits}?text={quote(text)}"
 

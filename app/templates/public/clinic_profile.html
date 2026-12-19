@@ -30,32 +30,32 @@
       <div class="col-lg-5">
         <div class="card clinic-profile-cta">
           <div class="card-body p-4">
-            <h2 class="h5 fw-bold mb-3">Appointment chahiye?</h2>
+            <h2 class="h5 fw-bold mb-3">Need an appointment?</h2>
             {% if clinic.bookable %}
             <a class="btn btn-book-coral btn-lg w-100 mb-2" href="{{ url_for('appointments.create') }}">
               <i class="bi bi-calendar2-check me-2" aria-hidden="true"></i>Book Appointment
             </a>
             {% else %}
             <p class="small text-muted">
-              Ye clinic abhi PetCare360 par online booking nahi leti.
-              Call ya WhatsApp par rabta karein.
+              This clinic does not take online bookings on PetCare360 yet.
+              Please contact them by call or WhatsApp.
             </p>
             {% endif %}
             <div class="d-grid gap-2">
               <a class="btn btn-mint-outline" href="https://wa.me/{{ clinic.phone|replace('+','') }}" target="_blank" rel="noopener">
-                <i class="bi bi-whatsapp me-2" aria-hidden="true"></i>WhatsApp karein
+                <i class="bi bi-whatsapp me-2" aria-hidden="true"></i>Message on WhatsApp
               </a>
               <a class="btn btn-mint-outline" href="tel:{{ clinic.phone }}">
-                <i class="bi bi-telephone me-2" aria-hidden="true"></i>Call karein
+                <i class="bi bi-telephone me-2" aria-hidden="true"></i>Call the clinic
               </a>
               <a class="btn btn-mint-outline" href="https://www.google.com/maps/dir/?api=1&amp;destination={{ clinic.lat }},{{ clinic.lng }}" target="_blank" rel="noopener">
                 <i class="bi bi-signpost-2 me-2" aria-hidden="true"></i>Directions
               </a>
             </div>
             <hr>
-            <p class="small text-muted mb-2">Kya ye aapki clinic hai?</p>
+            <p class="small text-muted mb-2">Is this your clinic?</p>
             <a class="fw-semibold small" href="{{ url_for('saas.for_clinics') }}#demo">
-              Listing claim karein aur online booking shuru karein
+              Claim this listing and start taking online bookings
               <i class="bi bi-arrow-right" aria-hidden="true"></i>
             </a>
           </div>

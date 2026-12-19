@@ -9,10 +9,10 @@
 <section class="find-clinic-head">
   <div class="container">
     <span class="eyebrow"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i> Find a Clinic</span>
-    <h1 class="section-heading font-editorial mb-2">Qareebi vet clinic dhoondein</h1>
+    <h1 class="section-heading font-editorial mb-2">Find a vet clinic near you</h1>
     <p class="section-lead mb-3">
-      Area search karein, filters lagayein, phir clinic ko call, WhatsApp
-      ya book karein. Map na khule to list phir bhi kaam karegi.
+      Search by area, apply filters, then call, WhatsApp, or book
+      a clinic. If the map does not load, the list still works.
     </p>
     <p class="demo-notice" role="note"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ demo_notice }}</p>
 
@@ -20,7 +20,7 @@
       <div class="card-body">
         <div class="row g-3 align-items-end">
           <div class="col-lg-5">
-            <label class="form-label" for="clinicSearch">Area, sector ya clinic ka naam</label>
+            <label class="form-label" for="clinicSearch">Area, sector, or clinic name</label>
             <div class="search-field">
               <i class="bi bi-search" aria-hidden="true"></i>
               <input id="clinicSearch" type="search" class="form-control"
@@ -50,20 +50,20 @@
             <i class="bi bi-crosshair me-1" aria-hidden="true"></i>Use my location
           </button>
           <span class="small text-muted" id="locationStatus" role="status">
-            Location sirf button dabane par use hogi, save nahi hogi.
+            Your location is only used when you tap the button, and is never saved.
           </span>
           <span class="small fw-semibold ms-auto" id="resultCount" role="status"></span>
         </div>
         <div class="d-flex flex-wrap gap-2 mt-3 align-items-center">
           <span class="form-label mb-0" id="radiusLabel">Radius</span>
           <div class="d-flex flex-wrap gap-2" role="group" aria-labelledby="radiusLabel">
-            <button type="button" class="btn btn-sm filter-chip radius-chip active" data-radius="" aria-pressed="true">Sab areas</button>
+            <button type="button" class="btn btn-sm filter-chip radius-chip active" data-radius="" aria-pressed="true">All areas</button>
             <button type="button" class="btn btn-sm filter-chip radius-chip" data-radius="5" aria-pressed="false">5 km</button>
             <button type="button" class="btn btn-sm filter-chip radius-chip" data-radius="10" aria-pressed="false">10 km</button>
             <button type="button" class="btn btn-sm filter-chip radius-chip" data-radius="20" aria-pressed="false">20 km</button>
           </div>
           <span class="small text-muted" id="radiusStatus" role="status">
-            Area search karein ya location use karein, phir radius chunein.
+            Search an area or use your location, then choose a radius.
           </span>
         </div>
       </div>
@@ -81,19 +81,19 @@
       </div>
       <div class="empty-state card" id="clinicEmpty" hidden>
         <div class="icon"><i class="bi bi-geo-alt" aria-hidden="true"></i></div>
-        <h3>Is search mein koi clinic nahi mili</h3>
-        <p>Filters kam karke ya qareebi area likh kar dobara try karein.</p>
-        <button type="button" class="btn btn-forest" id="clearFiltersBtn">Filters clear karein</button>
+        <h3>No clinic found for this search</h3>
+        <p>Try fewer filters or enter a nearby area and search again.</p>
+        <button type="button" class="btn btn-forest" id="clearFiltersBtn">Clear filters</button>
       </div>
       <div class="empty-state card nearest-fallback" id="nearestFallback" hidden>
         <div class="icon"><i class="bi bi-signpost-2" aria-hidden="true"></i></div>
-        <h3 id="nearestTitle">Is area mein clinic nahi mili</h3>
+        <h3 id="nearestTitle">No clinic found in this area</h3>
         <p id="nearestText" role="status"></p>
         <p class="small text-muted" id="nearestMeta"></p>
         <div class="d-flex flex-wrap gap-2 justify-content-center">
-          <button type="button" class="btn btn-mint-outline btn-sm" data-expand-radius="40">40 km tak dekhein</button>
-          <button type="button" class="btn btn-mint-outline btn-sm" data-expand-radius="50">50 km tak dekhein</button>
-          <button type="button" class="btn btn-mint-outline btn-sm" id="showAllBtn">Sab clinics dekhein</button>
+          <button type="button" class="btn btn-mint-outline btn-sm" data-expand-radius="40">Search within 40 km</button>
+          <button type="button" class="btn btn-mint-outline btn-sm" data-expand-radius="50">Search within 50 km</button>
+          <button type="button" class="btn btn-mint-outline btn-sm" id="showAllBtn">View all clinics</button>
           <button type="button" class="btn btn-forest btn-sm" id="nearestCityBtn" hidden></button>
         </div>
       </div>
@@ -121,7 +121,7 @@
           </svg>
           <div class="map-count-pill" id="mapCountPill" role="status" hidden></div>
           <p class="draw-instruction" id="drawInstruction" role="status" hidden>
-            <i class="bi bi-pencil me-1" aria-hidden="true"></i>Map par click karke apna area draw karein
+            <i class="bi bi-pencil me-1" aria-hidden="true"></i>Click and drag on the map to draw your area
           </p>
           <div class="draw-actions" id="drawActions" hidden>
             <button type="button" class="btn btn-sm btn-mint-outline" id="editAreaBtn" aria-pressed="false">
@@ -136,13 +136,13 @@
           </div>
         </div>
         <p class="map-fallback small text-muted mb-0" id="mapFallback" hidden>
-          Map load nahi ho saka — koi baat nahi, left wali list se clinic
-          choose karke call, WhatsApp ya directions le lein.
+          The map could not load — no problem, choose a clinic from the list
+          on the left to call, WhatsApp, or get directions.
         </p>
       </div>
       <p class="small text-muted mt-2">
         Map tiles © OpenStreetMap contributors, served by OpenFreeMap.
-        Directions Google Maps mein khulti hain.
+        Directions open in Google Maps.
       </p>
     </div>
   </div>

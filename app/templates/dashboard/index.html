@@ -12,7 +12,7 @@
   <div class="dash-hero-inner">
     <span class="dash-hero-eyebrow"><i class="bi bi-hospital" aria-hidden="true"></i> {{ clinic_name }}</span>
     <h1 class="dash-hero-title page-title">{{ greeting }}, {{ current_user.first_name or current_user.username }}</h1>
-    <p class="dash-hero-sub">{{ today_date.strftime('%A, %B %d, %Y') }} · Aaj ki clinic activity ek nazar mein</p>
+    <p class="dash-hero-sub">{{ today_date.strftime('%A, %B %d, %Y') }} · Today's clinic activity at a glance</p>
     <div class="dash-hero-actions">
       <a href="{{ url_for('appointments.create') }}" class="btn btn-light"><i class="bi bi-calendar-plus me-1"></i> New appointment</a>
       <a href="{{ url_for('pets.create') }}" class="btn btn-hero-glass"><i class="bi bi-plus-lg me-1"></i> Add pet</a>
@@ -437,7 +437,7 @@
       .catch(function () {
         body.textContent = '';
         body.appendChild(el('p', 'text-danger text-center py-4 mb-0',
-          'Detail load nahi ho saki. Dobara try karein.'));
+          'Could not load details. Please try again.'));
       });
   }
   document.querySelectorAll('[data-team-detail-url]').forEach(function (card) {

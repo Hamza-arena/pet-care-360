@@ -3,20 +3,20 @@
 {% set marketing = {
   'Starter': {
     'label': 'Starter', 'fit': '1 doctor · 1 branch',
-    'points': ['Appointments, queue tokens aur walk-ins', 'Patient records, vaccines aur deworming',
-               'Billing, invoices aur day collection', 'Owner WhatsApp confirmations',
+    'points': ['Appointments, queue tokens, and walk-ins', 'Patient records, vaccines, and deworming',
+               'Billing, invoices, and day collection', 'Owner WhatsApp confirmations',
                'Map listing + online booking', 'Unlimited staff logins']
   },
   'Professional': {
     'label': 'Professional', 'fit': 'Up to 3 doctors · growing clinic',
-    'points': ['Starter ki sab cheezein', 'Pharmacy, stock aur expiry tracking',
-               'Lab tests aur surgery records', 'Automated appointment + vaccine reminders',
-               'Owner portal (vaccine card, bills)', 'Reports aur analytics']
+    'points': ['Everything in Starter', 'Pharmacy, stock, and expiry tracking',
+               'Lab tests and surgery records', 'Automated appointment + vaccine reminders',
+               'Owner portal (vaccine card, bills)', 'Reports and analytics']
   },
   'Enterprise': {
     'label': 'Multi-branch', 'fit': 'Hospital · multiple branches',
-    'points': ['Professional ki sab cheezein', 'Multiple branches, ek dashboard',
-               'Unlimited doctors', 'Data migration aur staff training',
+    'points': ['Everything in Professional', 'Multiple branches, one dashboard',
+               'Unlimited doctors', 'Data migration and staff training',
                'Priority support', 'Custom reports']
   }
 } %}
@@ -26,7 +26,7 @@
   <div class="col-md-6 col-lg-4">
     <div class="card h-100 pricing-card {% if plan_name == 'Professional' %}pricing-card-featured{% endif %}">
       {% if plan_name == 'Professional' %}
-      <div class="pricing-card-flag">Most clinics ke liye</div>
+      <div class="pricing-card-flag">For most clinics</div>
       {% endif %}
       <div class="card-body p-4 d-flex flex-column">
         <h3 class="h4 fw-bold mb-1">{{ m.label }}</h3>
@@ -51,7 +51,7 @@
              href="{{ url_for('saas.for_clinics') }}#demo">Book a demo</a>
           {% endif %}
           <a class="small fw-semibold text-center" href="{{ url_for('saas.register_clinic') }}">
-            Ya 14-day free trial shuru karein
+            Or start a 14-day free trial
           </a>
         </div>
       </div>
@@ -60,6 +60,6 @@
   {% endfor %}
 </div>
 <p class="text-center text-muted small mt-4 mb-0">
-  Monthly billing · cancel anytime · payment bank transfer, Easypaisa, JazzCash ya Raast se.
-  Core features har plan mein complete hain — plan clinic ke size se banta hai.
+  Monthly billing · cancel anytime · pay by bank transfer, Easypaisa, JazzCash, or Raast.
+  Core features are complete in every plan — plans are based on clinic size.
 </p>

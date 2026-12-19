@@ -206,23 +206,21 @@
     }
     if (emptyState) emptyState.hidden = true;
     fallbackPanel.hidden = false;
-    var where = radiusKm != null
-      ? radiusKm + ' km ke andar'
-      : 'draw kiye hue area mein';
-    document.getElementById('nearestTitle').textContent =
-      where + ' koi clinic nahi mili';
+    document.getElementById('nearestTitle').textContent = radiusKm != null
+      ? 'No clinic found within ' + radiusKm + ' km'
+      : 'No clinic found in the drawn area';
     document.getElementById('nearestText').textContent =
-      'Sab se qareebi clinic yahan se ' + core.formatKm(nearest.distance_km) +
-      ' door hai — ' + nearest.name + ', ' + nearest.city + '.';
+      'The nearest clinic is ' + core.formatKm(nearest.distance_km) +
+      ' away — ' + nearest.name + ', ' + nearest.city + '.';
     document.getElementById('nearestMeta').textContent =
-      (nearest.is_demo ? 'Ye demo listing hai. ' : '') +
-      'Radius barha kar ya sab clinics dekh kar aage barhein.';
+      (nearest.is_demo ? 'This is a demo listing. ' : '') +
+      'Widen the radius or view all clinics to keep searching.';
     var cityBtn = document.getElementById('nearestCityBtn');
     var originCity = center && center.city;
     if (nearest.city && originCity &&
         nearest.city.toLowerCase() !== originCity.toLowerCase()) {
       cityBtn.hidden = false;
-      cityBtn.textContent = nearest.city + ' mein clinics hain — wahan dekhein';
+      cityBtn.textContent = 'View clinics in ' + nearest.city;
       cityBtn.dataset.city = nearest.city;
     } else {
       cityBtn.hidden = true;
@@ -319,11 +317,11 @@
     });
     if (!radiusStatus) return;
     if (km == null) {
-      radiusStatus.textContent = 'Area search karein ya location use karein, phir radius chunein.';
+      radiusStatus.textContent = 'Search an area or use your location, then choose a radius.';
     } else if (center) {
-      radiusStatus.textContent = center.label + ' se ' + km + ' km ke andar ki clinics.';
+      radiusStatus.textContent = 'Clinics within ' + km + ' km of ' + center.label + '.';
     } else {
-      radiusStatus.textContent = 'Map ke center se ' + km + ' km ke andar ki clinics.';
+      radiusStatus.textContent = 'Clinics within ' + km + ' km of the map center.';
     }
   }
 
@@ -380,24 +378,24 @@
   var useLocationBtn = $('useLocationBtn');
   if (useLocationBtn) useLocationBtn.addEventListener('click', function () {
     if (!navigator.geolocation) {
-      locationStatus.textContent = 'Is browser mein location available nahi — area likh kar search karein.';
+      locationStatus.textContent = 'Location is not available in this browser — search by area instead.';
       return;
     }
-    locationStatus.textContent = 'Location li ja rahi hai…';
+    locationStatus.textContent = 'Getting your location…';
     navigator.geolocation.getCurrentPosition(function (pos) {
       center = {
         lat: pos.coords.latitude, lng: pos.coords.longitude,
-        label: 'Aap ki location', city: null
+        label: 'Your location', city: null
       };
       sortByDistance();
-      locationStatus.textContent = 'Qareeb tareen clinic sab se upar hai.';
+      locationStatus.textContent = 'The nearest clinic is shown first.';
       if (radiusKm != null) setRadius(radiusKm);
       if (window.__pc360Map) {
         window.__pc360Map.flyTo({ center: [center.lng, center.lat], zoom: 12 });
       }
       applyFilters();
     }, function () {
-      locationStatus.textContent = 'Location nahi mili — area likh kar search karein.';
+      locationStatus.textContent = 'Location not found — search by area instead.';
     }, { timeout: 8000 });
   });
 
@@ -595,7 +593,7 @@
     if (fallback) fallback.hidden = false;
     if (drawBtn) {
       drawBtn.disabled = true;
-      drawBtn.title = 'Map load ho to area draw kar sakte hain';
+      drawBtn.title = 'Draw an area once the map has loaded';
     }
   }
 
@@ -691,7 +689,7 @@
     var profile = document.createElement('a');
     profile.className = 'btn btn-mint-outline btn-sm';
     profile.href = '/clinics/' + c.slug;
-    profile.textContent = 'Profile dekhein';
+    profile.textContent = 'View profile';
     actions.appendChild(profile);
     node.appendChild(actions);
     return node;

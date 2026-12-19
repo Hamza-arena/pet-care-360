@@ -80,7 +80,7 @@
   }
 
   /* Nearest clinic to a center, optionally only those beyond a radius
-     (the no-result fallback: "sab se qareebi clinic X km door hai"). */
+     (the no-result fallback: "the nearest clinic is X km away"). */
   function nearestClinic(clinics, center, beyondKm) {
     var sorted = withDistances(clinics, center);
     for (var i = 0; i < sorted.length; i++) {

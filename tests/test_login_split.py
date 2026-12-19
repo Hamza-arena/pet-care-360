@@ -30,8 +30,8 @@ def test_login_slider_slides_dots_and_60s_timer(client):
     for img in ('img/hero-clinic.jpg', 'img/about-clinic.jpg', 'img/facility-exam.jpg'):
         assert img in html
     # Honest marketing topics: find clinic, doctors, for clinics
-    assert 'vet clinic dhoondein' in html
-    assert 'Doctor ko pehle jaanein' in html
+    assert 'vet clinic near you' in html
+    assert 'Know your doctor before you visit' in html
     assert 'without the register book' in html
 
 

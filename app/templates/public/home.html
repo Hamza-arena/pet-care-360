@@ -14,17 +14,17 @@
     <div class="row align-items-center g-4 g-lg-5">
       <div class="col-lg-6">
         <span class="eyebrow"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i> Islamabad · Rawalpindi · Pakistan</span>
-        <h1 class="hero-title font-editorial">Apne pet ke liye qareebi vet clinic dhoondein.</h1>
+        <h1 class="hero-title font-editorial">Find a vet clinic near you for your pet.</h1>
         <p class="hero-desc">
           Find a trusted vet clinic near you, check timings and services,
           and book on WhatsApp — no app download, no long forms.
-          Map yahin neeche hai, area likhein aur clinics dekhein.
+          The map is right below — enter your area and see nearby clinics.
         </p>
         <form class="home-search" id="homeSearchForm" action="#clinic-map-section" method="get" role="search">
           <label class="visually-hidden" for="homeAreaSearch">Search by area or sector, for example F-7 or Bahria Town</label>
           <i class="bi bi-search" aria-hidden="true"></i>
           <input id="homeAreaSearch" name="q" type="search" class="form-control"
-                 placeholder="Area ya sector likhein — F-7, G-9, Bahria Town…" autocomplete="off"
+                 placeholder="Enter an area or sector — F-7, G-9, Bahria Town…" autocomplete="off"
                  list="areaSuggestions">
           <button class="btn btn-forest" type="submit">Find a Clinic</button>
         </form>
@@ -35,9 +35,9 @@
           <button type="button" class="chip chip-btn" data-home-filter="emergency">24/7 Emergency</button>
         </div>
         <div class="hero-trust-strip">
-          <div class="hero-trust-item"><i class="bi bi-whatsapp" aria-hidden="true"></i><span>WhatsApp par booking aur reminders</span></div>
-          <div class="hero-trust-item"><i class="bi bi-shield-check" aria-hidden="true"></i><span>Vaccine card aur records ek jagah</span></div>
-          <div class="hero-trust-item"><i class="bi bi-clock-history" aria-hidden="true"></i><span>Open-now aur emergency filters</span></div>
+          <div class="hero-trust-item"><i class="bi bi-whatsapp" aria-hidden="true"></i><span>Booking and reminders on WhatsApp</span></div>
+          <div class="hero-trust-item"><i class="bi bi-shield-check" aria-hidden="true"></i><span>Vaccine card and records in one place</span></div>
+          <div class="hero-trust-item"><i class="bi bi-clock-history" aria-hidden="true"></i><span>Open-now and emergency filters</span></div>
         </div>
       </div>
       <div class="col-lg-6">
@@ -58,14 +58,14 @@
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-3">
       <div>
         <span class="eyebrow"><i class="bi bi-map" aria-hidden="true"></i> Live clinic map</span>
-        <h2 class="section-heading font-editorial mb-2">Clinics map par, yahin isi page par</h2>
+        <h2 class="section-heading font-editorial mb-2">Clinics on the map, right here on this page</h2>
         <p class="section-lead mb-0">
-          Area search karein, pin ya card par click karein, phir call,
-          WhatsApp ya book karein.
+          Search by area, click a pin or card, then call,
+          WhatsApp, or book.
         </p>
       </div>
       <a class="btn btn-forest flex-shrink-0" id="fullMapLink" href="{{ url_for('dashboard.find_a_clinic') }}">
-        Poora map dekhein <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+        View full map <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
       </a>
     </div>
     <p class="demo-notice mb-3" role="note"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ demo_notice }}</p>
@@ -74,7 +74,7 @@
       <div class="card-body">
         <div class="row g-3 align-items-end">
           <div class="col-lg-5">
-            <label class="form-label" for="clinicSearch">Area, sector ya clinic ka naam</label>
+            <label class="form-label" for="clinicSearch">Area, sector, or clinic name</label>
             <div class="search-field">
               <i class="bi bi-search" aria-hidden="true"></i>
               <input id="clinicSearch" type="search" class="form-control"
@@ -104,7 +104,7 @@
             <i class="bi bi-crosshair me-1" aria-hidden="true"></i>Use my location
           </button>
           <span class="small text-muted" id="locationStatus" role="status">
-            Location sirf button dabane par use hogi, save nahi hogi.
+            Your location is only used when you tap the button, and is never saved.
           </span>
           <span class="small fw-semibold ms-auto" id="resultCount" role="status"></span>
         </div>
@@ -120,12 +120,12 @@
         </div>
         <div class="empty-state card" id="clinicEmpty" hidden>
           <div class="icon"><i class="bi bi-geo-alt" aria-hidden="true"></i></div>
-          <h3>Is search mein koi clinic nahi mili</h3>
-          <p>Filters kam karke ya qareebi area likh kar dobara try karein,
-             ya poora map khol kar draw-area aur radius search use karein.</p>
+          <h3>No clinic found for this search</h3>
+          <p>Try fewer filters or a nearby area, or open the full map
+             to use draw-area and radius search.</p>
           <div class="d-flex flex-wrap gap-2 justify-content-center">
-            <button type="button" class="btn btn-forest" id="clearFiltersBtn">Filters clear karein</button>
-            <a class="btn btn-mint-outline" href="{{ url_for('dashboard.find_a_clinic') }}">Poora map dekhein</a>
+            <button type="button" class="btn btn-forest" id="clearFiltersBtn">Clear filters</button>
+            <a class="btn btn-mint-outline" href="{{ url_for('dashboard.find_a_clinic') }}">View full map</a>
           </div>
         </div>
       </div>
@@ -144,14 +144,14 @@
             <div class="map-count-pill" id="mapCountPill" role="status" hidden></div>
           </div>
           <p class="map-fallback small text-muted mb-0" id="mapFallback" hidden>
-            Map load nahi ho saka — koi baat nahi, list se clinic choose
-            karke call, WhatsApp ya directions le lein.
+            The map could not load — no problem, choose a clinic from the list
+            to call, WhatsApp, or get directions.
           </p>
         </div>
         <p class="small text-muted mt-2">
           Map tiles © OpenStreetMap contributors, served free by OpenFreeMap.
-          Draw-area aur radius search ke liye
-          <a href="{{ url_for('dashboard.find_a_clinic') }}">poora map</a> kholein.
+          For draw-area and radius search, open the
+          <a href="{{ url_for('dashboard.find_a_clinic') }}">full map</a>.
         </p>
       </div>
     </div>
@@ -163,31 +163,31 @@
     <div class="row g-4">
       <div class="col-lg-6">
         <div class="door-card door-card-owner h-100">
-          <span class="eyebrow"><i class="bi bi-heart-pulse-fill" aria-hidden="true"></i> Pet owners ke liye</span>
-          <h2 class="h3 fw-bold font-editorial">Clinic dhoondein, book karein, reminder payein</h2>
+          <span class="eyebrow"><i class="bi bi-heart-pulse-fill" aria-hidden="true"></i> For pet owners</span>
+          <h2 class="h3 fw-bold font-editorial">Find a clinic, book a visit, get reminders</h2>
           <ol class="door-steps">
-            <li><strong>Find</strong> — upar wale map par qareebi clinic dekhein.</li>
-            <li><strong>Book</strong> — clinic profile se appointment ya WhatsApp karein.</li>
-            <li><strong>Yaad-dihani</strong> — appointment aur vaccine due ka WhatsApp reminder.</li>
+            <li><strong>Find</strong> — see nearby clinics on the map above.</li>
+            <li><strong>Book</strong> — book an appointment or message on WhatsApp from the clinic profile.</li>
+            <li><strong>Reminders</strong> — WhatsApp reminders for appointments and due vaccines.</li>
           </ol>
           <a class="btn btn-forest btn-lg" href="#clinic-map-section">
-            <i class="bi bi-geo-alt me-2" aria-hidden="true"></i>Map par clinic dhoondein
+            <i class="bi bi-geo-alt me-2" aria-hidden="true"></i>Find a clinic on the map
           </a>
         </div>
       </div>
       <div class="col-lg-6">
         <div class="door-card door-card-clinic h-100">
-          <span class="eyebrow"><i class="bi bi-hospital" aria-hidden="true"></i> Vet clinics ke liye</span>
+          <span class="eyebrow"><i class="bi bi-hospital" aria-hidden="true"></i> For vet clinics</span>
           <h2 class="h3 fw-bold font-editorial">Run your clinic without the register book</h2>
           <p class="text-muted">
             Appointments, queue tokens, patient records, vaccine reminders,
-            pharmacy, billing aur reports — ek hi software mein, Pakistani
-            clinics ke daily kaam ke hisaab se.
+            pharmacy, billing, and reports — one system, built around
+            the daily work of Pakistani clinics.
           </p>
           <ul class="door-points">
-            <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Reception se doctor tak ek hi flow</li>
-            <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i> WhatsApp reminders jo client parhta hai</li>
-            <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Din ki collection ek tap mein</li>
+            <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i> One flow from reception to doctor</li>
+            <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i> WhatsApp reminders clients actually read</li>
+            <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i> The day's collection in one tap</li>
           </ul>
           <a class="btn btn-mint-outline btn-lg" href="{{ url_for('saas.for_clinics') }}">
             PetCare360 for Clinics <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
@@ -203,10 +203,10 @@
     <div class="row align-items-center g-4">
       <div class="col-lg-7">
         <span class="eyebrow"><i class="bi bi-journal-medical" aria-hidden="true"></i> Owner portal</span>
-        <h2 class="section-heading font-editorial">Pet ki vaccine card, records aur bills — hamesha aapke paas</h2>
+        <h2 class="section-heading font-editorial">Your pet's vaccine card, records, and bills — always with you</h2>
         <p class="section-lead">
-          Agar aapki clinic PetCare360 use karti hai to aap apne pet ki
-          appointments, vaccination history aur invoices online dekh sakte hain.
+          If your clinic uses PetCare360, you can view your pet's
+          appointments, vaccination history, and invoices online.
         </p>
       </div>
       <div class="col-lg-5 d-flex flex-column flex-sm-row gap-2 justify-content-lg-end">
@@ -217,7 +217,7 @@
     {% if clinic and clinic_slug %}
     <p class="small text-muted mt-4 mb-0">
       Looking for <a href="{{ url_for('dashboard.clinic_profile', slug=clinic_slug) }}">{{ clinic.name }}</a>?
-      Uski profile, services aur timings yahan hain.
+      Its profile, services, and timings are here.
     </p>
     {% endif %}
   </div>

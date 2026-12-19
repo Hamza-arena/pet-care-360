@@ -6,29 +6,29 @@
   <div class="container">
     <div class="text-center mx-auto mb-5" style="max-width: 720px;">
       <span class="eyebrow"><i class="bi bi-hospital" aria-hidden="true"></i> For Clinics</span>
-      <h1 class="section-heading font-editorial">Simple pricing, clinic ke size ke hisaab se</h1>
+      <h1 class="section-heading font-editorial">Simple pricing, based on clinic size</h1>
       <p class="section-lead mx-auto">
-        Har plan mein core complete hai — appointments, records, vaccines aur
-        billing kabhi hostage nahi. 14-day free trial, cancel anytime.
+        Every plan includes the complete core — appointments, records,
+        vaccines, and billing are never held hostage. 14-day free trial, cancel anytime.
       </p>
     </div>
     {% include 'saas/_pricing_cards.html' %}
 
     <div class="row g-4 mt-5">
       <div class="col-lg-8 mx-auto">
-        <h2 class="h4 fw-bold font-editorial mb-3">Aksar pooche jaane wale sawal</h2>
+        <h2 class="h4 fw-bold font-editorial mb-3">Frequently asked questions</h2>
         <div class="accordion" id="pricingFaq">
           {% set faqs = [
-            ('Kya main kabhi bhi cancel kar sakta hoon?',
-             'Ji haan. Billing monthly hai, koi lamba contract nahi. Cancel karne par aapka data export karke diya jata hai.'),
-            ('Mera data kis ka hai?',
-             'Clinic ka data clinic ka hai. Owners, pets, records aur invoices export ho sakte hain — lock-in nahi hai.'),
-            ('Payment kaise hogi?',
-             'Bank transfer, Easypaisa, JazzCash ya Raast se. Card lazmi nahi hai.'),
-            ('Staff ko training milegi?',
-             'Onboarding mein services, doctors aur timings setup karne mein madad milti hai, aur reception staff ko pehle train kiya jata hai — wahi roz software use karte hain.'),
-            ('Pet owners ko kya pay karna hoga?',
-             'Kuch nahi. Owner portal aur WhatsApp reminders clinic ke plan mein shamil hain; owner hamesha free hai.')
+            ('Can I cancel at any time?',
+             'Yes. Billing is monthly with no long contract. If you cancel, your data is exported and handed over to you.'),
+            ('Who owns my data?',
+             'Your clinic data belongs to your clinic. Owners, pets, records, and invoices can be exported — there is no lock-in.'),
+            ('How do I pay?',
+             'By bank transfer, Easypaisa, JazzCash, or Raast. No card is required.'),
+            ('Will my staff get training?',
+             'Onboarding includes help setting up services, doctors, and timings, and reception staff are trained first — they use the software every day.'),
+            ('What do pet owners have to pay?',
+             'Nothing. The owner portal and WhatsApp reminders are included in the clinic plan; owners are always free.')
           ] %}
           {% for q, a in faqs %}
           <div class="accordion-item">

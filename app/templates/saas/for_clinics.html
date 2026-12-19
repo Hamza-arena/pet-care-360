@@ -21,18 +21,18 @@
         <span class="eyebrow"><i class="bi bi-hospital" aria-hidden="true"></i> PetCare360 for Clinics</span>
         <h1 class="hero-title font-editorial">Run your clinic without the register book.</h1>
         <p class="hero-desc">
-          Appointments, patient records, vaccines, pharmacy aur billing —
-          Pakistani vet clinics ke liye, WhatsApp reminders ke saath jo
-          client waqai parhta hai.
+          Appointments, patient records, vaccines, pharmacy, and billing —
+          built for Pakistani vet clinics, with WhatsApp reminders
+          clients actually read.
         </p>
         <div class="d-flex flex-wrap gap-3 align-items-center">
           {{ demo_cta() }}
-          <a class="fw-semibold" href="{{ url_for('saas.pricing') }}">Pricing dekhein</a>
+          <a class="fw-semibold" href="{{ url_for('saas.pricing') }}">View pricing</a>
         </div>
         <div class="hero-trust-strip">
-          <div class="hero-trust-item"><i class="bi bi-people" aria-hidden="true"></i><span>Reception se doctor tak ek flow</span></div>
+          <div class="hero-trust-item"><i class="bi bi-people" aria-hidden="true"></i><span>One flow from reception to doctor</span></div>
           <div class="hero-trust-item"><i class="bi bi-whatsapp" aria-hidden="true"></i><span>WhatsApp-first owner communication</span></div>
-          <div class="hero-trust-item"><i class="bi bi-shield-check" aria-hidden="true"></i><span>Aapka data, export ke saath</span></div>
+          <div class="hero-trust-item"><i class="bi bi-shield-check" aria-hidden="true"></i><span>Your data, with full export</span></div>
         </div>
       </div>
       <div class="col-lg-6">
@@ -59,23 +59,23 @@
 <section class="section-pad bg-white">
   <div class="container">
     <div class="text-center mx-auto mb-5" style="max-width: 700px;">
-      <span class="eyebrow"><i class="bi bi-stars" aria-hidden="true"></i> Outcomes, feature list nahi</span>
-      <h2 class="section-heading font-editorial">Clinic ka din, bina afra-tafri ke</h2>
+      <span class="eyebrow"><i class="bi bi-stars" aria-hidden="true"></i> Outcomes, not a feature list</span>
+      <h2 class="section-heading font-editorial">Your clinic day, without the chaos</h2>
     </div>
     <div class="row g-4">
       {% set outcomes = [
-        ('calendar2-check', 'Queue jo sab ko nazar aaye',
-         'Walk-in ko token, appointment ko slot — reception, doctor aur owner teeno ko pata hai agla number kis ka hai.'),
-        ('journal-medical', 'Ek patient timeline',
-         'Visits, vaccines, lab, prescriptions aur invoices ek record mein. Doctor note likhta hai, charges aur reminders khud bante hain — dobara typing nahi.'),
-        ('whatsapp', 'Reminders jo parhe jayein',
-         'Appointment confirmation, vaccine due aur follow-up WhatsApp par — Roman Urdu + simple English mein, jahan client pehle se hai.'),
-        ('capsule-pill', 'Pharmacy aur stock control mein',
-         'Prescription se dispense, batch aur expiry tracking, low-stock alerts. Dawai khatam honay ka pata pehle chale, baad mein nahi.'),
-        ('receipt-cutoff', 'Billing saaf, collection clear',
-         'Itemized invoices, cash / Easypaisa / JazzCash / Raast record, aur din ki collection ek screen par.'),
-        ('graph-up-arrow', 'Reports jo faisla asaan karein',
-         'No-shows, vaccine dues, revenue aur busy hours — register ke pages palatay baghair.')
+        ('calendar2-check', 'A queue everyone can see',
+         'A token for walk-ins, a slot for appointments — reception, doctor, and owner all know whose number is next.'),
+        ('journal-medical', 'One patient timeline',
+         'Visits, vaccines, lab, prescriptions, and invoices in one record. The doctor writes the note; charges and reminders are created automatically — no re-typing.'),
+        ('whatsapp', 'Reminders that get read',
+         'Appointment confirmations, vaccine dues, and follow-ups on WhatsApp — in simple, clear language, right where clients already are.'),
+        ('capsule-pill', 'Pharmacy and stock under control',
+         'Dispense from the prescription, with batch and expiry tracking and low-stock alerts. Know before a medicine runs out, not after.'),
+        ('receipt-cutoff', 'Clean billing, clear collection',
+         'Itemized invoices, cash / Easypaisa / JazzCash / Raast records, and the daily collection on one screen.'),
+        ('graph-up-arrow', 'Reports that make decisions easy',
+         'No-shows, vaccine dues, revenue, and busy hours — without flipping through register pages.')
       ] %}
       {% for icon, title, desc in outcomes %}
       <div class="col-md-6 col-lg-4">
@@ -93,14 +93,14 @@
 <section class="section-pad section-mint border-top border-bottom">
   <div class="container">
     <div class="text-center mx-auto mb-5" style="max-width: 700px;">
-      <span class="eyebrow"><i class="bi bi-signpost-2" aria-hidden="true"></i> Kaise shuru hoga</span>
-      <h2 class="section-heading font-editorial">Teen steps mein live</h2>
+      <span class="eyebrow"><i class="bi bi-signpost-2" aria-hidden="true"></i> How getting started works</span>
+      <h2 class="section-heading font-editorial">Live in three steps</h2>
     </div>
     <div class="row g-4">
       {% set steps = [
-        ('1', 'WhatsApp par 15-min demo', 'Aapki services aur fees ke saath demo dikhaya jata hai — generic slides nahi.'),
-        ('2', 'Setup hum karte hain', 'Doctors, services, timings aur purane owners/pets Excel ya register se import. Reception staff ko pehle training.'),
-        ('3', 'Pehla hafta saath', 'Register aur app parallel chalein, roz WhatsApp par check-in. Jab collection match kare, register retire.')
+        ('1', '15-minute demo on WhatsApp', 'The demo uses your own services and fees — no generic slides.'),
+        ('2', 'We handle the setup', 'Doctors, services, timings, and existing owners/pets imported from Excel or your register. Reception staff are trained first.'),
+        ('3', 'Side by side for the first week', 'Run the register and the app in parallel, with daily WhatsApp check-ins. When the collection matches, retire the register.')
       ] %}
       {% for num, title, desc in steps %}
       <div class="col-md-4">
@@ -119,7 +119,7 @@
   <div class="container">
     <div class="text-center mx-auto mb-5" style="max-width: 700px;">
       <span class="eyebrow"><i class="bi bi-tags" aria-hidden="true"></i> Pricing</span>
-      <h2 class="section-heading font-editorial">Clinic ke size ke hisaab se</h2>
+      <h2 class="section-heading font-editorial">Priced by clinic size</h2>
       <p class="section-lead mx-auto">14-day free trial · monthly billing · cancel anytime.</p>
     </div>
     {% include 'saas/_pricing_cards.html' %}
@@ -130,10 +130,10 @@
   <div class="container">
     <div class="row align-items-center g-4">
       <div class="col-lg-7">
-        <h2 class="h2 fw-bold font-editorial text-white mb-2">Apni clinic ka demo dekhein</h2>
+        <h2 class="h2 fw-bold font-editorial text-white mb-2">See a demo for your clinic</h2>
         <p class="mb-0" style="color:#EEF7F4;">
-          15 minute, WhatsApp par. Aapke sawal, aapki clinic ka flow —
-          koi pressure nahi, koi fake urgency nahi.
+          15 minutes on WhatsApp. Your questions, your clinic's flow —
+          no pressure, no fake urgency.
         </p>
       </div>
       <div class="col-lg-5 d-flex flex-column flex-sm-row gap-2 justify-content-lg-end">
@@ -143,7 +143,7 @@
         </a>
         {% else %}
         <a class="btn btn-light btn-lg" href="{{ url_for('saas.register_clinic') }}">
-          14-day free trial shuru karein
+          Start your 14-day free trial
         </a>
         {% endif %}
         <a class="btn btn-outline-light btn-lg" href="{{ url_for('saas.pricing') }}">Pricing</a>
@@ -151,8 +151,8 @@
     </div>
     {% if not whatsapp_demo_url %}
     <p class="small mt-3 mb-0" style="color:#DCE9E5;">
-      Note: WhatsApp demo number abhi configure nahi hai, is liye demo CTA
-      trial signup par jata hai. Number miltay hi ye button WhatsApp kholega.
+      Note: the WhatsApp demo number is not configured yet, so the demo
+      button goes to trial signup. Once a number is set, it will open WhatsApp.
     </p>
     {% endif %}
   </div>

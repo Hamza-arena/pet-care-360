@@ -73,7 +73,7 @@
                 <div id="clinicPinMap" class="rounded-3 border mb-2" style="height: 280px;"
                      role="application" aria-label="Map pin picker for clinic location"></div>
                 <p class="small text-muted" id="pinMapFallback" hidden>
-                  Map tiles load nahi ho sakin — latitude/longitude manually likh dein.
+                  Map tiles could not load — please enter latitude/longitude manually.
                 </p>
               </div>
               <div class="col-md-6">
@@ -89,7 +89,7 @@
                 <div class="col-md-6">
                   <label class="form-label fw-semibold">{{ form.species_served.label.text }}</label>
                   {{ form.species_served(class="form-select") }}
-                  <div class="form-text">Map par category: Cat, Dog ya dono. Filter aur pin isi se banta hai.</div>
+                  <div class="form-text">Map category: Cat, Dog, or both. The filter and map pin are based on this.</div>
                 </div>
                 <div class="col-md-6 d-flex align-items-end">
                   <div class="form-check form-switch mb-2">
