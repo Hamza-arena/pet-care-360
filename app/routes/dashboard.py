@@ -38,6 +38,13 @@ from app.models import (
 )
 from app.public_demo import AREAS, DEMO_CLINICS, DEMO_NOTICE, demo_clinic_by_slug, slugify
 from app.utils.display import doctor_display_name, person_initials, strip_dr_prefix
+
+
+def _fmt_time(value):
+    """12-hour time like 9:00 AM, portable across Linux and Windows."""
+    hour = value.hour % 12 or 12
+    suffix = "AM" if value.hour < 12 else "PM"
+    return f"{hour}:{value.minute:02d} {suffix}"
 from app.utils.tenant import get_current_clinic, get_current_tenant_id, tenant_filter
 
 dashboard_bp = Blueprint('dashboard', __name__)
@@ -71,7 +78,7 @@ def _schedule_label(schedules):
             for a, b in runs
         )
         parts.append(
-            f"{day_label} {start.strftime('%-I:%M %p')}–{end.strftime('%-I:%M %p')}"
+            f"{day_label} {_fmt_time(start)}–{_fmt_time(end)}"
         )
     return ' · '.join(parts)
 
@@ -216,7 +223,7 @@ def _real_clinic_listings():
         opens = clinic.working_hours_start or clinic.opening_time
         closes = clinic.working_hours_end or clinic.closing_time
         if opens and closes:
-            hours_label = f"{opens.strftime('%-I:%M %p')} \u2013 {closes.strftime('%-I:%M %p')}"
+            hours_label = f"{_fmt_time(opens)} \u2013 {_fmt_time(closes)}"
             open_hour, close_hour = opens.hour, closes.hour
         else:
             hours_label = "Call for timings"
@@ -526,7 +533,7 @@ def _team_status(today, today_appointments):
                 details.append('On leave today')
             elif today_schedules.get(user.id):
                 times = ' · '.join(
-                    f"{s.start_time.strftime('%-I:%M %p')}–{s.end_time.strftime('%-I:%M %p')}"
+                    f"{_fmt_time(s.start_time)}–{_fmt_time(s.end_time)}"
                     for s in sorted(
                         today_schedules[user.id], key=lambda s: s.start_time
                     )
@@ -649,7 +656,7 @@ def team_member_detail(user_id):
 
     def _times(rows):
         return ' · '.join(
-            f"{s.start_time.strftime('%-I:%M %p')}–{s.end_time.strftime('%-I:%M %p')}"
+            f"{_fmt_time(s.start_time)}–{_fmt_time(s.end_time)}"
             for s in rows
         )
 
@@ -719,7 +726,7 @@ def team_member_detail(user_id):
             ),
             'items': [{
                 'token': a.queue_token.token_number if a.queue_token else '',
-                'time': a.appointment_time.strftime('%-I:%M %p'),
+                'time': _fmt_time(a.appointment_time),
                 'pet': a.pet.name if a.pet else '',
                 'owner': a.pet.owner.full_name if a.pet and a.pet.owner else '',
                 'type': a.appointment_type.name if a.appointment_type else '',
